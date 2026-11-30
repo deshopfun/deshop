@@ -49,7 +49,13 @@ export default function PaymentMethodPicker({
                     className="h-20 justify-start gap-4"
                     onClick={() => onSelectCoin(coin.chainId, coin.name)}
                   >
-                    <Image src={coin.icon} alt={coin.name} width={40} height={40} />
+                    <Image
+                      src={coin.icon}
+                      alt={coin.name}
+                      width={40}
+                      height={40}
+                      style={{ width: 'auto', height: 'auto' }}
+                    />
                     <div className="text-left">
                       <p className="font-semibold">{coin.name}</p>
                       <p className="text-xs text-muted-foreground">Network: {chain.name}</p>

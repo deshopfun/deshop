@@ -1,10 +1,9 @@
 import { useSnackPresistStore } from '@/lib'
 import { NOTIFICATION, NOTIFICATIONS } from '@/packages/constants/notification'
 import { useEffect } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Bell, BellOff } from 'lucide-react'
+import { Bell, BellOff, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -66,15 +65,24 @@ const ManageNotification = () => {
     }
   }
 
+  if (settingsQuery.isLoading) {
+    return (
+      <div className="flex min-h-[20vh] items-center justify-center gap-2 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        <span className="text-sm">Loading settings…</span>
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-sky-50 flex items-center justify-center">
-            <Bell className="h-4 w-4 text-sky-500" />
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+            <Bell className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="font-semibold">Notification Settings</h3>
+            <h3 className="font-semibold text-foreground">Notification Settings</h3>
             <p className="text-xs text-muted-foreground">
               {enabledCount} of {NOTIFICATIONS.length} enabled
             </p>
@@ -85,8 +93,9 @@ const ManageNotification = () => {
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 text-red-500 hover:text-red-600 hover:bg-red-50 gap-1.5 text-xs"
+            className="h-8 gap-1.5 text-xs text-red-500 hover:bg-red-500/10 hover:text-red-500"
             onClick={() => onChangeNotification(0)}
+            disabled={updateSettings.isPending}
           >
             <BellOff className="h-3.5 w-3.5" />
             Disable all
@@ -94,66 +103,62 @@ const ManageNotification = () => {
         )}
       </div>
 
-      <Card className="border-0 shadow-sm">
-        <CardContent className="p-0 divide-y">
-          {NOTIFICATIONS.map((item: NOTIFICATION, index) => {
-            const enabled = isEnabled(item.id)
-            return (
-              <div
-                key={index}
-                className={cn(
-                  'flex items-center justify-between px-5 py-4 transition-colors',
-                  enabled ? 'bg-white' : 'bg-gray-50/50'
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <div
+      <div className="overflow-hidden rounded-2xl border border-border bg-card divide-y divide-border">
+        {NOTIFICATIONS.map((item: NOTIFICATION) => {
+          const enabled = isEnabled(item.id)
+          return (
+            <div
+              key={item.id}
+              className={cn(
+                'flex items-center justify-between gap-4 px-4 py-4 transition-colors sm:px-5',
+                enabled ? 'bg-card' : 'bg-muted/30'
+              )}
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                <div
+                  className={cn(
+                    'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors',
+                    enabled ? 'bg-sky-500/15 text-sky-600' : 'bg-muted text-muted-foreground/50'
+                  )}
+                >
+                  <Bell className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p
                     className={cn(
-                      'h-8 w-8 rounded-lg flex items-center justify-center transition-colors',
-                      enabled ? 'bg-sky-50' : 'bg-gray-100'
+                      'text-sm font-medium transition-colors',
+                      enabled ? 'text-foreground' : 'text-muted-foreground'
                     )}
                   >
-                    <Bell
-                      className={cn(
-                        'h-4 w-4 transition-colors',
-                        enabled ? 'text-sky-500' : 'text-gray-300'
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <p
-                      className={cn(
-                        'text-sm font-medium transition-colors',
-                        enabled ? 'text-gray-900' : 'text-gray-400'
-                      )}
-                    >
-                      {item.title}: {item.description}
-                    </p>
-                    <p
-                      className={cn(
-                        'text-xs mt-0.5',
-                        enabled ? 'text-green-500' : 'text-muted-foreground'
-                      )}
-                    >
-                      {enabled ? 'Enabled' : 'Disabled'}
-                    </p>
-                  </div>
+                    {item.title}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    {item.description}
+                  </p>
+                  <p
+                    className={cn(
+                      'mt-1 text-xs font-medium',
+                      enabled ? 'text-emerald-500' : 'text-muted-foreground'
+                    )}
+                  >
+                    {enabled ? 'Enabled' : 'Disabled'}
+                  </p>
                 </div>
-
-                <Switch
-                  checked={enabled}
-                  onCheckedChange={() => onChangeNotification(item.id)}
-                  disabled={updateSettings.isPending}
-                />
               </div>
-            )
-          })}
-        </CardContent>
-      </Card>
+
+              <Switch
+                checked={enabled}
+                onCheckedChange={() => onChangeNotification(item.id)}
+                disabled={updateSettings.isPending}
+              />
+            </div>
+          )
+        })}
+      </div>
 
       {enabledCount === 0 && (
-        <div className="flex items-center gap-3 px-4 py-3 bg-gray-50 rounded-xl border border-dashed">
-          <BellOff className="h-5 w-5 text-gray-300 shrink-0" />
+        <div className="flex items-center gap-3 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3">
+          <BellOff className="h-5 w-5 shrink-0 text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">
             All notifications are disabled. Enable some to stay updated.
           </p>

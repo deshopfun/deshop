@@ -22,7 +22,8 @@ import {
 } from '@/components/ui/dialog'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import type { Conversation, ProfileType } from '@/utils/types'
-import { Search, SquarePen, Trash2 } from 'lucide-react'
+import { MessageCircleOff, Search, SquarePen, Trash2 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { formatRelativeTime } from './chatTime'
 
 type Props = {
@@ -38,6 +39,7 @@ type Props = {
   onSelectConversation: (id: number) => void
   onSelectFollowingUser: (user: ProfileType) => void
   onDeleteConversation: (id: number) => void
+  loading?: boolean
 }
 
 export default function ConversationList({
@@ -53,6 +55,7 @@ export default function ConversationList({
   onSelectConversation,
   onSelectFollowingUser,
   onDeleteConversation,
+  loading = false,
 }: Props) {
   const filteredConversations = !searchQuery.trim()
     ? conversations
@@ -66,7 +69,7 @@ export default function ConversationList({
 
   return (
     <>
-      <div className="p-4 border-b space-y-3 shrink-0">
+      <div className="p-4 border-b border-border space-y-3 shrink-0 bg-card">
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-muted-foreground">Chats</p>
 
@@ -132,15 +135,33 @@ export default function ConversationList({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        {filteredConversations.length === 0 ? (
-          <div className="text-center py-10 px-4">
-            <p className="text-sm text-muted-foreground mb-3">No conversations yet</p>
+      <div className="flex-1 min-h-0 overflow-y-auto bg-card">
+        {loading ? (
+          <div className="px-4 py-2 space-y-1">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 py-3 animate-pulse">
+                <div className="h-11 w-11 shrink-0 rounded-full bg-muted" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 w-28 rounded-md bg-muted" />
+                  <div className="h-3 w-full max-w-[180px] rounded-md bg-muted" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredConversations.length === 0 ? (
+          <div className="text-center py-12 px-4">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-muted">
+              <MessageCircleOff className="h-7 w-7 text-muted-foreground" />
+            </div>
+            <p className="text-sm font-medium text-foreground mb-1">No conversations yet</p>
+            <p className="text-sm text-muted-foreground mb-4">
+              {searchQuery.trim() ? 'No matches for your search' : 'Message someone you follow'}
+            </p>
             <Button
               size="sm"
               variant="outline"
               onClick={() => onNewChatOpenChange(true)}
-              className="gap-1.5"
+              className="gap-1.5 rounded-xl"
             >
               <SquarePen className="w-3.5 h-3.5" />
               Start a chat
@@ -150,9 +171,10 @@ export default function ConversationList({
           filteredConversations.map((c) => (
             <div
               key={c.conversation_id}
-              className={`group relative flex items-center gap-3 px-4 py-3 hover:bg-muted/50 transition-colors ${
-                selectedId === c.conversation_id ? 'bg-muted' : ''
-              }`}
+              className={cn(
+                'group relative flex items-center gap-3 px-4 py-3 hover:bg-muted/50 transition-colors',
+                selectedId === c.conversation_id && 'bg-sky-500/10'
+              )}
             >
               <button
                 type="button"

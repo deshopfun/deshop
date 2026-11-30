@@ -1,5 +1,8 @@
 import { useRouter } from 'next/router'
 import { useState } from 'react'
+import { useUserPresistStore } from '@/lib'
+import { goCreateProduct } from '@/utils/authRoute'
+import { useShallow } from 'zustand/react/shallow'
 
 interface DeshopWelcomeProps {
   className?: string
@@ -93,6 +96,11 @@ const OWNER_FAQS: FaqItem[] = [
 
 export default function DeshopWelcome({ className = '' }: DeshopWelcomeProps) {
   const router = useRouter()
+  const { isLogin } = useUserPresistStore(
+    useShallow((state) => ({
+      isLogin: state.isLogin,
+    }))
+  )
 
   return (
     <div className={`min-h-screen bg-[#F7F9FC] text-[#0B1B33] antialiased ${className}`}>
@@ -163,9 +171,7 @@ export default function DeshopWelcome({ className = '' }: DeshopWelcomeProps) {
             </button>
             <button
               type="button"
-              onClick={() => {
-                void router.push('/create')
-              }}
+              onClick={() => goCreateProduct(router, isLogin)}
               className="rounded-full border border-[#DCE3EE] px-6 py-3 text-sm font-semibold transition hover:border-[#0B6CFF] hover:text-[#0B6CFF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B6CFF]"
             >
               List your project

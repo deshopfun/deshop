@@ -28,7 +28,7 @@ export default function ProductImageGrid({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 text-red-500 hover:text-red-600 hover:bg-red-50 gap-1.5"
+            className="h-8 text-destructive hover:text-destructive hover:bg-destructive/10 gap-1.5"
             onClick={onClear}
           >
             <Trash2 className="h-4 w-4" /> Clear all
@@ -41,7 +41,7 @@ export default function ProductImageGrid({
           {imageList.map((src, i) => (
             <div
               key={`${src}-${i}`}
-              className="group relative aspect-square rounded-xl overflow-hidden border"
+              className="group relative aspect-square rounded-xl overflow-hidden border border-border"
             >
               <RemoteImage
                 src={GetAbosolutePathByRelative(src)}
@@ -64,12 +64,12 @@ export default function ProductImageGrid({
             className={cn(
               'aspect-square rounded-xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-colors',
               uploading
-                ? 'border-sky-300 bg-sky-50 pointer-events-none'
-                : 'border-gray-200 hover:border-sky-300 hover:bg-sky-50'
+                ? 'border-sky-500/40 bg-sky-500/10 pointer-events-none'
+                : 'border-border hover:border-sky-500/40 hover:bg-sky-500/5'
             )}
           >
-            <Plus className="h-6 w-6 text-gray-400" />
-            <span className="text-xs text-gray-400 mt-1">
+            <Plus className="h-6 w-6 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground mt-1">
               {uploading ? 'Uploading...' : 'Add more'}
             </span>
             <input
@@ -89,15 +89,15 @@ export default function ProductImageGrid({
           className={cn(
             'flex flex-col items-center justify-center gap-3 py-12 rounded-xl border-2 border-dashed cursor-pointer transition-colors',
             uploading
-              ? 'border-sky-300 bg-sky-50 pointer-events-none'
-              : 'border-gray-200 hover:border-sky-300 hover:bg-sky-50'
+              ? 'border-sky-500/40 bg-sky-500/10 pointer-events-none'
+              : 'border-border hover:border-sky-500/40 hover:bg-sky-500/5'
           )}
         >
-          <div className="h-12 w-12 rounded-full bg-gray-100 flex items-center justify-center">
-            <ImagePlus className="h-6 w-6 text-gray-400" />
+          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
+            <ImagePlus className="h-6 w-6 text-muted-foreground" />
           </div>
           <div className="text-center">
-            <p className="text-sm font-medium text-gray-600">
+            <p className="text-sm font-medium text-foreground">
               {uploading ? 'Uploading...' : 'Click to upload images'}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">Support multiple files</p>

@@ -8,15 +8,23 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 
-import { Check, ChevronDown, ChevronUp, ImageOff, Loader2, ShoppingBag } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  ImageOff,
+  Loader2,
+  PackageOpen,
+} from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { useProductListInfinite } from '@/hooks/queries/useProductList'
 import RemoteImage from '@/components/Image/RemoteImage'
+import { stripHtml } from '@/utils/storyTime'
 
 const DEFAULT_VISIBLE = 10
 
-// 每个类型的说明 + 典型例子（也可以挪到 constants 里）
 const PRODUCT_TYPE_INFO: Record<string, { desc: string; examples: string[] }> = {
   [PRODUCT_TYPE.OPENSOURCE]: {
     desc: 'Community-built projects whose source code is publicly available.',
@@ -100,7 +108,6 @@ const PRODUCT_TYPE_INFO: Record<string, { desc: string; examples: string[] }> = 
   },
 }
 
-// 同时支持 ?type=DEVTOOLS（key）和 ?type=Developer Tools（value，兼容旧链接）
 const resolveType = (q: string): string => {
   if (!q) return PRODUCT_TYPE.OPENSOURCE
   const byKey = PRODUCT_TYPE[q.toUpperCase() as keyof typeof PRODUCT_TYPE]
@@ -108,6 +115,15 @@ const resolveType = (q: string): string => {
   const byValue = Object.values(PRODUCT_TYPE).find((v) => v.toLowerCase() === q.toLowerCase())
   return byValue ?? PRODUCT_TYPE.OPENSOURCE
 }
+
+/** Card snippet: strip HTML + light Markdown markers for readable previews. */
+const toPlainSnippet = (raw: string) =>
+  stripHtml(raw || '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/[`*_~>#]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 const Explore = () => {
   const router = useRouter()
@@ -130,10 +146,14 @@ const Explore = () => {
   const products = useMemo(() => data?.pages.flatMap((page) => page) ?? [], [data])
 
   const handleCategoryClick = (key: string) => {
-    router.push({ pathname: router.pathname, query: { ...router.query, type: key } }, undefined, {
-      shallow: true,
-      scroll: false,
-    })
+    void router.push(
+      { pathname: router.pathname, query: { ...router.query, type: key } },
+      undefined,
+      {
+        shallow: true,
+        scroll: false,
+      }
+    )
     productsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -141,19 +161,38 @@ const Explore = () => {
   const visibleCategories = showMore ? categories : categories.slice(0, DEFAULT_VISIBLE)
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 flex flex-col gap-10">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-3xl font-bold flex items-center gap-3">
-          <ShoppingBag className="w-8 h-8" />
-          Explore
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Browse products by category. Pick a category to see what it covers.
-        </p>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 py-2 sm:gap-10 sm:py-4 lg:py-6">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-sky-500/15 via-card to-card p-5 sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-sky-500/10" />
+        <div className="pointer-events-none absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-cyan-400/10" />
+        <div className="relative flex flex-col gap-2">
+          <div className="flex items-center gap-2.5 text-sky-600">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15">
+              <Compass className="h-5 w-5" />
+            </span>
+            <span className="text-xs font-semibold uppercase tracking-[0.14em]">Browse</span>
+          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+            Explore
+          </h1>
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Browse products by category. Pick a category to see what it covers — then open a listing
+            and pay wallet to wallet.
+          </p>
+        </div>
       </div>
 
       <section className="flex flex-col gap-5">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-foreground">Categories</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {categories.length} product types across the marketplace
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
           {visibleCategories.map(([key, value]) => {
             const active = currentProductType === value
             return (
@@ -163,11 +202,11 @@ const Explore = () => {
                 onClick={() => handleCategoryClick(key)}
                 aria-pressed={active}
                 className={cn(
-                  'group relative text-left rounded-2xl border bg-white p-3 transition-all duration-200',
-                  'hover:-translate-y-0.5 hover:shadow-md',
+                  'group relative rounded-2xl border bg-card p-3 text-left transition-all duration-200',
+                  'hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md',
                   active
-                    ? 'border-sky-500 ring-2 ring-sky-500/30 shadow-sm'
-                    : 'border-gray-100 hover:border-sky-200'
+                    ? 'border-sky-500 ring-2 ring-sky-500/25 shadow-sm'
+                    : 'border-border'
                 )}
               >
                 <div className="flex items-center gap-3">
@@ -176,17 +215,17 @@ const Explore = () => {
                     alt=""
                     width={56}
                     height={56}
-                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                    className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-border"
                   />
                   <div className="min-w-0">
-                    <p className="font-semibold text-sm text-gray-900 truncate">{value}</p>
-                    <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
+                    <p className="truncate text-sm font-semibold text-foreground">{value}</p>
+                    <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
                       {PRODUCT_TYPE_INFO[value]?.desc}
                     </p>
                   </div>
                 </div>
                 {active && (
-                  <span className="absolute top-2 right-2 h-5 w-5 rounded-full bg-sky-500 text-white flex items-center justify-center">
+                  <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-sky-500 text-white">
                     <Check className="h-3 w-3" />
                   </span>
                 )}
@@ -204,11 +243,11 @@ const Explore = () => {
             >
               {showMore ? (
                 <>
-                  Show less <ChevronUp className="w-4 h-4" />
+                  Show less <ChevronUp className="h-4 w-4" />
                 </>
               ) : (
                 <>
-                  Show all {categories.length} categories <ChevronDown className="w-4 h-4" />
+                  Show all {categories.length} categories <ChevronDown className="h-4 w-4" />
                 </>
               )}
             </Button>
@@ -216,27 +255,35 @@ const Explore = () => {
         )}
       </section>
 
-      <section ref={productsRef} className="flex flex-col gap-6 scroll-mt-24">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-5 rounded-2xl border border-sky-100 bg-gradient-to-r from-sky-50 via-white to-white p-5 sm:p-6">
+      <section ref={productsRef} className="flex scroll-mt-24 flex-col gap-6">
+        <div className="flex flex-col gap-5 rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-500/10 via-card to-card p-5 sm:flex-row sm:items-center sm:p-6">
           <RemoteImage
             src={GetImgSrcByProductType(currentProductType)}
             alt={currentProductType}
             width={80}
             height={80}
-            className="h-20 w-20 shrink-0 rounded-2xl object-cover shadow-sm"
+            className="h-20 w-20 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-border"
           />
-          <div className="flex flex-col gap-2 min-w-0">
-            <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="text-2xl font-bold text-gray-900">{currentProductType}</h2>
-              <Badge variant="secondary">{loading ? '…' : `${products.length} items`}</Badge>
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-2xl font-bold tracking-tight text-foreground">
+                {currentProductType}
+              </h2>
+              <Badge variant="secondary" className="font-medium">
+                {loading ? '…' : `${products.length}${hasNextPage ? '+' : ''} items`}
+              </Badge>
             </div>
             {info && (
               <>
-                <p className="text-sm text-gray-600 max-w-2xl">{info.desc}</p>
+                <p className="max-w-2xl text-sm text-muted-foreground">{info.desc}</p>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs text-muted-foreground mr-1">Examples:</span>
+                  <span className="mr-1 text-xs text-muted-foreground">Examples:</span>
                   {info.examples.map((ex) => (
-                    <Badge key={ex} variant="outline" className="text-xs font-normal bg-white">
+                    <Badge
+                      key={ex}
+                      variant="outline"
+                      className="border-border bg-background/60 text-xs font-normal text-foreground"
+                    >
                       {ex}
                     </Badge>
                   ))}
@@ -247,30 +294,29 @@ const Explore = () => {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-72 rounded-xl bg-gray-100 animate-pulse" />
+              <div key={i} className="h-72 animate-pulse rounded-xl border border-border bg-muted" />
             ))}
           </div>
         ) : isError ? (
-          <Card>
-            <CardContent className="py-20 text-center text-sm text-muted-foreground">
-              The network error occurred. Please try again later.
-            </CardContent>
-          </Card>
+          <div className="rounded-2xl border border-border bg-card py-20 text-center text-sm text-muted-foreground">
+            The network error occurred. Please try again later.
+          </div>
         ) : products.length > 0 ? (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {products.map((item, index) => {
                 const cover = item.images?.[0]?.src
+                const plainBody = toPlainSnippet(item.body_html || '')
                 return (
                   <Link
                     key={item.product_id ?? index}
                     href={`/products/${item.slug || item.product_id}`}
                     className="block"
                   >
-                    <Card className="h-full hover:shadow-md hover:-translate-y-1 transition-all duration-200 overflow-hidden group">
-                      <div className="relative w-full h-48 overflow-hidden bg-[#F1F3F7]">
+                    <Card className="group h-full overflow-hidden border-border transition-all duration-200 hover:-translate-y-1 hover:border-sky-500/30 hover:shadow-md">
+                      <div className="relative h-48 w-full overflow-hidden bg-muted">
                         {cover ? (
                           <>
                             <RemoteImage
@@ -279,30 +325,32 @@ const Explore = () => {
                               aria-hidden="true"
                               fill
                               sizes="(max-width: 768px) 50vw, 20vw"
-                              className="scale-110 object-cover blur-xl opacity-60"
+                              className="scale-110 object-cover opacity-60 blur-xl"
                             />
                             <RemoteImage
                               src={GetAbosolutePathByRelative(cover)}
                               alt={item.title}
                               fill
                               sizes="(max-width: 768px) 50vw, 20vw"
-                              className="object-contain"
+                              className="object-contain transition-transform duration-300 group-hover:scale-[1.03]"
                             />
                           </>
                         ) : (
-                          <div className="h-full w-full flex items-center justify-center text-gray-300">
+                          <div className="flex h-full w-full items-center justify-center text-muted-foreground/40">
                             <ImageOff className="h-8 w-8" />
                           </div>
                         )}
                       </div>
 
-                      <CardContent className="p-4 space-y-3">
-                        <p className="font-semibold text-sm line-clamp-2">{item.title}</p>
+                      <CardContent className="space-y-2 p-3 sm:p-4">
+                        <p className="line-clamp-2 text-sm font-semibold text-foreground">
+                          {item.title}
+                        </p>
 
                         {item.is_promote === 'true' ? (
-                          <p className="text-muted-foreground text-sm line-clamp-3">
-                            {item.body_html}
-                          </p>
+                          plainBody ? (
+                            <p className="line-clamp-3 text-sm text-muted-foreground">{plainBody}</p>
+                          ) : null
                         ) : (
                           item.variants &&
                           item.variants.length > 0 && (
@@ -310,8 +358,8 @@ const Explore = () => {
                               <p className="text-xs text-muted-foreground">
                                 {item.variants[0].option}
                               </p>
-                              <div className="flex items-center justify-between mt-1">
-                                <p className="font-bold text-red-500 text-base">
+                              <div className="mt-1 flex items-center justify-between">
+                                <p className="text-base font-bold text-red-500">
                                   {CURRENCYS.find((c) => c.name === item.currency)?.code}
                                   {item.variants[0].price}
                                 </p>
@@ -332,13 +380,13 @@ const Explore = () => {
               <div className="flex justify-center">
                 <Button
                   variant="outline"
-                  className="min-w-[200px] h-11 rounded-full"
+                  className="h-11 min-w-[200px] rounded-full"
                   onClick={() => fetchNextPage()}
                   disabled={isFetchingNextPage}
                 >
                   {isFetchingNextPage ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       Loading...
                     </>
                   ) : (
@@ -349,17 +397,23 @@ const Explore = () => {
             )}
           </>
         ) : (
-          <Card>
-            <CardContent className="py-20 text-center">
-              <ShoppingBag className="w-14 h-14 mx-auto text-muted-foreground mb-5" />
-              <h3 className="text-xl font-semibold mb-2">No products found</h3>
-              <p className="text-muted-foreground text-sm">
-                {currentProductType} is currently empty.
-                <br />
-                Try another category, or be the first to list one here.
-              </p>
-            </CardContent>
-          </Card>
+          <div className="rounded-2xl border border-border bg-card px-6 py-20 text-center">
+            <PackageOpen className="mx-auto mb-4 h-14 w-14 text-muted-foreground/40" />
+            <h3 className="mb-2 text-xl font-semibold text-foreground">No products found</h3>
+            <p className="text-sm text-muted-foreground">
+              {currentProductType} is currently empty.
+              <br />
+              Try another category, or be the first to list one here.
+            </p>
+            <Button
+              className="mt-6"
+              onClick={() => {
+                void router.push('/create')
+              }}
+            >
+              Create a listing
+            </Button>
+          </div>
         )}
       </section>
     </div>

@@ -3,36 +3,25 @@ import Intro from '@/components/Home/Intro'
 
 const Home = () => {
   return (
-    <div className="w-full max-w-[1400px] mx-auto">
+    <div className="mx-auto w-full max-w-[1400px]">
       <Intro />
 
-      <div className="mt-4 px-0 sm:px-0">
-        <div className="flex items-center">
-          <p className="text-xl sm:text-2xl font-bold">All markets</p>
+      <div className="mt-2 sm:mt-4">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              All markets
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Browse listings across categories — wallet-to-wallet checkout.
+            </p>
+          </div>
         </div>
 
         <div className="mt-4">
           <AllMarket />
         </div>
       </div>
-
-      {/* <div className="mt-8">
-        <div className="flex items-center">
-          <Button
-            variant="ghost"
-            onClick={() => {
-              void router.push('/explore');
-            }}
-          >
-            <p className="text-lg">Explore</p>
-            <ChevronRight />
-          </Button>
-        </div>
-
-        <div className="mt-4">
-          <ExploreProduct />
-        </div>
-      </div> */}
     </div>
   )
 }

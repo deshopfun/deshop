@@ -100,7 +100,7 @@ const Index = () => {
 
   if (!currentRoute || waitingForAuth) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center text-sm text-muted-foreground">
+      <div className="min-h-screen bg-background flex items-center justify-center text-sm text-muted-foreground">
         Loading…
       </div>
     )
@@ -111,7 +111,7 @@ const Index = () => {
     currentRoute.path === '/products/[id]' || currentRoute.path === '/story/[id]'
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-background">
       {!skipShellMeta && <MetaTags title={currentRoute.title} />}
 
       {currentRoute.enableSidebar ? (

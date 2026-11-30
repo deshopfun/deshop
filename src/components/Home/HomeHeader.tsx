@@ -45,14 +45,17 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { GetAbosolutePathByRelative } from '@/utils/image'
+import { goCreateProduct, goLogin } from '@/utils/authRoute'
 import LanguageSubmenu from '../Language/LanguageSubmenu'
+import ThemeSubmenu from '../Theme/ThemeSubmenu'
+import ThemeCycleButton from '../Theme/ThemeCycleButton'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
 import Link from 'next/link'
 
-// 顶部图标按钮：手机 40px，≥sm 44px
-const ICON_BTN = 'h-10 w-10 sm:h-11 sm:w-11 shadow-sm'
-const ICON = 'h-5 w-5 sm:h-6 sm:w-6'
+const ICON_BTN =
+  'h-9 w-9 sm:h-10 sm:w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-sky-500/10'
+const ICON = 'h-5 w-5'
 
 type HomeHeaderProps = {
   showMenuButton?: boolean
@@ -87,7 +90,6 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
     void router.push('/')
   }
 
-  // 屏幕放大到桌面宽度后，自动收起手机端的搜索栏
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)')
     const onChange = (e: MediaQueryListEvent) => e.matches && setMobileSearchOpen(false)
@@ -95,12 +97,18 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
+  // Close mobile search on route change
+  useEffect(() => {
+    const close = () => setMobileSearchOpen(false)
+    router.events.on('routeChangeStart', close)
+    return () => router.events.off('routeChangeStart', close)
+  }, [router.events])
+
   return (
     <>
-      <header className="sticky top-0 z-50 w-full border-b bg-white/80 backdrop-blur-md shadow-sm">
-        <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center gap-2 lg:grid lg:grid-cols-[1fr_minmax(0,28rem)_1fr] lg:gap-4">
-          {/* Left: mobile menu + logo / desktop spacer */}
-          <div className="flex items-center gap-1 min-w-0 shrink-0">
+      <header className="sticky top-0 z-50 w-full border-b border-border/80 bg-background/80 shadow-sm backdrop-blur-md">
+        <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center gap-2 px-3 sm:h-16 sm:px-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,36rem)_minmax(0,1fr)] lg:gap-4">
+          <div className="flex min-w-0 shrink-0 items-center gap-1">
             {showMenuButton && (
               <Button
                 variant="ghost"
@@ -117,11 +125,11 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
             </div>
           </div>
 
-          <div className="hidden lg:flex justify-center min-w-0">
+          <div className="hidden min-w-0 justify-center lg:flex">
             <HomeSearch />
           </div>
 
-          <div className="ml-auto flex items-center justify-end gap-0.5 sm:gap-1.5 min-w-0">
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-0.5 sm:gap-1">
             <Button
               variant="ghost"
               size="icon"
@@ -135,13 +143,15 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
 
             <Button
               variant="ghost"
-              className="h-10 w-10 sm:w-auto sm:h-10 px-0 sm:px-3 text-sm text-muted-foreground hover:text-foreground gap-1.5 hidden sm:inline-flex"
+              className="hidden h-9 gap-1.5 rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-sky-500/10 hover:text-foreground sm:inline-flex sm:h-10 sm:px-3"
               aria-label="How it works"
               onClick={() => setHowItWorksOpen(true)}
             >
-              <Info className="h-5 w-5 sm:h-4 sm:w-4 shrink-0" />
+              <Info className="h-4 w-4 shrink-0" />
               <span className="hidden xl:inline">How it works</span>
             </Button>
+
+            <ThemeCycleButton className={ICON_BTN} iconClassName={ICON} />
 
             <div className="relative">
               <Button
@@ -156,7 +166,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                 <ShoppingCart className={ICON} />
               </Button>
               {cart.length > 0 && (
-                <Badge className="absolute -top-1 -right-1 h-5 min-w-5 flex items-center justify-center px-1 text-xs bg-sky-500">
+                <Badge className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center bg-sky-500 px-1 text-[10px]">
                   {cart.length > 99 ? '99+' : cart.length}
                 </Badge>
               )}
@@ -176,7 +186,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                   <Heart className={ICON} />
                 </Button>
                 {collectNumber > 0 && (
-                  <Badge className="absolute -top-1 -right-1 h-5 min-w-5 flex items-center justify-center px-1 text-xs bg-sky-500">
+                  <Badge className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center bg-sky-500 px-1 text-[10px]">
                     {collectNumber > 99 ? '99+' : collectNumber}
                   </Badge>
                 )}
@@ -184,12 +194,10 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
             )}
 
             <Button
-              onClick={() => {
-                void router.push('/create')
-              }}
-              className="h-11 px-4 text-base bg-green-700 hover:bg-green-900 text-white gap-1 hidden lg:flex"
+              onClick={() => goCreateProduct(router, isLogin)}
+              className="hidden h-10 gap-1 rounded-xl bg-sky-500 px-3.5 text-sm font-semibold text-white hover:bg-sky-600 lg:flex"
             >
-              <Plus className="h-5 w-5" />
+              <Plus className="h-4 w-4" />
               Create
             </Button>
 
@@ -198,31 +206,31 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
-                    className="h-10 sm:h-11 flex items-center gap-2 px-1.5 sm:px-3"
+                    className="flex h-9 items-center gap-2 rounded-xl px-1.5 hover:bg-sky-500/10 sm:h-10 sm:px-2"
                     aria-label="Account menu"
                   >
-                    <Avatar className="h-8 w-8 sm:h-9 sm:w-9">
+                    <Avatar className="h-8 w-8 ring-1 ring-border sm:h-9 sm:w-9">
                       <AvatarImage src={GetAbosolutePathByRelative(avatarUrl, 'avatar')} />
                       <AvatarFallback>{username?.[0]?.toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    <span className="text-sm font-medium hidden xl:block">
+                    <span className="hidden text-sm font-medium xl:block">
                       {OmitMiddleString(String(username), 3)}
                     </span>
                   </Button>
                 </DropdownMenuTrigger>
 
                 <DropdownMenuContent
-                  className="w-56 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
+                  className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 overflow-y-auto"
                   align="end"
                   collisionPadding={8}
                 >
-                  <div className="flex items-center gap-2 p-2 mb-1">
+                  <div className="mb-1 flex items-center gap-2 p-2">
                     <Avatar className="h-8 w-8">
                       <AvatarImage src={GetAbosolutePathByRelative(avatarUrl, 'avatar')} />
                       <AvatarFallback>{username?.[0]?.toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    <div className="flex flex-col min-w-0">
-                      <p className="text-sm font-medium truncate">{username}</p>
+                    <div className="flex min-w-0 flex-col">
+                      <p className="truncate text-sm font-medium">{username}</p>
                       <p className="text-xs text-muted-foreground">Account</p>
                     </div>
                   </div>
@@ -234,10 +242,10 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                       Manage
                     </DropdownMenuLabel>
 
-                    <DropdownMenuItem asChild className="lg:hidden py-2.5">
+                    <DropdownMenuItem asChild className="py-2.5 lg:hidden">
                       <Link
                         href="/create"
-                        className="flex w-full items-center font-medium text-green-700 focus:text-green-700"
+                        className="flex w-full items-center font-medium text-sky-600 focus:text-sky-600"
                       >
                         <Plus className="mr-2 h-4 w-4" />
                         Create
@@ -245,7 +253,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
-                      className="sm:hidden py-2.5"
+                      className="py-2.5 sm:hidden"
                       onSelect={() => setHowItWorksOpen(true)}
                     >
                       <Info className="mr-2 h-4 w-4" />
@@ -331,6 +339,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                       </Link>
                     </DropdownMenuItem>
                     <LanguageSubmenu />
+                    <ThemeSubmenu />
                   </DropdownMenuGroup>
 
                   <DropdownMenuSeparator />
@@ -338,7 +347,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <DropdownMenuItem
-                        className="text-red-500 focus:text-red-500 focus:bg-red-50"
+                        className="text-red-500 focus:bg-red-500/10 focus:text-red-500"
                         onSelect={(e) => e.preventDefault()}
                       >
                         <LogOut className="mr-2 h-4 w-4" />
@@ -370,17 +379,15 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Button
                   variant="outline"
-                  className="h-11 px-4 text-sm hidden sm:flex"
-                  onClick={() => {
-                    void router.push('/login')
-                  }}
+                  className="hidden h-9 rounded-xl px-3 text-sm sm:flex sm:h-10 sm:px-4"
+                  onClick={() => goLogin(router)}
                 >
                   Log in
                 </Button>
                 <Button
-                  className="h-10 sm:h-11 px-3 sm:px-4 text-sm bg-sky-500 hover:bg-sky-600 text-white whitespace-nowrap"
+                  className="h-9 whitespace-nowrap rounded-xl bg-sky-500 px-3 text-sm font-semibold text-white hover:bg-sky-600 sm:h-10 sm:px-4"
                   onClick={() => {
-                    void router.push('/login')
+                    void router.push('/register')
                   }}
                 >
                   Sign up
@@ -391,10 +398,8 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
         </div>
 
         {mobileSearchOpen && (
-          <div className="lg:hidden border-t bg-white/90 px-3 py-2.5">
-            <div className="w-full">
-              <HomeSearch />
-            </div>
+          <div className="border-t border-border bg-background/95 px-3 py-3 backdrop-blur-md lg:hidden">
+            <HomeSearch autoFocus onNavigate={() => setMobileSearchOpen(false)} />
           </div>
         )}
       </header>

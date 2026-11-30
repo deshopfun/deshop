@@ -7,14 +7,14 @@ export const RatingBar = ({ star, ratings }: { star: number; ratings: RatingType
   const percent = ratings.length > 0 ? (count / ratings.length) * 100 : 0
   return (
     <div className="flex items-center gap-2">
-      <span className="text-xs text-muted-foreground w-3 tabular-nums">{star}</span>
-      <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+      <span className="w-3 text-xs tabular-nums text-muted-foreground">{star}</span>
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full bg-amber-400 rounded-full transition-all duration-500"
+          className="h-full rounded-full bg-amber-400 transition-all duration-500"
           style={{ width: `${percent}%` }}
         />
       </div>
-      <span className="text-xs text-muted-foreground w-5 text-right tabular-nums">{count}</span>
+      <span className="w-5 text-right text-xs tabular-nums text-muted-foreground">{count}</span>
     </div>
   )
 }
@@ -33,6 +33,6 @@ export const PriceRow = ({
       <Icon className="h-3.5 w-3.5" />
       {label}
     </div>
-    <span className="text-sm font-medium text-gray-800">{value}</span>
+    <span className="text-sm font-medium text-foreground">{value}</span>
   </div>
 )

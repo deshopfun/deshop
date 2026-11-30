@@ -1,5 +1,6 @@
 import axios, { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { useUserPresistStore } from '@/lib'
+import { isLoginRequiredPath, loginUrlWithRedirect } from '@/utils/authRoute'
 
 type AppAxios = AxiosInstance & {
   isCancel: typeof axios.isCancel
@@ -37,9 +38,15 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       useUserPresistStore.getState().resetUser()
       if (typeof window !== 'undefined') {
-        // Interceptor is outside React; full navigation clears in-memory app state.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- auth hard redirect
-        window.location.href = '/login'
+        const { pathname, search, hash } = window.location
+        // Public pages: clear stale session only — do not kick guests off browse/cart/product.
+        // Auth pages: send to login and preserve return path.
+        if (isLoginRequiredPath(pathname)) {
+          const redirect = `${pathname}${search}${hash}` || '/'
+          // Interceptor is outside React; full navigation clears in-memory app state.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- auth hard redirect
+          window.location.href = loginUrlWithRedirect(redirect)
+        }
       }
       return Promise.reject(error)
     }

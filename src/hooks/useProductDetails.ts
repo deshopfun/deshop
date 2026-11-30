@@ -14,6 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/queryClient'
 import type { ApiResponse } from '@/utils/http/types'
 import { useToggleCollect } from '@/hooks/queries/useCollect'
+import { goLogin } from '@/utils/authRoute'
 
 type ProductDetailResult = {
   product: ProductType
@@ -216,7 +217,12 @@ export function useProductDetails(id: string, routerReady: boolean) {
       return showError('Not enough stock for the selected quantity.')
     if (uuid === product.user_uuid) return showError('Cannot buy your own products.')
     addToCart()
-    void router.push(`/checkout/${product.user_uuid}`)
+    const checkoutPath = `/checkout/${product.user_uuid}`
+    if (!isLogin) {
+      goLogin(router, checkoutPath)
+      return
+    }
+    void router.push(checkoutPath)
   }
 
   const onClickFavorite = async () => {

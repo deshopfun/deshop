@@ -3,7 +3,7 @@ import { useSnackPresistStore } from '@/lib'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Package, Plus, ExternalLink } from 'lucide-react'
+import { Package, Plus, ExternalLink, PackageOpen } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
@@ -12,9 +12,9 @@ import Link from 'next/link'
 import { useManageProducts } from '@/hooks/queries/useManage'
 
 const statusConfig: Record<string, { label: string; className: string }> = {
-  active: { label: 'Active', className: 'bg-green-100 text-green-700 border-green-200' },
-  archived: { label: 'Archived', className: 'bg-blue-100 text-blue-700 border-blue-200' },
-  draft: { label: 'Draft', className: 'bg-amber-100 text-amber-700 border-amber-200' },
+  active: { label: 'Active', className: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' },
+  archived: { label: 'Archived', className: 'bg-sky-500/10 text-sky-600 border-sky-500/20' },
+  draft: { label: 'Draft', className: 'bg-amber-500/10 text-amber-600 border-amber-500/20' },
 }
 
 const ManageProduct = () => {
@@ -28,6 +28,7 @@ const ManageProduct = () => {
 
   const productsQuery = useManageProducts()
   const products = productsQuery.data ?? []
+  const loading = productsQuery.isLoading
 
   useEffect(() => {
     if (productsQuery.isError) {
@@ -42,26 +43,37 @@ const ManageProduct = () => {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-sky-50 flex items-center justify-center">
-            <Package className="h-4 w-4 text-sky-500" />
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+            <Package className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="font-semibold">All Products</h3>
+            <h3 className="font-semibold text-foreground">All Products</h3>
             <p className="text-xs text-muted-foreground">
-              {products.length} product{products.length !== 1 ? 's' : ''}
+              {loading
+                ? 'Loading…'
+                : `${products.length} product${products.length !== 1 ? 's' : ''}`}
             </p>
           </div>
         </div>
-        <Button className="h-9 bg-sky-500 hover:bg-sky-600 text-white gap-1.5" asChild>
+        <Button className="h-9 gap-1.5 rounded-xl bg-sky-500 text-white hover:bg-sky-600" asChild>
           <Link href="/create">
             <Plus className="h-4 w-4" /> New Product
           </Link>
         </Button>
       </div>
 
-      {products.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-busy>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-72 animate-pulse rounded-2xl border border-border bg-muted"
+            />
+          ))}
+        </div>
+      ) : products.length > 0 ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {products.map((item, index) => {
             const status = statusConfig[item.product_status ?? 'draft']
             return (
@@ -70,19 +82,19 @@ const ManageProduct = () => {
                 href={`/products/${item.slug || item.product_id}`}
                 className="block"
               >
-                <Card className="h-full hover:shadow-md hover:-translate-y-1 transition-all duration-200 overflow-hidden group">
-                  <div className="relative h-44 overflow-hidden">
+                <Card className="group h-full overflow-hidden rounded-2xl border-border transition-all duration-200 hover:-translate-y-1 hover:shadow-md">
+                  <div className="relative h-44 overflow-hidden bg-muted">
                     <RemoteImage
                       src={GetAbosolutePathByRelative(item.images?.[0]?.src)}
                       alt={item.title}
                       fill
                       sizes="(max-width: 640px) 100vw, 25vw"
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />
-                    <div className="absolute top-2 right-2">
+                    <div className="absolute right-2 top-2">
                       <span
                         className={cn(
-                          'text-xs font-semibold px-2 py-1 rounded-full border',
+                          'rounded-full border px-2 py-1 text-xs font-semibold',
                           status.className
                         )}
                       >
@@ -91,10 +103,12 @@ const ManageProduct = () => {
                     </div>
                   </div>
 
-                  <CardContent className="p-4 flex flex-col gap-2">
+                  <CardContent className="flex flex-col gap-2 p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-semibold text-sm line-clamp-1 flex-1">{item.title}</p>
-                      <Badge className="bg-sky-100 text-sky-700 border-sky-200 text-xs shrink-0">
+                      <p className="line-clamp-1 flex-1 text-sm font-semibold text-foreground">
+                        {item.title}
+                      </p>
+                      <Badge className="shrink-0 border-sky-500/20 bg-sky-500/10 text-xs text-sky-600">
                         {item.product_type}
                       </Badge>
                     </div>
@@ -107,20 +121,20 @@ const ManageProduct = () => {
                           .map((tag, i) => (
                             <span
                               key={i}
-                              className="text-xs px-2 py-0.5 bg-gray-100 text-gray-500 rounded-full"
+                              className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
                             >
                               {tag.trim()}
                             </span>
                           ))}
                         {item.tags.split(',').length > 3 && (
-                          <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-400 rounded-full">
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                             +{item.tags.split(',').length - 3}
                           </span>
                         )}
                       </div>
                     )}
 
-                    <div className="flex items-center gap-1 text-xs text-sky-500 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="mt-1 flex items-center gap-1 text-xs text-sky-600 opacity-0 transition-opacity group-hover:opacity-100">
                       <ExternalLink className="h-3 w-3" />
                       View product
                     </div>
@@ -131,17 +145,15 @@ const ManageProduct = () => {
           })}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
-          <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center">
-            <Package className="h-8 w-8 text-gray-300" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <PackageOpen className="h-8 w-8 text-muted-foreground/50" />
           </div>
-          <div>
-            <p className="font-semibold text-gray-700">No products yet</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              Create your first product and start selling.
-            </p>
-          </div>
-          <Button className="bg-sky-500 hover:bg-sky-600 text-white gap-1.5" asChild>
+          <p className="font-semibold text-foreground">No products yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Create your first product and start selling.
+          </p>
+          <Button className="mt-5 gap-1.5 rounded-xl bg-sky-500 text-white hover:bg-sky-600" asChild>
             <Link href="/create">
               <Plus className="h-4 w-4" /> Create Product
             </Link>

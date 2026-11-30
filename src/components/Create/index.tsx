@@ -8,7 +8,7 @@ import { useRouter } from 'next/router'
 import { useCreateProduct } from '@/hooks/queries/useCreateProduct'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { PackagePlus } from 'lucide-react'
+import { Loader2, PackagePlus } from 'lucide-react'
 import CreateImportPanel from './CreateImportPanel'
 import CreatePreview from './CreatePreview'
 import CreateOptionsCard from './CreateOptionsCard'
@@ -246,16 +246,21 @@ const Create = () => {
   }
 
   return (
-    <div className="container mx-auto py-8 px-4">
-      <div className="flex items-center gap-3 mb-8">
-        <div className="h-10 w-10 rounded-xl bg-sky-50 flex items-center justify-center">
-          <PackagePlus className="h-5 w-5 text-sky-500" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold">Create New Product</h1>
-          <p className="text-sm text-muted-foreground">
-            You can modify it after the product is created
-          </p>
+    <div className="container mx-auto flex w-full flex-col gap-6 py-8 px-4">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-sky-500/15 via-card to-card p-5 sm:p-6">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-500/10" />
+        <div className="relative flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+            <PackagePlus className="h-5 w-5" />
+          </span>
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+              Create New Product
+            </h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              You can modify it after the product is created
+            </p>
+          </div>
         </div>
       </div>
 
@@ -296,7 +301,7 @@ const Create = () => {
             onUpdate={updateOption}
           />
 
-          <Card>
+          <Card className="rounded-2xl border-border bg-card">
             <CardContent className="p-6 flex flex-col gap-4">
               <div>
                 <h2 className="font-semibold text-base">
@@ -318,11 +323,16 @@ const Create = () => {
           </Card>
 
           <Button
-            className="h-12 text-base bg-sky-500 hover:bg-sky-600 text-white font-semibold gap-2"
+            className="h-12 rounded-xl text-base bg-sky-500 hover:bg-sky-600 text-white font-semibold gap-2"
             onClick={onClickCreateProduct}
+            disabled={createProduct.isPending}
           >
-            <PackagePlus className="h-5 w-5" />
-            Create Product
+            {createProduct.isPending ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <PackagePlus className="h-5 w-5" />
+            )}
+            {createProduct.isPending ? 'Creating…' : 'Create Product'}
           </Button>
         </div>
 

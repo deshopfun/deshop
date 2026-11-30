@@ -42,8 +42,8 @@ export default function ProductPurchasePanel({
     <>
       {options?.map((item, index) => (
         <div key={index} className="flex flex-col gap-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-900">{item.name}</h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-foreground">{item.name}</h3>
             <span className="text-xs text-muted-foreground">
               {index === 0
                 ? optionOneValue
@@ -68,10 +68,10 @@ export default function ProductPurchasePanel({
                     else setOptionThreeValue(val)
                   }}
                   className={cn(
-                    'px-4 py-2 rounded-xl text-sm font-medium border transition-all duration-150',
+                    'rounded-xl border px-4 py-2 text-sm font-medium transition-all duration-150',
                     isSelected
-                      ? 'bg-sky-500 text-white border-sky-500 shadow-sm shadow-sky-200'
-                      : 'border-gray-200 text-gray-700 hover:border-sky-300 hover:bg-sky-50'
+                      ? 'border-sky-500 bg-sky-500 text-white shadow-sm shadow-sky-500/20'
+                      : 'border-border text-foreground hover:border-sky-500/40 hover:bg-sky-500/10'
                   )}
                 >
                   {val}
@@ -86,12 +86,12 @@ export default function ProductPurchasePanel({
         isSelectOption &&
         (canBuy ? (
           <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-sm font-semibold">Quantity</span>
-              <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden bg-white">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm font-semibold text-foreground">Quantity</span>
+              <div className="flex items-center overflow-hidden rounded-xl border border-border bg-card">
                 <button
                   type="button"
-                  className="h-10 w-10 flex items-center justify-center hover:bg-gray-50 disabled:opacity-40"
+                  className="flex h-10 w-10 items-center justify-center hover:bg-muted disabled:opacity-40"
                   disabled={quantity <= 1}
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 >
@@ -101,7 +101,7 @@ export default function ProductPurchasePanel({
                   type="text"
                   inputMode="numeric"
                   value={quantity > 0 ? quantity : ''}
-                  className="w-12 h-10 text-center text-sm font-semibold bg-transparent outline-none border-x border-gray-200"
+                  className="h-10 w-12 border-x border-border bg-transparent text-center text-sm font-semibold outline-none"
                   onChange={(e) => {
                     const raw = e.target.value.replace(/\D/g, '')
                     if (raw === '') {
@@ -121,7 +121,7 @@ export default function ProductPurchasePanel({
                 />
                 <button
                   type="button"
-                  className="h-10 w-10 flex items-center justify-center hover:bg-gray-50 disabled:opacity-40"
+                  className="flex h-10 w-10 items-center justify-center hover:bg-muted disabled:opacity-40"
                   disabled={quantity >= currentProductVariant!.inventory_quantity}
                   onClick={() =>
                     setQuantity((q) =>
@@ -134,29 +134,29 @@ export default function ProductPurchasePanel({
               </div>
               <button
                 type="button"
-                className="text-xs text-sky-600 hover:underline font-medium"
+                className="text-xs font-medium text-sky-500 hover:underline"
                 onClick={() => setQuantity(1)}
               >
                 Min
               </button>
               <button
                 type="button"
-                className="text-xs text-sky-600 hover:underline font-medium"
+                className="text-xs font-medium text-sky-500 hover:underline"
                 onClick={() => setQuantity(currentProductVariant!.inventory_quantity)}
               >
                 Max ({currentProductVariant!.inventory_quantity})
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Button
-                className="h-12 bg-sky-500 hover:bg-sky-600 text-white font-semibold gap-2 rounded-xl shadow-sm shadow-sky-200"
+                className="h-12 gap-2 rounded-xl bg-sky-500 font-semibold text-white shadow-sm shadow-sky-500/20 hover:bg-sky-600"
                 onClick={onAddToCart}
               >
                 <ShoppingCart className="h-4 w-4" /> Add to cart
               </Button>
               <Button
-                className="h-12 bg-gray-900 hover:bg-gray-800 text-white font-semibold gap-2 rounded-xl"
+                className="h-12 gap-2 rounded-xl bg-foreground font-semibold text-background hover:opacity-90"
                 onClick={onBuyNow}
               >
                 <Zap className="h-4 w-4" /> Buy now
@@ -165,7 +165,7 @@ export default function ProductPurchasePanel({
           </div>
         ) : (
           isSelectOption && (
-            <div className="flex items-center gap-3 px-4 py-3.5 bg-red-50 text-red-600 rounded-xl">
+            <div className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3.5 text-red-500">
               <PackageX className="h-5 w-5 shrink-0" />
               <p className="text-sm font-medium">Sorry, this product is sold out.</p>
             </div>

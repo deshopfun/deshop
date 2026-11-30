@@ -1,15 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
-import { Search as SearchIcon, X } from 'lucide-react'
+import { Clock, Loader2, Package, Search as SearchIcon, UserRound, X } from 'lucide-react'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useSnackPresistStore } from '@/lib'
 import { useShallow } from 'zustand/react/shallow'
 import { useSearchAll } from '@/hooks/queries/useSearch'
+import { cn } from '@/lib/utils'
 
 type Tab = 'products' | 'profiles'
 
 const DEBOUNCE_MS = 250
+const RECENT_KEY = 'deshop.recentSearches'
+const MAX_RECENT = 8
+
+type Props = {
+  autoFocus?: boolean
+  className?: string
+  onNavigate?: () => void
+}
 
 function useDebouncedValue<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value)
@@ -20,11 +29,50 @@ function useDebouncedValue<T>(value: T, delay: number): T {
   return debounced
 }
 
-const HomeSearch = () => {
+function readRecent(): string[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(RECENT_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, MAX_RECENT)
+      : []
+  } catch {
+    return []
+  }
+}
+
+function pushRecent(term: string) {
+  const trimmed = term.trim()
+  if (!trimmed) return
+  const next = [trimmed, ...readRecent().filter((x) => x.toLowerCase() !== trimmed.toLowerCase())].slice(
+    0,
+    MAX_RECENT
+  )
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+  } catch {
+    /* ignore quota */
+  }
+}
+
+function clearRecent() {
+  try {
+    localStorage.removeItem(RECENT_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+const HomeSearch = ({ autoFocus = false, className, onNavigate }: Props) => {
   const router = useRouter()
+  const listboxId = useId()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<Tab>('products')
+  const [activeIndex, setActiveIndex] = useState(-1)
+  const [recent, setRecent] = useState<string[]>([])
 
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -45,142 +93,357 @@ const HomeSearch = () => {
     total_product: 0,
     total_profile: 0,
   }
-  const loading = searchQuery.isFetching
+  const loading = searchQuery.isFetching && debouncedQuery.trim().length > 0
+
+  // Prefill from /search?q=
+  useEffect(() => {
+    if (!router.isReady) return
+    if (router.pathname !== '/search') return
+    const q = typeof router.query.q === 'string' ? router.query.q : ''
+    if (q) setQuery(q)
+    if (router.query.type === 'profiles' || router.query.type === 'products') {
+      setTab(router.query.type)
+    }
+  }, [router.isReady, router.pathname, router.query.q, router.query.type])
+
+  useEffect(() => {
+    if (autoFocus) {
+      inputRef.current?.focus()
+      setOpen(true)
+    }
+  }, [autoFocus])
+
+  useEffect(() => {
+    if (open) setRecent(readRecent())
+  }, [open])
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false)
+        setActiveIndex(-1)
       }
     }
     document.addEventListener('mousedown', onClickOutside)
     return () => document.removeEventListener('mousedown', onClickOutside)
   }, [])
 
+  // ⌘K / Ctrl+K focuses search
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        inputRef.current?.focus()
+        setOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   useEffect(() => {
     if (searchQuery.isError) {
       setSnackSeverity('error')
       setSnackMessage(
-        (searchQuery.error as Error)?.message ||
-          'Network error occurred. Please try again later.'
+        (searchQuery.error as Error)?.message || 'Network error occurred. Please try again later.'
       )
       setSnackOpen(true)
     }
   }, [searchQuery.isError, searchQuery.error, setSnackSeverity, setSnackMessage, setSnackOpen])
 
-  const goToFullResults = () => {
-    if (!query.trim()) return
+  // Prefer tab that has results when the other is empty
+  useEffect(() => {
+    if (!debouncedQuery.trim() || loading) return
+    const productCount = data.products?.length ?? 0
+    const profileCount = data.profiles?.length ?? 0
+    if (tab === 'products' && productCount === 0 && profileCount > 0) setTab('profiles')
+    if (tab === 'profiles' && profileCount === 0 && productCount > 0) setTab('products')
+  }, [debouncedQuery, loading, data.products, data.profiles, tab])
+
+  useEffect(() => {
+    setActiveIndex(-1)
+  }, [tab, debouncedQuery])
+
+  const items = useMemo(() => {
+    if (!query.trim()) {
+      return recent.map((term) => ({ kind: 'recent' as const, term }))
+    }
+    if (tab === 'products') {
+      return (data.products ?? []).map((m) => ({ kind: 'product' as const, item: m }))
+    }
+    return (data.profiles ?? []).map((p) => ({ kind: 'profile' as const, item: p }))
+  }, [query, recent, tab, data.products, data.profiles])
+
+  const closeAndNotify = useCallback(() => {
     setOpen(false)
-    router.push(`/search?q=${encodeURIComponent(query.trim())}&type=${tab}`)
+    setActiveIndex(-1)
+    onNavigate?.()
+  }, [onNavigate])
+
+  const goToFullResults = useCallback(
+    (term = query) => {
+      const trimmed = term.trim()
+      if (!trimmed) return
+      pushRecent(trimmed)
+      setRecent(readRecent())
+      closeAndNotify()
+      void router.push(`/search?q=${encodeURIComponent(trimmed)}&type=${tab}`)
+    },
+    [query, tab, router, closeAndNotify]
+  )
+
+  const activateIndex = (index: number) => {
+    const entry = items[index]
+    if (!entry) return
+    if (entry.kind === 'recent') {
+      setQuery(entry.term)
+      goToFullResults(entry.term)
+      return
+    }
+    pushRecent(query)
+    closeAndNotify()
+    if (entry.kind === 'product') {
+      void router.push(`/products/${entry.item.slug ? entry.item.slug : entry.item.product_id}`)
+    } else {
+      void router.push(`/profile/${entry.item.username}`)
+    }
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') goToFullResults()
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (!open) setOpen(true)
+      setActiveIndex((i) => Math.min(i + 1, items.length - 1))
+      return
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActiveIndex((i) => Math.max(i - 1, -1))
+      return
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      if (activeIndex >= 0) activateIndex(activeIndex)
+      else goToFullResults()
+      return
+    }
     if (e.key === 'Escape') {
-      setOpen(false)
-      inputRef.current?.blur()
+      if (open) {
+        setOpen(false)
+        setActiveIndex(-1)
+      } else {
+        inputRef.current?.blur()
+        onNavigate?.()
+      }
     }
   }
 
   const hasAnyResult = (data.products?.length ?? 0) > 0 || (data.profiles?.length ?? 0) > 0
+  const showPanel = open
 
   return (
-    <div className="relative w-full max-w-md" ref={containerRef}>
+    <div className={cn('relative w-full max-w-xl', className)} ref={containerRef}>
       <div className="relative">
-        <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+        <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:h-5 sm:w-5" />
         <input
           ref={inputRef}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            if (!open) setOpen(true)
+          }}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder="Search products, profiles..."
-          className="h-11 w-full rounded-md border border-gray-200 bg-white pl-10 pr-9 text-base outline-none focus:border-gray-400"
+          placeholder="Search products, profiles…"
+          role="combobox"
+          aria-expanded={showPanel}
+          aria-controls={listboxId}
+          aria-autocomplete="list"
+          aria-activedescendant={
+            activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined
+          }
+          className={cn(
+            'h-10 w-full rounded-xl border border-border bg-muted/40 pl-10 pr-20 text-sm text-foreground outline-none transition-colors sm:h-11 sm:text-base',
+            'placeholder:text-muted-foreground',
+            'hover:bg-muted/60 focus:border-sky-500/50 focus:bg-background focus:ring-2 focus:ring-sky-500/20'
+          )}
         />
-        {query && (
-          <button
-            type="button"
-            onClick={() => {
-              setQuery('')
-              inputRef.current?.focus()
-            }}
-            aria-label="clear"
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
+        <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+          {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+          {query ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('')
+                setActiveIndex(-1)
+                inputRef.current?.focus()
+              }}
+              aria-label="Clear search"
+              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : (
+            <kbd className="hidden rounded-md border border-border bg-background px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted-foreground sm:inline-block">
+              ⌘K
+            </kbd>
+          )}
+        </div>
       </div>
 
-      {open && (
-        <div className="absolute top-full mt-2 w-full rounded-xl border border-gray-200 bg-white text-gray-900 shadow-xl overflow-hidden z-30">
-          <div className="flex items-center gap-2 px-4 pt-3">
-            {(['products', 'profiles'] as Tab[]).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTab(t)}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium capitalize transition-colors ${
-                  tab === t ? 'bg-gray-100 text-gray-900' : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
+      {showPanel && (
+        <div
+          id={listboxId}
+          role="listbox"
+          className="absolute top-full z-40 mt-2 w-full overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
+        >
+          <div className="flex items-center gap-1.5 border-b border-border px-3 pt-3 pb-2">
+            {(['products', 'profiles'] as Tab[]).map((t) => {
+              const count =
+                t === 'products' ? (data.total_product ?? 0) : (data.total_profile ?? 0)
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTab(t)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium capitalize transition-colors',
+                    tab === t
+                      ? 'bg-sky-500/15 text-sky-600'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                  )}
+                >
+                  {t === 'products' ? (
+                    <Package className="h-3.5 w-3.5" />
+                  ) : (
+                    <UserRound className="h-3.5 w-3.5" />
+                  )}
+                  {t}
+                  {query.trim() && !loading && count > 0 && (
+                    <span className="text-xs opacity-70">{count > 99 ? '99+' : count}</span>
+                  )}
+                </button>
+              )
+            })}
           </div>
 
-          <div className="px-2 py-3 max-h-[60vh] overflow-y-auto">
-            {!loading && !query.trim() && (
-              <p className="px-2 py-6 text-center text-sm text-gray-400">
+          <div className="max-h-[min(60vh,420px)] overflow-y-auto px-2 py-2">
+            {!query.trim() && recent.length === 0 && (
+              <p className="px-2 py-8 text-center text-sm text-muted-foreground">
                 Start typing to search products and profiles
               </p>
             )}
-            {!loading && query.trim() && !hasAnyResult && (
-              <p className="px-2 py-6 text-center text-sm text-gray-400">No results found</p>
+
+            {!query.trim() && recent.length > 0 && (
+              <div className="mb-1 flex items-center justify-between px-2 py-1">
+                <span className="text-xs font-medium text-muted-foreground">Recent</span>
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    clearRecent()
+                    setRecent([])
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
             )}
 
-            {tab === 'products' &&
-              data.products?.map((m) => (
+            {query.trim() && !loading && !hasAnyResult && (
+              <div className="px-2 py-8 text-center">
+                <p className="text-sm text-muted-foreground">No results for “{query.trim()}”</p>
                 <button
-                  key={m.product_id}
                   type="button"
-                  onClick={() => {
-                    setOpen(false)
-                    router.push(`/products/${m.slug ? m.slug : m.product_id}`)
-                  }}
-                  className="w-full flex items-center gap-3 px-2 py-2.5 rounded-lg hover:bg-gray-50 text-left"
+                  onClick={() => goToFullResults()}
+                  className="mt-2 text-sm font-medium text-sky-600 hover:text-sky-500"
                 >
-                  {m.images && m.images[0].src ? (
-                    <RemoteImage
-                      src={GetAbosolutePathByRelative(m.images[0].src)}
-                      alt=""
-                      width={36}
-                      height={36}
-                      className="w-9 h-9 rounded-full object-cover shrink-0 border border-gray-100"
-                    />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-gray-100 shrink-0" />
-                  )}
-                  <span className="flex-1 min-w-0 text-sm truncate">{m.title}</span>
-                  <span className="text-right shrink-0">
-                    <span className="block text-xs font-semibold leading-none text-gray-900">
-                      {m.product_type}
-                    </span>
-                    {m.tags && <span className="block text-xs text-gray-400 mt-0.5">{m.tags}</span>}
-                  </span>
+                  Search anyway →
                 </button>
-              ))}
+              </div>
+            )}
 
-            {tab === 'profiles' &&
-              data.profiles?.map((p) => (
+            {items.map((entry, index) => {
+              const active = index === activeIndex
+              if (entry.kind === 'recent') {
+                return (
+                  <button
+                    key={`recent-${entry.term}`}
+                    id={`${listboxId}-option-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => activateIndex(index)}
+                    className={cn(
+                      'flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-sm transition-colors',
+                      active ? 'bg-sky-500/10 text-foreground' : 'hover:bg-muted/70'
+                    )}
+                  >
+                    <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{entry.term}</span>
+                  </button>
+                )
+              }
+
+              if (entry.kind === 'product') {
+                const m = entry.item
+                return (
+                  <button
+                    key={m.product_id}
+                    id={`${listboxId}-option-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => activateIndex(index)}
+                    className={cn(
+                      'flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors',
+                      active ? 'bg-sky-500/10' : 'hover:bg-muted/70'
+                    )}
+                  >
+                    {m.images?.[0]?.src ? (
+                      <RemoteImage
+                        src={GetAbosolutePathByRelative(m.images[0].src)}
+                        alt=""
+                        width={36}
+                        height={36}
+                        className="h-9 w-9 shrink-0 rounded-lg border border-border object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+                        <Package className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                    )}
+                    <span className="min-w-0 flex-1 truncate text-sm text-foreground">{m.title}</span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-xs font-semibold leading-none text-foreground">
+                        {m.product_type}
+                      </span>
+                      {m.tags && (
+                        <span className="mt-0.5 block max-w-[7rem] truncate text-xs text-muted-foreground">
+                          {m.tags}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                )
+              }
+
+              const p = entry.item
+              return (
                 <button
                   key={p.uuid}
+                  id={`${listboxId}-option-${index}`}
                   type="button"
-                  onClick={() => {
-                    setOpen(false)
-                    router.push(`/profile/${p.username}`)
-                  }}
-                  className="w-full flex items-center gap-3 px-2 py-2.5 rounded-lg hover:bg-gray-50 text-left"
+                  role="option"
+                  aria-selected={active}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => activateIndex(index)}
+                  className={cn(
+                    'flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors',
+                    active ? 'bg-sky-500/10' : 'hover:bg-muted/70'
+                  )}
                 >
                   {p.avatar_url ? (
                     <RemoteImage
@@ -188,30 +451,33 @@ const HomeSearch = () => {
                       alt=""
                       width={36}
                       height={36}
-                      className="w-9 h-9 rounded-full object-cover shrink-0 border border-gray-100"
+                      className="h-9 w-9 shrink-0 rounded-full border border-border object-cover"
                     />
                   ) : (
-                    <div className="w-9 h-9 rounded-full bg-gray-100 shrink-0" />
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">
+                      <UserRound className="h-4 w-4 text-muted-foreground" />
+                    </div>
                   )}
                   <span className="min-w-0">
-                    <span className="block text-sm truncate text-gray-900">{p.username}</span>
-                    <div className="flex items-center gap-3 mt-1 text-sm text-gray-400">
-                      <span>@{p.username}</span>
-                      <span>{p.bio}</span>
-                    </div>
+                    <span className="block truncate text-sm text-foreground">{p.username}</span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      @{p.username}
+                      {p.bio ? ` · ${p.bio}` : ''}
+                    </span>
                   </span>
                 </button>
-              ))}
+              )
+            })}
           </div>
 
           {query.trim() && (
-            <div className="px-4 py-3 border-t border-gray-100">
+            <div className="border-t border-border px-4 py-2.5">
               <button
                 type="button"
-                onClick={goToFullResults}
-                className="text-sm text-sky-600 hover:text-sky-700 inline-flex items-center gap-1"
+                onClick={() => goToFullResults()}
+                className="inline-flex items-center gap-1 text-sm font-medium text-sky-600 hover:text-sky-500"
               >
-                See all results
+                See all results for “{query.trim()}”
                 <span aria-hidden>→</span>
               </button>
             </div>

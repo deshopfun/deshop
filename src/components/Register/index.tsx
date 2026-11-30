@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { Mail, ArrowRight, Loader2, ShieldCheck, Zap, Globe } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
+import ThemeCycleButton from '@/components/Theme/ThemeCycleButton'
 
 const features = [
   { icon: Globe, title: 'Decentralized', desc: 'No third-party constraints, fully open platform' },
@@ -76,13 +77,17 @@ const Register = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-blue-50 flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+    <div className="relative min-h-screen bg-background flex items-center justify-center px-4 py-12">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-sky-50 via-transparent to-blue-50 dark:from-sky-500/10 dark:to-blue-500/5" />
+      <div className="absolute top-4 right-4 z-10">
+        <ThemeCycleButton className="h-10 w-10 shadow-sm" />
+      </div>
+      <div className="relative w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
         <div className="flex flex-col gap-8">
           <div className="flex flex-col gap-4">
             <SiteLogo />
             <div>
-              <h1 className="text-3xl font-extrabold text-gray-900 leading-tight">
+              <h1 className="text-3xl font-extrabold text-foreground leading-tight">
                 Trade freely,
                 <br />
                 <span className="bg-gradient-to-r from-blue-600 to-sky-400 bg-clip-text text-transparent">

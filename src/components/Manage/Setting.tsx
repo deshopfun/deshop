@@ -11,11 +11,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Settings, User, Mail, Gift, FileText, Clock, Coins, Save, Loader2 } from 'lucide-react'
+import {
+  Settings,
+  User,
+  Mail,
+  Gift,
+  FileText,
+  Clock,
+  Coins,
+  Save,
+  Loader2,
+  Moon,
+} from 'lucide-react'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import { useShallow } from 'zustand/react/shallow'
 import { useUpdateUserCurrency, useUserSetting } from '@/hooks/queries/useUserSetting'
 import type { LucideIcon } from 'lucide-react'
+import ThemeToggle from '@/components/Theme/ThemeToggle'
 
 const InfoRow = ({
   icon: Icon,
@@ -26,12 +38,12 @@ const InfoRow = ({
   label: string
   value?: string
 }) => (
-  <div className="flex items-center justify-between py-3 border-b border-dashed border-gray-100 last:border-0">
+  <div className="flex items-center justify-between border-b border-dashed border-border py-3 last:border-0">
     <div className="flex items-center gap-2 text-sm text-muted-foreground">
       <Icon className="h-4 w-4 shrink-0" />
       {label}
     </div>
-    <span className="text-sm font-semibold text-gray-800">{value || '—'}</span>
+    <span className="text-sm font-semibold text-foreground">{value || '—'}</span>
   </div>
 )
 
@@ -40,6 +52,7 @@ const ManageSetting = () => {
   const settingQuery = useUserSetting()
   const updateCurrency = useUpdateUserCurrency()
   const user = settingQuery.data
+  const pageLoading = settingQuery.isLoading
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
     useShallow((state) => ({
@@ -84,34 +97,45 @@ const ManageSetting = () => {
   }
 
   const currencyCode = CURRENCYS.find((c) => c.name === currency)?.code
-  const loading = updateCurrency.isPending
+  const saving = updateCurrency.isPending
+
+  if (pageLoading) {
+    return (
+      <div className="flex flex-col gap-4" aria-busy>
+        <div className="h-12 w-48 animate-pulse rounded-xl bg-muted" />
+        <div className="h-64 animate-pulse rounded-2xl border border-border bg-muted" />
+        <div className="h-32 animate-pulse rounded-2xl border border-border bg-muted" />
+        <div className="h-40 animate-pulse rounded-2xl border border-border bg-muted" />
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <div className="h-8 w-8 rounded-lg bg-sky-50 flex items-center justify-center">
-          <Settings className="h-4 w-4 text-sky-500" />
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+          <Settings className="h-4 w-4" />
         </div>
         <div>
-          <h3 className="font-semibold">Account Settings</h3>
+          <h3 className="font-semibold text-foreground">Account Settings</h3>
           <p className="text-xs text-muted-foreground">Manage your profile and preferences</p>
         </div>
       </div>
 
-      <Card className="border-0 shadow-sm">
-        <CardContent className="p-6 flex flex-col gap-2">
-          <div className="flex items-center gap-4 pb-4 border-b mb-2">
-            <Avatar className="h-16 w-16 border-2 border-gray-100">
+      <Card className="rounded-2xl border-border shadow-sm">
+        <CardContent className="flex flex-col gap-2 p-6">
+          <div className="mb-2 flex items-center gap-4 border-b border-border pb-4">
+            <Avatar className="h-16 w-16 border-2 border-border">
               <AvatarImage
                 src={GetAbosolutePathByRelative(user?.avatar_url, 'avatar')}
                 alt="avatar"
               />
-              <AvatarFallback className="text-lg bg-sky-100 text-sky-600 font-bold">
+              <AvatarFallback className="bg-sky-500/15 text-lg font-bold text-sky-600">
                 {user?.username?.[0]?.toUpperCase()}
               </AvatarFallback>
             </Avatar>
             <div>
-              <p className="font-bold text-lg">{user?.username || '—'}</p>
+              <p className="text-lg font-bold text-foreground">{user?.username || '—'}</p>
               <p className="text-sm text-muted-foreground">{user?.email || '—'}</p>
             </div>
           </div>
@@ -136,28 +160,45 @@ const ManageSetting = () => {
         </CardContent>
       </Card>
 
-      <Card className="border-0 shadow-sm">
-        <CardContent className="p-6 flex flex-col gap-4">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-amber-50 flex items-center justify-center">
-              <Coins className="h-4 w-4 text-amber-500" />
+      <Card className="rounded-2xl border-border shadow-sm">
+        <CardContent className="flex flex-col gap-4 p-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+              <Moon className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="font-semibold text-sm">Currency Preference</h4>
+              <h4 className="text-sm font-semibold text-foreground">Appearance</h4>
+              <p className="text-xs text-muted-foreground">
+                Choose light, dark, or follow your system setting
+              </p>
+            </div>
+          </div>
+          <ThemeToggle />
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl border-border shadow-sm">
+        <CardContent className="flex flex-col gap-4 p-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
+              <Coins className="h-4 w-4" />
+            </div>
+            <div>
+              <h4 className="text-sm font-semibold text-foreground">Currency Preference</h4>
               <p className="text-xs text-muted-foreground">Set your preferred display currency</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger className="flex-1 h-10">
+              <SelectTrigger className="h-10 flex-1">
                 <SelectValue placeholder="Choose currency" />
               </SelectTrigger>
               <SelectContent>
                 {CURRENCYS.map((item, i) => (
                   <SelectItem key={i} value={item.name}>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-muted-foreground w-8">
+                      <span className="w-8 font-mono text-xs text-muted-foreground">
                         {item.code}
                       </span>
                       <span>{item.name}</span>
@@ -168,18 +209,18 @@ const ManageSetting = () => {
             </Select>
 
             {currencyCode && (
-              <div className="h-10 px-4 bg-gray-50 rounded-lg border flex items-center">
-                <span className="text-sm font-bold text-gray-700">{currencyCode}</span>
+              <div className="flex h-10 items-center rounded-lg border border-border bg-muted px-4">
+                <span className="text-sm font-bold text-foreground">{currencyCode}</span>
               </div>
             )}
           </div>
 
           <Button
-            className="h-11 bg-sky-500 hover:bg-sky-600 text-white font-semibold gap-2"
+            className="h-11 gap-2 rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-600"
             onClick={onSave}
-            disabled={loading}
+            disabled={saving}
           >
-            {loading ? (
+            {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <>

@@ -170,7 +170,7 @@ export default function PostOrderRateDialog({
                           alt="Review"
                           width={320}
                           height={160}
-                          className="max-h-40 w-auto rounded-lg"
+                          className="max-h-40 w-auto h-auto rounded-lg"
                         />
                         <Button
                           variant="destructive"

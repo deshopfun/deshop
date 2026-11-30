@@ -107,8 +107,19 @@ const ProductDetails = () => {
 
   if (loading || !product) {
     return (
-      <div className="flex items-center justify-center min-h-96">
-        <div className="animate-pulse text-muted-foreground text-sm">Loading product...</div>
+      <div className="container mx-auto max-w-6xl px-4 py-6">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-6">
+            <div className="min-h-[320px] animate-pulse rounded-2xl border border-border bg-muted sm:min-h-[420px]" />
+          </div>
+          <div className="flex flex-col gap-4 lg:col-span-6">
+            <div className="h-10 w-40 animate-pulse rounded-full bg-muted" />
+            <div className="h-8 w-3/4 animate-pulse rounded-lg bg-muted" />
+            <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+            <div className="mt-4 h-28 animate-pulse rounded-2xl bg-muted" />
+            <div className="h-12 animate-pulse rounded-xl bg-muted" />
+          </div>
+        </div>
       </div>
     )
   }
@@ -160,9 +171,9 @@ const ProductDetails = () => {
   ].filter(Boolean) as { id: string; label: string }[]
 
   return (
-    <div className="container mx-auto py-6 px-4 max-w-6xl flex flex-col gap-10">
+    <div className="container mx-auto flex max-w-6xl flex-col gap-8 px-4 py-6 sm:gap-10">
       {product.product_status === 'archived' && (
-        <div className="flex items-center gap-2.5 px-4 py-3 bg-blue-50 text-blue-700 rounded-xl text-sm">
+        <div className="flex items-center gap-2.5 rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-3 text-sm text-sky-500">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>
             <strong>Archived</strong> — This product is read-only and not editable.
@@ -170,7 +181,7 @@ const ProductDetails = () => {
         </div>
       )}
       {product.product_status === 'draft' && (
-        <div className="flex items-center gap-2.5 px-4 py-3 bg-amber-50 text-amber-700 rounded-xl text-sm">
+        <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-500">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>
             <strong>Draft</strong> — Edit this product and publish it to the market.
@@ -178,15 +189,15 @@ const ProductDetails = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-        <div className="lg:col-span-6 flex flex-col gap-4">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="flex flex-col gap-4 lg:col-span-6">
           {product.video && (
-            <div className="rounded-2xl overflow-hidden border border-gray-100 shadow-sm">
+            <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
               <VideoPlayer videoSrc={product.video} title={product.title} />
             </div>
           )}
 
-          <div className="rounded-2xl overflow-hidden border border-gray-100 bg-gray-50 shadow-sm">
+          <div className="overflow-hidden rounded-2xl border border-border bg-muted/40 shadow-sm">
             <ProductGallery
               title={product.title}
               images={product.images}
@@ -198,23 +209,23 @@ const ProductDetails = () => {
         </div>
 
         <div className="lg:col-span-6">
-          <div className="lg:sticky lg:top-24 flex flex-col gap-5">
-            <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
+            <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
-                className="flex items-center gap-2.5 group"
+                className="group flex min-w-0 items-center gap-2.5"
                 onClick={() => router.push(`/profile/${product.username}`)}
               >
-                <Avatar className="h-9 w-9 border border-gray-100">
+                <Avatar className="size-9 overflow-hidden border border-border">
                   <AvatarImage
                     src={GetAbosolutePathByRelative(product.user_avatar_url, 'avatar')}
                   />
-                  <AvatarFallback className="text-sm bg-sky-50 text-sky-600 font-semibold">
+                  <AvatarFallback className="bg-sky-500/15 text-sm font-semibold text-sky-500">
                     {product.username?.[0]?.toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
-                <div className="flex flex-col items-start">
-                  <span className="text-sm font-semibold group-hover:text-sky-600 transition-colors">
+                <div className="flex min-w-0 flex-col items-start">
+                  <span className="truncate text-sm font-semibold transition-colors group-hover:text-sky-500">
                     {product.username}
                   </span>
                   <span className="text-[11px] text-muted-foreground">Seller</span>
@@ -227,10 +238,10 @@ const ProductDetails = () => {
                     type="button"
                     onClick={onClickFavorite}
                     className={cn(
-                      'h-9 w-9 rounded-full flex items-center justify-center border transition-all',
+                      'flex h-9 w-9 items-center justify-center rounded-full border transition-all',
                       product.collect_status === 'true'
-                        ? 'bg-sky-500 border-sky-500 text-white'
-                        : 'border-gray-200 text-gray-400 hover:border-sky-300 hover:text-sky-500'
+                        ? 'border-sky-500 bg-sky-500 text-white'
+                        : 'border-border text-muted-foreground hover:border-sky-500/40 hover:text-sky-500'
                     )}
                   >
                     <Heart className="h-4 w-4" />
@@ -240,7 +251,7 @@ const ProductDetails = () => {
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="h-9 w-9 flex items-center justify-center rounded-full border border-gray-200 hover:bg-gray-50 transition-colors"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-border transition-colors hover:bg-muted"
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </button>
@@ -253,9 +264,17 @@ const ProductDetails = () => {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       className="text-red-500 focus:text-red-500"
-                      onClick={() =>
-                        router.push(`/report/products/${product.product_id}`)
-                      }
+                      onClick={() => {
+                        const reportPath = `/report/products/${product.product_id}`
+                        if (!isLogin) {
+                          void router.push({
+                            pathname: '/login',
+                            query: { redirect: reportPath },
+                          })
+                          return
+                        }
+                        void router.push(reportPath)
+                      }}
                     >
                       <Flag className="mr-2 h-4 w-4" /> Report product
                     </DropdownMenuItem>
@@ -264,7 +283,7 @@ const ProductDetails = () => {
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 {product.product_type && (
                   <Badge variant="secondary" className="text-xs font-medium">
@@ -278,13 +297,13 @@ const ProductDetails = () => {
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight tracking-tight">
+              <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">
                 {product.website ? (
                   <a
                     href={product.website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-sky-600 transition-colors inline-flex items-center gap-1.5"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-sky-500"
                   >
                     {product.title}
                     <ExternalLink className="h-4 w-4 opacity-50" />
@@ -297,7 +316,7 @@ const ProductDetails = () => {
               {product.ratings && product.ratings.length > 0 && (
                 <button
                   type="button"
-                  className="flex items-center gap-1.5 w-fit"
+                  className="flex w-fit items-center gap-1.5"
                   onClick={() => setOpenRatingsDialog(true)}
                 >
                   <div className="flex">
@@ -307,13 +326,13 @@ const ProductDetails = () => {
                         className={cn(
                           'h-3.5 w-3.5',
                           s <= Math.round(Number(avgRating))
-                            ? 'text-amber-400 fill-amber-400'
-                            : 'text-gray-200 fill-gray-200'
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'fill-muted-foreground/30 text-muted-foreground/30'
                         )}
                       />
                     ))}
                   </div>
-                  <span className="text-sm font-medium text-gray-800">{avgRating}</span>
+                  <span className="text-sm font-medium text-foreground">{avgRating}</span>
                   <span className="text-xs text-muted-foreground">
                     ({product.ratings.length} reviews)
                   </span>
@@ -322,10 +341,10 @@ const ProductDetails = () => {
             </div>
 
             {highlights.length > 0 && (
-              <ul className="flex flex-col gap-1.5">
+              <ul className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3.5">
                 {highlights.map((text) => (
-                  <li key={text} className="flex items-start gap-2 text-sm text-gray-600">
-                    <Check className="h-4 w-4 text-sky-500 shrink-0 mt-0.5" />
+                  <li key={text} className="flex items-start gap-2 text-sm text-muted-foreground">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
                     <span>{text}</span>
                   </li>
                 ))}
@@ -334,8 +353,8 @@ const ProductDetails = () => {
 
             {product.is_promote === 'false' && (
               <>
-                <div className="flex items-start gap-2 rounded-xl bg-sky-50 border border-sky-100 px-3 py-2.5 text-xs text-sky-800">
-                  <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2.5 text-xs text-sky-500">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
                   <p>
                     Pay with crypto. Order completes after on-chain confirmation and mutual
                     confirmation by buyer and seller.
@@ -343,10 +362,10 @@ const ProductDetails = () => {
                 </div>
 
                 {currentProductVariant && isSelectOption && (
-                  <Card className="border border-gray-100 bg-gradient-to-br from-gray-50 to-white rounded-2xl shadow-sm">
+                  <Card className="rounded-2xl border border-border bg-muted/30 shadow-none">
                     <CardContent className="p-5">
-                      <div className="flex items-baseline gap-1.5 mb-3">
-                        <span className="text-3xl font-bold text-gray-900 tracking-tight">
+                      <div className="mb-3 flex items-baseline gap-1.5">
+                        <span className="text-3xl font-bold tracking-tight text-foreground">
                           {currencyCode}
                           {currentProductVariant.price}
                         </span>
@@ -357,7 +376,7 @@ const ProductDetails = () => {
                           </span>
                         )}
                       </div>
-                      <div className="divide-y divide-dashed divide-gray-100">
+                      <div className="divide-y divide-dashed divide-border">
                         <PriceRow
                           icon={Receipt}
                           label="Tax"
@@ -393,7 +412,7 @@ const ProductDetails = () => {
                         />
                       </div>
                       {currentProductVariant.inventory_quantity > 0 && (
-                        <p className="text-xs text-emerald-600 mt-3 font-medium">
+                        <p className="mt-3 text-xs font-medium text-emerald-500">
                           {currentProductVariant.inventory_quantity} in stock
                         </p>
                       )}
@@ -422,21 +441,18 @@ const ProductDetails = () => {
             )}
 
             {product.is_promote === 'true' && product.plan_image_website && (
-              <div className="flex flex-col sm:flex-row gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1 gap-2 rounded-xl h-10 bg-gray-50 bg-sky-500 hover:bg-sky-600 text-white hover:text-white"
-                  onClick={() => navigateTo(router, product.plan_image_website)}
-                >
-                  Go to Buy Now <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
+              <Button
+                className="h-11 w-full gap-2 rounded-xl bg-sky-500 text-white hover:bg-sky-600"
+                onClick={() => navigateTo(router, product.plan_image_website)}
+              >
+                Go to Buy Now <ArrowRight className="h-4 w-4" />
+              </Button>
             )}
 
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <Button
                 variant="outline"
-                className="flex-1 gap-2 rounded-xl h-10"
+                className="h-10 flex-1 gap-2 rounded-xl"
                 onClick={() => router.push(`/profile/${product.username}`)}
               >
                 <Link2 className="h-4 w-4" /> More from {product.username}
@@ -444,7 +460,7 @@ const ProductDetails = () => {
               {product.is_promote === 'false' && (
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2 rounded-xl h-10"
+                  className="h-10 flex-1 gap-2 rounded-xl"
                   onClick={() => setOpenRefundPolicy(true)}
                 >
                   <RefreshCcw className="h-4 w-4" /> Refund Policy

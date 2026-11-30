@@ -34,7 +34,7 @@ const PRODUCT_TYPE_IMAGE: Record<string, string> = {
 }
 
 export function GetImgSrcByProductType(type: string): string {
-  const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
   const name = PRODUCT_TYPE_IMAGE[type] ?? PRODUCT_TYPE_IMAGE[PRODUCT_TYPE.OTHER]
-  return `${baseUrl}/images/product/${name}.svg`
+  // Relative public path — must stay same-origin so next/image can optimize it.
+  return `/images/product/${name}.svg`
 }

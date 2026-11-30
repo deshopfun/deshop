@@ -8,6 +8,7 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import Link from 'next/link'
 import { useProductListInfinite } from '@/hooks/queries/useProductList'
 import RemoteImage from '@/components/Image/RemoteImage'
+import { cn } from '@/lib/utils'
 
 interface Props {
   productType?: string
@@ -44,14 +45,12 @@ const AllMarket = (props: Props) => {
               <button
                 key={key}
                 onClick={() => handleCategoryClick(value)}
-                className={`
-            px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-all
-            ${
-              isActive
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
-            }
-          `}
+                className={cn(
+                  'whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-all',
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-sm'
+                    : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
+                )}
               >
                 {value === 'ALL' ? 'All' : value}
               </button>
@@ -70,50 +69,44 @@ const AllMarket = (props: Props) => {
         </div>
       ) : products && products.length > 0 ? (
         <>
-          <div className="container mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          <div className="container mx-auto grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
             {products.map((item, index) => (
               <Link
                 key={item.product_id ?? index}
                 href={`/products/${item.slug || item.product_id}`}
                 className="block"
               >
-                <Card className="h-full hover:shadow-md hover:-translate-y-1 transition-all duration-200 overflow-hidden group">
-                  <div className="relative w-full h-48 overflow-hidden bg-[#F1F3F7]">
+                <Card className="group h-full overflow-hidden border-border transition-all duration-200 hover:-translate-y-1 hover:border-sky-500/30 hover:shadow-md">
+                  <div className="relative h-48 w-full overflow-hidden bg-muted">
                     <RemoteImage
                       src={GetAbosolutePathByRelative(item.images?.[0]?.src)}
                       alt=""
                       aria-hidden="true"
                       fill
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
-                      className="scale-110 object-cover blur-xl opacity-60"
+                      className="scale-110 object-cover opacity-60 blur-xl"
                     />
                     <RemoteImage
                       src={GetAbosolutePathByRelative(item.images?.[0]?.src)}
                       alt={item.title}
                       fill
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
-                      className="object-contain"
+                      className="object-contain transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   </div>
 
-                  <CardContent className="p-3 flex flex-col gap-1">
-                    <p className="font-semibold text-sm line-clamp-2">{item.title}</p>
+                  <CardContent className="flex flex-col gap-1 p-3">
+                    <p className="line-clamp-2 text-sm font-semibold text-foreground">{item.title}</p>
 
                     {item.is_promote === 'true' ? (
-                      <>
-                        <p className="text-muted-foreground text-sm line-clamp-3">
-                          {item.body_html}
-                        </p>
-                      </>
+                      <p className="line-clamp-3 text-sm text-muted-foreground">{item.body_html}</p>
                     ) : (
                       <>
                         {item.variants && item.variants.length > 0 && (
                           <>
-                            <p className="text-xs text-muted-foreground">
-                              {item.variants[0].option}
-                            </p>
-                            <div className="flex items-center justify-between mt-1">
-                              <p className="font-bold text-red-500 text-base">
+                            <p className="text-xs text-muted-foreground">{item.variants[0].option}</p>
+                            <div className="mt-1 flex items-center justify-between">
+                              <p className="text-base font-bold text-red-500">
                                 {CURRENCYS.find((c) => c.name === item.currency)?.code}
                                 {item.variants[0].price}
                               </p>
@@ -132,16 +125,16 @@ const AllMarket = (props: Props) => {
           </div>
 
           {hasNextPage && (
-            <div className="flex justify-center mt-8">
+            <div className="mt-8 flex justify-center">
               <Button
                 variant="outline"
-                className="min-w-[200px] h-11 rounded-full"
+                className="h-11 min-w-[200px] rounded-full"
                 onClick={handleShowMore}
                 disabled={isFetchingNextPage}
               >
                 {isFetchingNextPage ? (
                   <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Loading...
                   </>
                 ) : (
@@ -153,8 +146,8 @@ const AllMarket = (props: Props) => {
         </>
       ) : (
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
-          <PackageOpen className="h-16 w-16 mb-4 opacity-30" />
-          <p className="text-sm mt-1">More products will be displayed here in the future.</p>
+          <PackageOpen className="mb-4 h-16 w-16 opacity-30" />
+          <p className="mt-1 text-sm">More products will be displayed here in the future.</p>
         </div>
       )}
     </div>

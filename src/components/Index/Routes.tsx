@@ -197,7 +197,8 @@ export const routes: RouteType[] = [
     enableSidebar: true,
     enableHomeHeader: true,
     enableHomeFooter: true,
-    needLogin: true,
+    // Local cart is guest-friendly; require login at /checkout instead.
+    needLogin: false,
   },
   {
     path: '/checkout',
@@ -247,7 +248,7 @@ export const routes: RouteType[] = [
     enableSidebar: true,
     enableHomeHeader: true,
     enableHomeFooter: true,
-    needLogin: true,
+    needLogin: false,
   },
   {
     path: '/manage',

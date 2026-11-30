@@ -15,7 +15,7 @@ type Props = {
 
 export default function CreateOptionsCard({ options, onAdd, onRemove, onUpdate }: Props) {
   return (
-    <Card>
+    <Card className="rounded-2xl border-border bg-card">
       <CardContent className="p-6 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <div>
@@ -35,7 +35,7 @@ export default function CreateOptionsCard({ options, onAdd, onRemove, onUpdate }
         <div className="flex flex-col gap-4">
           {options.map((opt, index) => (
             <div key={index} className="relative">
-              {index > 0 && <div className="border-t border-dashed mb-4" />}
+              {index > 0 && <div className="border-t border-dashed border-border mb-4" />}
               <div className="flex items-start gap-3">
                 <div className="flex-1 grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
@@ -67,7 +67,7 @@ export default function CreateOptionsCard({ options, onAdd, onRemove, onUpdate }
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="mt-6 text-red-500 hover:text-red-600 hover:bg-red-50 shrink-0"
+                    className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10 shrink-0"
                     onClick={() => onRemove(index)}
                   >
                     <Trash2 className="h-4 w-4" />

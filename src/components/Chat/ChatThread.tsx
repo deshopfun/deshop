@@ -13,6 +13,7 @@ import {
   SquarePen,
 } from 'lucide-react'
 import { RefObject } from 'react'
+import { cn } from '@/lib/utils'
 import { formatTime } from './chatTime'
 
 type Props = {
@@ -68,7 +69,7 @@ export default function ChatThread({
 
   return (
     <>
-      <div className="flex items-center gap-3 px-4 py-3 border-b shrink-0">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0 bg-card">
         <Button variant="ghost" size="icon" className="md:hidden" onClick={onBackToList}>
           <ArrowLeft className="w-4 h-4" />
         </Button>
@@ -97,8 +98,16 @@ export default function ChatThread({
 
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
         {loading && messages.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-sm text-muted-foreground">
-            Loading messages…
+          <div className="h-full flex flex-col items-center justify-center gap-3 px-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className={cn(
+                  'h-10 animate-pulse rounded-2xl bg-muted',
+                  i % 2 === 0 ? 'w-[55%] self-start' : 'w-[45%] self-end'
+                )}
+              />
+            ))}
           </div>
         ) : messages.length === 0 ? (
           <div className="h-full flex items-center justify-center text-center">
@@ -172,18 +181,18 @@ export default function ChatThread({
         )}
       </div>
 
-      <div className="p-3 border-t shrink-0">
+      <div className="p-3 border-t border-border shrink-0 bg-card">
         <div className="flex items-end gap-2">
           <Input
             value={draft}
             onChange={(e) => onDraftChange(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Type a message"
-            className="flex-1 rounded-full h-10 px-4"
+            className="flex-1 rounded-full h-10 px-4 bg-background"
           />
           <Button
             size="icon"
-            className="rounded-full h-10 w-10 shrink-0"
+            className="rounded-full h-10 w-10 shrink-0 bg-sky-500 hover:bg-sky-600 text-white"
             onClick={onSend}
             disabled={!draft.trim()}
           >

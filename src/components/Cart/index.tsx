@@ -1,6 +1,7 @@
 import { useRouter } from 'next/router'
 import { useMemo } from 'react'
-import { CartLineType, useCartPresistStore } from '@/lib'
+import { CartLineType, useCartPresistStore, useUserPresistStore } from '@/lib'
+import { goLogin } from '@/utils/authRoute'
 import { CURRENCYS } from '@/packages/constants/currency'
 
 import { Button } from '@/components/ui/button'
@@ -35,6 +36,12 @@ interface MergedGroup {
 
 const Cart = () => {
   const router = useRouter()
+
+  const { isLogin } = useUserPresistStore(
+    useShallow((state) => ({
+      isLogin: state.isLogin,
+    }))
+  )
 
   const { cart, updateQuantity, removeFromCart, resetCart } = useCartPresistStore(
     useShallow((state) => ({
@@ -298,9 +305,20 @@ const Cart = () => {
                     size="lg"
                     className="h-12 w-full bg-sky-500 hover:bg-sky-600 text-white font-semibold text-base shadow-md shadow-sky-500/20 transition-all"
                     disabled={hasIssues(group)}
-                    onClick={() => (void router.push(`/checkout/${group.uuid}`))}
+                    onClick={() => {
+                      const checkoutPath = `/checkout/${group.uuid}`
+                      if (!isLogin) {
+                        goLogin(router, checkoutPath)
+                        return
+                      }
+                      void router.push(checkoutPath)
+                    }}
                   >
-                    {hasIssues(group) ? 'Resolve issues above to continue' : 'Continue to Checkout'}
+                    {hasIssues(group)
+                      ? 'Resolve issues above to continue'
+                      : isLogin
+                        ? 'Continue to Checkout'
+                        : 'Sign in to Checkout'}
                   </Button>
                 </CardContent>
               </Card>

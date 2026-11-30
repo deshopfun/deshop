@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Mail, KeyRound, ArrowRight, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
+import ThemeCycleButton from '@/components/Theme/ThemeCycleButton'
 
 const Login = () => {
   const router = useRouter()
@@ -82,12 +83,16 @@ const Login = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-blue-50 flex items-center justify-center px-4">
-      <div className="w-full max-w-md flex flex-col items-center gap-8">
+    <div className="relative min-h-screen bg-background flex items-center justify-center px-4">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-sky-50 via-transparent to-blue-50 dark:from-sky-500/10 dark:to-blue-500/5" />
+      <div className="absolute top-4 right-4 z-10">
+        <ThemeCycleButton className="h-10 w-10 shadow-sm" />
+      </div>
+      <div className="relative w-full max-w-md flex flex-col items-center gap-8">
         <div className="flex flex-col items-center gap-3 text-center">
           <SiteLogo />
           <div>
-            <h1 className="text-2xl font-extrabold text-gray-900">Welcome to Deshop</h1>
+            <h1 className="text-2xl font-extrabold text-foreground">Welcome to Deshop</h1>
             <p className="text-sm text-muted-foreground mt-1">
               Decentralized open source product display and trading platform
             </p>

@@ -13,8 +13,7 @@ import ProfileFollower from './Follower'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Card, CardContent } from '@/components/ui/card'
-import { Coins, Edit, Share2, User } from 'lucide-react'
+import { Coins, Edit, Mail, Share2, User } from 'lucide-react'
 import { ProfileType } from '@/utils/types'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import { cn } from '@/lib/utils'
@@ -24,7 +23,7 @@ import { SOCIALS, ResolvedSocial, resolveSocial, pickSocials } from '@/utils/soc
 import ShareProfileDialog from '../Dialog/Shareprofiledialog'
 
 const chipClass =
-  'inline-flex h-9 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-sm text-gray-600 transition-colors hover:border-sky-300 hover:text-sky-600'
+  'inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-3 text-sm text-muted-foreground transition-colors hover:border-sky-500/40 hover:text-sky-500'
 
 const SocialLinks = ({
   profile,
@@ -41,7 +40,7 @@ const SocialLinks = ({
   if (!list.length) return null
 
   return (
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className="mt-4 flex flex-wrap gap-2">
       {list.map(({ cfg, link }) => {
         const Icon = cfg.icon
         const content = (
@@ -51,7 +50,6 @@ const SocialLinks = ({
           </>
         )
 
-        // 没有主页链接的（如 Discord 用户名）：点击复制
         if (link.copy) {
           return (
             <button
@@ -82,6 +80,31 @@ const SocialLinks = ({
         )
       })}
     </div>
+  )
+}
+
+const StatCell = ({
+  value,
+  label,
+  onClick,
+}: {
+  value: number
+  label: string
+  onClick?: () => void
+}) => {
+  const Comp = onClick ? 'button' : 'div'
+  return (
+    <Comp
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={cn(
+        'rounded-xl border border-border bg-muted/30 px-3 py-4 text-center transition-colors',
+        onClick && 'hover:border-sky-500/40 hover:bg-sky-500/5'
+      )}
+    >
+      <p className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{label}</p>
+    </Comp>
   )
 }
 
@@ -118,6 +141,7 @@ const ProfileDetails = () => {
 
   const profileQuery = useProfileByUsername(id, router.isReady && !!id)
   const user = profileQuery.data
+  const loading = !router.isReady || (profileQuery.isLoading && !user)
 
   useEffect(() => {
     if (profileQuery.isError) {
@@ -154,60 +178,71 @@ const ProfileDetails = () => {
     }
   }
 
-  // 修复：未登录且数据未加载时 undefined === undefined 会被判成"自己"
   const isOwnProfile = !!uuid && uuid === user?.profile?.uuid
   const wallets = user?.wallets ?? []
   const canTip = !isOwnProfile && wallets.length > 0
-
-  // 没有侧栏时主内容占满整行，右侧不留空
   const showSidebar = isLogin
 
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-8">
+          <div className="flex items-start gap-4 sm:gap-6">
+            <div className="size-20 animate-pulse rounded-full bg-muted sm:size-28" />
+            <div className="flex-1 space-y-3">
+              <div className="h-8 w-48 animate-pulse rounded-lg bg-muted" />
+              <div className="h-4 w-64 animate-pulse rounded bg-muted" />
+              <div className="h-4 w-40 animate-pulse rounded bg-muted" />
+            </div>
+          </div>
+          <div className="mt-8 grid grid-cols-3 gap-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 sm:py-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
       <div className={cn('grid grid-cols-1 gap-6 sm:gap-8', showSidebar && 'lg:grid-cols-12')}>
         <div className={cn('min-w-0 space-y-6 sm:space-y-8', showSidebar && 'lg:col-span-8')}>
-          <Card>
-            <CardContent className="p-5 sm:p-8">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5">
-                <div className="flex items-start gap-4 sm:gap-6 min-w-0">
-                  <Avatar className="w-20 h-20 sm:w-28 sm:h-28 shrink-0 border-4 border-background shadow-lg">
+          <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <div className="h-24 bg-gradient-to-br from-sky-500/25 via-sky-500/10 to-transparent sm:h-28" />
+            <div className="relative px-5 pb-6 sm:px-8 sm:pb-8">
+              <div className="-mt-10 flex flex-col gap-5 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex min-w-0 items-end gap-4 sm:gap-5">
+                  <Avatar className="size-20 shrink-0 overflow-hidden border-4 border-card shadow-lg sm:size-28">
                     <AvatarImage
                       src={GetAbosolutePathByRelative(user?.profile?.avatar_url, 'avatar')}
                       alt={user?.profile?.username}
                     />
-                    <AvatarFallback>
-                      <User className="w-10 h-10 sm:w-14 sm:h-14 text-muted-foreground" />
+                    <AvatarFallback className="bg-muted">
+                      <User className="size-10 text-muted-foreground sm:size-14" />
                     </AvatarFallback>
                   </Avatar>
-
-                  <div className="min-w-0">
-                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight break-words">
-                      {user?.profile?.username}
+                  <div className="min-w-0 pb-1">
+                    <h1 className="truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                      {user?.profile?.username || '—'}
                     </h1>
-                    <div className="mt-2 sm:mt-3 space-y-1.5 text-sm text-muted-foreground">
-                      <p className="break-all">
-                        <span className="font-medium text-foreground">Email:</span>{' '}
-                        {user?.profile?.email}
+                    {user?.profile?.email && (
+                      <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                        <Mail className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{user.profile.email}</span>
                       </p>
-                      {user?.profile?.bio && (
-                        <p className="break-words">
-                          <span className="font-medium text-foreground">Bio:</span>{' '}
-                          {user.profile.bio}
-                        </p>
-                      )}
-                    </div>
-                    <SocialLinks profile={user?.profile} onCopy={onCopyText} />
+                    )}
                   </div>
                 </div>
 
-                {/* 操作区：手机在下方整行排列，≥sm 靠右 */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                   {canTip && (
                     <Button
                       onClick={() => setOpenTipDialog(true)}
-                      className="gap-2 bg-amber-500 hover:bg-amber-600 text-white"
+                      className="gap-2 bg-amber-500 text-white hover:bg-amber-600"
                     >
-                      <Coins className="w-4 h-4" />
+                      <Coins className="h-4 w-4" />
                       Tip
                     </Button>
                   )}
@@ -219,47 +254,52 @@ const ProfileDetails = () => {
                     onClick={() => setOpenShareDialog(true)}
                     disabled={!user?.profile?.username}
                   >
-                    <Share2 className="w-4 h-4" />
+                    <Share2 className="h-4 w-4" />
                   </Button>
                   {isOwnProfile && (
                     <Button onClick={() => setOpenEditProfileDialog(true)} className="gap-2">
-                      <Edit className="w-4 h-4" />
+                      <Edit className="h-4 w-4" />
                       Edit Profile
                     </Button>
                   )}
                 </div>
               </div>
 
-              <div className="mt-6 sm:mt-10 grid grid-cols-3 gap-3 sm:gap-6 text-center border-t pt-6 sm:pt-8">
-                <div>
-                  <p className="text-2xl sm:text-3xl font-semibold">
-                    {user?.followers?.length || 0}
-                  </p>
-                  <p className="text-xs sm:text-sm text-muted-foreground mt-1">Followers</p>
-                </div>
-                <div>
-                  <p className="text-2xl sm:text-3xl font-semibold">
-                    {user?.followings?.length || 0}
-                  </p>
-                  <p className="text-xs sm:text-sm text-muted-foreground mt-1">Following</p>
-                </div>
-                <div>
-                  <p className="text-2xl sm:text-3xl font-semibold">
-                    {user?.products?.length || 0}
-                  </p>
-                  <p className="text-xs sm:text-sm text-muted-foreground mt-1">Created products</p>
-                </div>
+              {user?.profile?.bio && (
+                <p className="mt-5 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                  {user.profile.bio}
+                </p>
+              )}
+
+              <SocialLinks profile={user?.profile} onCopy={onCopyText} />
+
+              <div className="mt-6 grid grid-cols-3 gap-3 sm:mt-8 sm:gap-4">
+                <StatCell
+                  value={user?.followers?.length || 0}
+                  label="Followers"
+                  onClick={() => handleTabChange('followers')}
+                />
+                <StatCell value={user?.followings?.length || 0} label="Following" />
+                <StatCell
+                  value={user?.products?.length || 0}
+                  label="Products"
+                  onClick={() => handleTabChange('products')}
+                />
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           <Tabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList
-              className="grid w-full mb-6"
+              className="mb-6 grid h-11 w-full rounded-xl bg-muted/50 p-1"
               style={{ gridTemplateColumns: `repeat(${PROFILE_TAB_DATAS.length}, minmax(0, 1fr))` }}
             >
               {PROFILE_TAB_DATAS.map((item) => (
-                <TabsTrigger key={item.id} value={item.tabId}>
+                <TabsTrigger
+                  key={item.id}
+                  value={item.tabId}
+                  className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm"
+                >
                   {item.title}
                 </TabsTrigger>
               ))}
@@ -280,7 +320,7 @@ const ProfileDetails = () => {
         </div>
 
         {showSidebar && (
-          <aside className="lg:col-span-4 min-w-0 lg:sticky lg:top-24 lg:self-start">
+          <aside className="min-w-0 lg:col-span-4 lg:sticky lg:top-24 lg:self-start">
             <WhoToFollow />
           </aside>
         )}

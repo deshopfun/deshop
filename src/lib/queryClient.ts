@@ -23,6 +23,7 @@ export const queryKeys = {
       ['products', 'variant', productId, option] as const,
   },
   order: {
+    /** Prefix for invalidation; pair with viewerKey in hooks for public vs private cache. */
     detail: (orderId: string) => ['orders', 'detail', orderId] as const,
   },
 }

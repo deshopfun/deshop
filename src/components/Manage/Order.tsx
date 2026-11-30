@@ -46,6 +46,7 @@ const ManageOrder = () => {
   const queryClient = useQueryClient()
   const ordersQuery = useManageOrders(alignment)
   const orders = ordersQuery.data ?? []
+  const loading = ordersQuery.isLoading
 
   const [openBlockchainDialog, setOpenBlockchainDialog] = useState(false)
   const [openConfirmPaymentDialog, setOpenConfirmPaymentDialog] = useState(false)
@@ -98,19 +99,21 @@ const ManageOrder = () => {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-sky-50 flex items-center justify-center">
-            <PackageCheck className="h-4 w-4 text-sky-500" />
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+            <PackageCheck className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="font-semibold">All Orders</h3>
+            <h3 className="font-semibold text-foreground">All Orders</h3>
             <p className="text-xs text-muted-foreground">
-              {orders?.length} order{orders?.length !== 1 ? 's' : ''}
+              {loading
+                ? 'Loading…'
+                : `${orders?.length} order${orders?.length !== 1 ? 's' : ''}`}
             </p>
           </div>
         </div>
 
-        <div className="flex rounded-xl overflow-hidden border border-gray-200">
+        <div className="flex overflow-hidden rounded-xl border border-border">
           {(['buy', 'sell'] as const).map((type) => (
             <button
               key={type}
@@ -119,7 +122,7 @@ const ManageOrder = () => {
                 'flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors',
                 alignment === type
                   ? 'bg-sky-500 text-white'
-                  : 'bg-white text-gray-500 hover:bg-gray-50'
+                  : 'bg-card text-muted-foreground hover:bg-muted/60'
               )}
             >
               {type === 'buy' ? <ShoppingBag className="h-4 w-4" /> : <Store className="h-4 w-4" />}
@@ -129,7 +132,16 @@ const ManageOrder = () => {
         </div>
       </div>
 
-      {orders?.length > 0 ? (
+      {loading ? (
+        <div className="flex flex-col gap-4" aria-busy>
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-48 animate-pulse rounded-2xl border border-border bg-muted"
+            />
+          ))}
+        </div>
+      ) : orders?.length > 0 ? (
         <div className="flex flex-col gap-4">
           {orders.map((item, index) => {
             const isVoided = VOIDED_STATUSES.includes(item.financial_status)
@@ -137,12 +149,12 @@ const ManageOrder = () => {
             const isClosed = isVoided || isRefunded
 
             return (
-              <Card key={index} className="border-0 shadow-sm overflow-hidden">
+              <Card key={index} className="overflow-hidden rounded-2xl border-border shadow-sm">
                 <CardContent className="p-0">
                   {isClosed ? (
                     <OrderCancelledBanner order={item} />
                   ) : (
-                    <div className="px-6 pt-5 pb-4 bg-gray-50 border-b">
+                    <div className="border-b border-border bg-muted/40 px-6 pb-4 pt-5">
                       <OrderStepper activeStep={getActiveStep(item)} />
                     </div>
                   )}
@@ -162,7 +174,7 @@ const ManageOrder = () => {
                           <AvatarFallback>{item.username?.[0]?.toUpperCase()}</AvatarFallback>
                         </Avatar>
                         <span className="text-sm font-medium">{item.username}</span>
-                        <ChevronRight className="h-4 w-4 text-gray-400" />
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </button>
                       <span className="text-sm font-bold text-red-500">
                         {OrderStatusText(
@@ -378,18 +390,16 @@ const ManageOrder = () => {
           })}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
-          <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center">
-            <PackageCheck className="h-8 w-8 text-gray-300" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <ShoppingBag className="h-8 w-8 text-muted-foreground/50" />
           </div>
-          <div>
-            <p className="font-semibold text-gray-700">No orders yet</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              {alignment === 'buy'
-                ? 'Orders you place will appear here.'
-                : 'Orders from your products will appear here.'}
-            </p>
-          </div>
+          <p className="font-semibold text-foreground">No orders yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {alignment === 'buy'
+              ? 'Orders you place will appear here.'
+              : 'Orders from your products will appear here.'}
+          </p>
         </div>
       )}
 

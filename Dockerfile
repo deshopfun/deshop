@@ -52,9 +52,12 @@ COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 
 COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/yarn.lock ./yarn.lock
+COPY --from=builder /app/scripts/docker-prune-runtime.mjs ./scripts/docker-prune-runtime.mjs
 
-RUN chown -R nextjs:nodejs /app
+RUN node ./scripts/docker-prune-runtime.mjs \
+  && rm -f ./scripts/docker-prune-runtime.mjs \
+  && chown -R nextjs:nodejs /app
+
 USER nextjs
 
 EXPOSE 3000

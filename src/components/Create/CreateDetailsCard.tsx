@@ -41,7 +41,7 @@ export default function CreateDetailsCard({
   onPromoteChange,
 }: Props) {
   return (
-    <Card>
+    <Card className="rounded-2xl border-border bg-card">
       <CardContent className="p-6 flex flex-col gap-4">
         <h2 className="font-semibold text-base">Product Details</h2>
 
@@ -90,7 +90,7 @@ export default function CreateDetailsCard({
                   'px-3 py-1.5 rounded-full text-sm border transition-all duration-150',
                   productType === val
                     ? 'bg-sky-500 text-white border-sky-500'
-                    : 'border-gray-200 text-gray-600 hover:border-sky-300 hover:text-sky-500'
+                    : 'border-border text-muted-foreground hover:border-sky-500/40 hover:text-sky-600'
                 )}
               >
                 {val as string}

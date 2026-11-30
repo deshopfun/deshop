@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import {
   BadgeDollarSign,
   ChevronRight,
-  PackageCheck,
+  PackageOpen,
   RefreshCw,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -86,12 +86,12 @@ const ManageTransaction = () => {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-sky-50 flex items-center justify-center">
-            <BadgeDollarSign className="h-4 w-4 text-sky-500" />
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+            <BadgeDollarSign className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="font-semibold">All Transactions</h3>
+            <h3 className="font-semibold text-foreground">All Transactions</h3>
             <p className="text-xs text-muted-foreground">
               {transactions.length} transaction{transactions.length !== 1 ? 's' : ''}
             </p>
@@ -135,7 +135,10 @@ const ManageTransaction = () => {
       {loading && transactions.length === 0 ? (
         <div className="flex flex-col gap-4" aria-busy>
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-24 rounded-xl bg-gray-100 animate-pulse" />
+            <div
+              key={i}
+              className="h-24 animate-pulse rounded-2xl border border-border bg-muted"
+            />
           ))}
         </div>
       ) : visible.length > 0 ? (
@@ -159,7 +162,7 @@ const ManageTransaction = () => {
                     setCurrentTransaction(item)
                   }
                 }}
-                className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                className="cursor-pointer overflow-hidden rounded-2xl border-border shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
               >
                 <CardContent className="p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
                   <div
@@ -203,19 +206,19 @@ const ManageTransaction = () => {
                     </div>
                   </div>
 
-                  <ChevronRight className="hidden sm:block h-4 w-4 shrink-0 text-gray-300" />
+                  <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />
                 </CardContent>
               </Card>
             )
           })}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
-          <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center">
-            <PackageCheck className="h-8 w-8 text-gray-300" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <PackageOpen className="h-8 w-8 text-muted-foreground/50" />
           </div>
           <div>
-            <p className="font-semibold text-gray-700">
+            <p className="font-semibold text-foreground">
               {transactions.length === 0 ? 'No transactions yet' : 'No matching transactions'}
             </p>
             {transactions.length > 0 && (

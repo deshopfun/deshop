@@ -115,16 +115,68 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+
+    /*
+      Remap gray scale so existing bg-gray-* / text-gray-* / border-gray-*
+      classes adapt in dark mode without rewriting every page.
+      Keep --color-white unchanged so text-white on brand buttons stays readable.
+    */
+    --color-gray-50: oklch(0.18 0 0);
+    --color-gray-100: oklch(0.22 0 0);
+    --color-gray-200: oklch(0.3 0 0);
+    --color-gray-300: oklch(0.38 0 0);
+    --color-gray-400: oklch(0.55 0 0);
+    --color-gray-500: oklch(0.65 0 0);
+    --color-gray-600: oklch(0.75 0 0);
+    --color-gray-700: oklch(0.82 0 0);
+    --color-gray-800: oklch(0.9 0 0);
+    --color-gray-900: oklch(0.95 0 0);
+    --color-gray-950: oklch(0.98 0 0);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply bg-background text-foreground;
-    }
+  }
   html {
     @apply font-sans;
-    }
+  }
+}
+
+/*
+  Compatibility for hard-coded light surfaces used across pages.
+  Attribute selectors match exact Tailwind class tokens (incl. opacity modifiers).
+*/
+html.dark [class~='bg-white'] {
+  background-color: var(--card);
+}
+html.dark [class~='bg-white/80'] {
+  background-color: color-mix(in oklch, var(--card) 80%, transparent);
+}
+html.dark [class~='bg-white/90'] {
+  background-color: color-mix(in oklch, var(--card) 90%, transparent);
+}
+html.dark [class~='bg-sky-50'] {
+  background-color: color-mix(in oklch, oklch(0.7 0.14 230) 18%, transparent);
+}
+html.dark [class~='bg-green-50'] {
+  background-color: color-mix(in oklch, oklch(0.72 0.17 145) 18%, transparent);
+}
+html.dark [class~='bg-amber-50'] {
+  background-color: color-mix(in oklch, oklch(0.8 0.14 85) 18%, transparent);
+}
+html.dark [class~='bg-red-50'] {
+  background-color: color-mix(in oklch, oklch(0.7 0.18 25) 18%, transparent);
+}
+html.dark [class~='bg-blue-100'] {
+  background-color: color-mix(in oklch, oklch(0.7 0.14 250) 18%, transparent);
+}
+html.dark [class~='bg-green-100'] {
+  background-color: color-mix(in oklch, oklch(0.72 0.17 145) 18%, transparent);
+}
+html.dark [class~='bg-amber-100'] {
+  background-color: color-mix(in oklch, oklch(0.8 0.14 85) 18%, transparent);
 }

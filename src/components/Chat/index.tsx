@@ -321,15 +321,33 @@ const Chat = () => {
     }
   }
 
+  const unreadTotal = conversations.reduce((sum, c) => sum + (c.unread_count ?? 0), 0)
+  const conversationCount = conversations.length
+  const conversationsLoading =
+    conversationsQuery.isLoading ||
+    (conversationsQuery.isFetching && conversationsQuery.data == null)
+
   if (!isLogin) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-6">
-        <div className="flex items-center gap-3 mb-6">
-          <MessageCircle className="w-7 h-7 text-primary" />
-          <h1 className="text-2xl font-bold tracking-tight">Messages</h1>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-sky-500/15 via-card to-card p-5 sm:p-6">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-500/10" />
+          <div className="relative flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+              <MessageCircle className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Messages
+              </h1>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Sign in to chat with people you follow
+              </p>
+            </div>
+          </div>
         </div>
 
-        <Card className="h-[75vh] flex items-center justify-center p-12">
+        <Card className="h-[75vh] rounded-2xl border-border bg-card flex items-center justify-center p-12">
           <div className="text-center max-w-sm">
             <div className="mx-auto w-20 h-20 bg-muted rounded-full flex items-center justify-center mb-6">
               <Lock className="w-10 h-10 text-muted-foreground" />
@@ -348,16 +366,36 @@ const Chat = () => {
     )
   }
 
+  const headerSubtitle = conversationsLoading
+    ? 'Loading conversations…'
+    : unreadTotal > 0
+      ? `${unreadTotal} unread · ${conversationCount} conversation${conversationCount === 1 ? '' : 's'}`
+      : conversationCount > 0
+        ? `${conversationCount} conversation${conversationCount === 1 ? '' : 's'} · all caught up`
+        : 'Start a chat with someone you follow'
+
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6">
-      <div className="flex items-center gap-3 mb-6">
-        <MessageCircle className="w-7 h-7 text-primary" />
-        <h1 className="text-2xl font-bold tracking-tight">Messages</h1>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-sky-500/15 via-card to-card p-5 sm:p-6">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-500/10" />
+        <div className="relative flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+            <MessageCircle className="h-5 w-5" />
+          </span>
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+              Messages
+            </h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">{headerSubtitle}</p>
+          </div>
+        </div>
       </div>
 
-      <Card className="h-[75vh] overflow-hidden p-0">
+      <Card className="h-[75vh] overflow-hidden rounded-2xl border-border bg-card p-0">
         <div className="grid grid-cols-1 md:grid-cols-[320px_1fr] h-full min-h-0">
-          <div className={`border-r flex-col ${mobileView === 'list' ? 'flex' : 'hidden'} md:flex`}>
+          <div
+            className={`border-r border-border flex flex-col min-h-0 ${mobileView === 'list' ? 'flex' : 'hidden'} md:flex`}
+          >
             <ConversationList
               conversations={conversations}
               followings={followings}
@@ -371,6 +409,7 @@ const Chat = () => {
               onSelectConversation={(id) => void onSelectConversation(id)}
               onSelectFollowingUser={(u) => void onSelectFollowingUser(u)}
               onDeleteConversation={(id) => void onDeleteConversation(id)}
+              loading={conversationsLoading}
             />
           </div>
 

@@ -16,13 +16,13 @@ export default function CreatePreviewSwiper({ imageList }: { imageList: string[]
     >
       {imageList.map((item, i) => (
         <SwiperSlide key={`${item}-${i}`}>
-          <div className="flex justify-center items-center p-8 bg-gray-50 min-h-72">
+          <div className="flex justify-center items-center p-8 bg-muted min-h-72">
             <RemoteImage
               src={GetAbosolutePathByRelative(item)}
               alt="product"
               width={512}
               height={256}
-              className="max-h-64 w-auto object-contain rounded-xl"
+              className="max-h-64 w-auto h-auto object-contain rounded-xl"
             />
           </div>
         </SwiperSlide>

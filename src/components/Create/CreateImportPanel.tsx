@@ -25,12 +25,12 @@ export default function CreateImportPanel({
   onClear,
 }: Props) {
   return (
-    <Card className="border-sky-100 bg-sky-50/30">
+    <Card className="rounded-2xl border-border bg-card overflow-hidden">
       <CardContent className="p-0">
         <button
           type="button"
           onClick={onToggle}
-          className="w-full flex items-center justify-between p-5 text-left hover:bg-sky-50/50 transition-colors rounded-xl"
+          className="w-full flex items-center justify-between p-5 text-left hover:bg-accent/50 transition-colors rounded-xl"
         >
           <div className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-sky-500" />
@@ -49,7 +49,7 @@ export default function CreateImportPanel({
         </button>
 
         {showImport && (
-          <div className="px-5 pb-5 flex flex-col gap-4 border-t border-sky-100/60 pt-4">
+          <div className="px-5 pb-5 flex flex-col gap-4 border-t border-border pt-4">
             <Textarea
               value={importText}
               onChange={(e) => onImportTextChange(e.target.value)}
@@ -75,7 +75,7 @@ Values1: Red,Blue,Green
               <Button
                 onClick={onParse}
                 disabled={parsing || !importText.trim()}
-                className="bg-sky-500 hover:bg-sky-600 text-white gap-2"
+                className="rounded-xl bg-sky-500 hover:bg-sky-600 text-white gap-2"
               >
                 <FileText className="h-4 w-4" />
                 {parsing ? 'Parsing...' : 'Parse & Fill Form'}

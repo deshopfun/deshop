@@ -7,6 +7,13 @@ export type TransactionStatusStyle = {
   icon: LucideIcon
 }
 
+const failedStyle: TransactionStatusStyle = {
+  label: 'Failed',
+  className: 'bg-red-100 text-red-700 border-red-200',
+  iconBg: 'bg-red-50 text-red-500',
+  icon: XCircle,
+}
+
 const statusConfig: Record<string, TransactionStatusStyle> = {
   success: {
     label: 'Success',
@@ -20,12 +27,10 @@ const statusConfig: Record<string, TransactionStatusStyle> = {
     iconBg: 'bg-amber-50 text-amber-500',
     icon: Clock,
   },
-  failed: {
-    label: 'Failed',
-    className: 'bg-red-100 text-red-700 border-red-200',
-    iconBg: 'bg-red-50 text-red-500',
-    icon: XCircle,
-  },
+  failed: failedStyle,
+  // API / payment flows may emit these aliases
+  failure: failedStyle,
+  error: failedStyle,
 }
 
 /** Unknown statuses still render safely. */

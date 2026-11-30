@@ -4,6 +4,7 @@ import { Http } from '@/utils/http/http'
 import { BLOCKCHAIN, BLOCKCHAINNAMES } from '@/packages/constants'
 import { OrderType, TransactionType } from '@/utils/types'
 import { queryKeys } from '@/lib/queryClient'
+import { useUserPresistStore } from '@/lib'
 import type { ApiResponse } from '@/utils/http/types'
 import {
   isTerminalStep,
@@ -76,9 +77,16 @@ export async function fetchOrderPayment(orderId: string): Promise<OrderPaymentDa
   }
 }
 
+function useOrderViewerKey() {
+  const isLogin = useUserPresistStore((s) => s.isLogin)
+  const uuid = useUserPresistStore((s) => s.uuid)
+  return isLogin && uuid ? uuid : 'guest'
+}
+
 export function useOrderPayment(orderId: string, enabled = true) {
+  const viewerKey = useOrderViewerKey()
   return useQuery({
-    queryKey: queryKeys.order.detail(orderId),
+    queryKey: [...queryKeys.order.detail(orderId), viewerKey] as const,
     queryFn: () => fetchOrderPayment(orderId),
     enabled: enabled && !!orderId,
     refetchInterval: (query) => {
@@ -90,8 +98,9 @@ export function useOrderPayment(orderId: string, enabled = true) {
 }
 
 export function useOrderById(orderId: string, enabled = true) {
+  const viewerKey = useOrderViewerKey()
   return useQuery({
-    queryKey: [...queryKeys.order.detail(orderId), 'plain'] as const,
+    queryKey: [...queryKeys.order.detail(orderId), viewerKey, 'plain'] as const,
     enabled: enabled && !!orderId,
     queryFn: async () => {
       const response = (await axios.get(Http.order_by_id, {

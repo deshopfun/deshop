@@ -1,9 +1,9 @@
 import { ProductType } from '@/utils/types'
-import { Card, CardContent } from '@/components/ui/card'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { Badge } from '../ui/badge'
 import Link from 'next/link'
+import { Package } from 'lucide-react'
 
 interface Props {
   uuid?: string
@@ -12,73 +12,93 @@ interface Props {
 
 const ProfileProduct = ({ products }: Props) => {
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-semibold tracking-tight">All products</h2>
+    <div className="space-y-5">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Products
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {products?.length
+              ? `${products.length} listing${products.length === 1 ? '' : 's'}`
+              : 'No products yet'}
+          </p>
+        </div>
+      </div>
 
       {products && products.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {products.map((item, index) => (
             <Link
               key={item.product_id ?? index}
               href={`/products/${item.slug || item.product_id}`}
-              className="block"
+              className="group block"
             >
-              <Card className="h-full hover:shadow-md hover:-translate-y-1 transition-all duration-200 overflow-hidden group">
-                {item.images?.[0]?.src && (
-                  <div className="aspect-video relative overflow-hidden bg-muted">
+              <article className="h-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-500/30 hover:shadow-md">
+                <div className="relative aspect-[16/10] overflow-hidden bg-muted">
+                  {item.images?.[0]?.src ? (
                     <RemoteImage
                       src={GetAbosolutePathByRelative(item.images[0].src)}
                       alt={item.title}
                       fill
-                      sizes="(max-width: 768px) 100vw, 33vw"
-                      className="object-cover transition-transform hover:scale-105 duration-300"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />
-                  </div>
-                )}
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-muted-foreground">
+                      <Package className="h-8 w-8 opacity-40" />
+                    </div>
+                  )}
+                  {item.product_status === 'active' && (
+                    <Badge className="absolute right-3 top-3 border-0 bg-emerald-500/90 text-white hover:bg-emerald-500/90">
+                      Active
+                    </Badge>
+                  )}
+                </div>
 
-                <CardContent className="p-5 space-y-4">
+                <div className="space-y-3 p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-semibold text-lg leading-tight line-clamp-2">
+                    <h3 className="line-clamp-2 text-base font-semibold leading-snug text-foreground">
                       {item.title}
                     </h3>
-                    <Badge variant="default" className="shrink-0 mt-0.5">
-                      {item.product_type}
-                    </Badge>
+                    {item.product_type && (
+                      <Badge variant="secondary" className="mt-0.5 shrink-0 font-normal">
+                        {item.product_type}
+                      </Badge>
+                    )}
                   </div>
 
-                  <p className="text-sm text-muted-foreground">{item.vendor}</p>
+                  {item.vendor && (
+                    <p className="truncate text-sm text-muted-foreground">@{item.vendor}</p>
+                  )}
 
                   {item.tags && item.tags.trim() && (
-                    <div className="flex flex-wrap gap-1">
-                      {item.tags.split(',').map((tag, idx) => (
-                        <Badge key={idx} variant="outline" className="text-xs">
-                          {tag.trim()}
-                        </Badge>
-                      ))}
+                    <div className="flex flex-wrap gap-1.5">
+                      {item.tags
+                        .split(',')
+                        .map((tag) => tag.trim())
+                        .filter(Boolean)
+                        .slice(0, 4)
+                        .map((tag) => (
+                          <Badge key={tag} variant="outline" className="text-xs font-normal">
+                            {tag}
+                          </Badge>
+                        ))}
                     </div>
                   )}
-
-                  {item.product_status === 'active' && (
-                    <div className="flex justify-end pt-1">
-                      <Badge
-                        variant="default"
-                        className="bg-green-600 hover:bg-green-600 text-white border-green-600 font-medium"
-                      >
-                        Active
-                      </Badge>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                </div>
+              </article>
             </Link>
           ))}
         </div>
       ) : (
-        <Card>
-          <CardContent className="p-12 text-center">
-            <p className="text-muted-foreground text-lg">Not found</p>
-          </CardContent>
-        </Card>
+        <div className="rounded-2xl border border-dashed border-border bg-muted/20 px-6 py-14 text-center">
+          <Package className="mx-auto h-8 w-8 text-muted-foreground/50" />
+          <p className="mt-3 text-sm font-medium text-foreground">No products yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Products created by this user will show up here.
+          </p>
+        </div>
       )}
     </div>
   )

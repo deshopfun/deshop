@@ -30,6 +30,7 @@ import {
   CreditCard,
   Wallet,
   Ban,
+  LogIn,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { GetAbosolutePathByRelative } from '@/utils/image'
@@ -80,6 +81,17 @@ const StatusBadge = ({ state, doneText = 'Complete' }: { state: StepState; doneT
   )
 }
 
+const PublicStatusBadge = ({ done }: { done: boolean }) =>
+  done ? (
+    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700">
+      Complete
+    </span>
+  ) : (
+    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-500">
+      Pending
+    </span>
+  )
+
 const txStatusMap: Record<string, { label: string; icon: LucideIcon; className: string }> = {
   pending: { label: 'Pending', icon: Loader, className: 'text-blue-500' },
   failure: { label: 'Failure', icon: XCircle, className: 'text-red-500' },
@@ -105,9 +117,10 @@ const OrderDetails = () => {
   const loading = orderQuery.isLoading || (orderQuery.isFetching && !order)
   const notFound = orderQuery.isError || (!loading && router.isReady && !!id && !order)
 
-  const { uuid } = useUserPresistStore(
+  const { uuid, isLogin } = useUserPresistStore(
     useShallow((state) => ({
       uuid: state.uuid,
+      isLogin: state.isLogin,
     }))
   )
 
@@ -149,8 +162,9 @@ const OrderDetails = () => {
       </div>
     )
 
-  const isSeller = uuid === order.user_uuid
-  const isBuyer = uuid === order.customer_uuid
+  const isSeller = isLogin && uuid === order.user_uuid
+  const isBuyer = isLogin && uuid === order.customer_uuid
+  const isParticipant = isSeller || isBuyer
 
   const isVoided = VOIDED_STATUSES.includes(order.financial_status)
   const isRefunded = REFUNDED_STATUSES.includes(order.financial_status)
@@ -189,9 +203,37 @@ const OrderDetails = () => {
     { label: 'Discounts', value: order.total_discounts },
   ].filter(({ value }) => Number(value) > 0)
 
+  const loginHref = {
+    pathname: '/login',
+    query: { redirect: router.asPath },
+  }
 
   // 决定当前该展示的操作区（三步之外，还要处理已取消/已退款/买家支付跳转这三种终止态）
   const renderActionArea = () => {
+    if (!isParticipant) {
+      if (!isLogin) {
+        return (
+          <Card className="border-0 shadow-sm bg-sky-50/70">
+            <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+              <div>
+                <p className="text-sm font-semibold text-gray-800">Viewing as guest</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Sign in as the buyer or seller to see contact details and take actions.
+                </p>
+              </div>
+              <Button asChild className="h-10 bg-sky-500 hover:bg-sky-600 text-white gap-2 shrink-0">
+                <Link href={loginHref}>
+                  <LogIn className="h-4 w-4" />
+                  Sign in
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )
+      }
+      return null
+    }
+
     if (isClosed) {
       return (
         <Card className="border-0 shadow-sm bg-gray-50">
@@ -246,15 +288,31 @@ const OrderDetails = () => {
       <Card className="border-0 shadow-sm">
         <CardContent className="p-6 flex flex-col gap-3">
           <SectionTitle icon={Receipt} title="Order Status" />
-          <InfoRow label="Payment confirmed by seller">
-            <StatusBadge state={paymentState} />
-          </InfoRow>
-          <InfoRow label="Receipt confirmed by buyer">
-            <StatusBadge state={shippingState} />
-          </InfoRow>
-          <InfoRow label="Order completed by seller">
-            <StatusBadge state={confirmState} />
-          </InfoRow>
+          {isParticipant ? (
+            <>
+              <InfoRow label="Payment confirmed by seller">
+                <StatusBadge state={paymentState} />
+              </InfoRow>
+              <InfoRow label="Receipt confirmed by buyer">
+                <StatusBadge state={shippingState} />
+              </InfoRow>
+              <InfoRow label="Order completed by seller">
+                <StatusBadge state={confirmState} />
+              </InfoRow>
+            </>
+          ) : (
+            <>
+              <InfoRow label="Payment">
+                <PublicStatusBadge done={paymentDone} />
+              </InfoRow>
+              <InfoRow label="Receipt">
+                <PublicStatusBadge done={shippingDone} />
+              </InfoRow>
+              <InfoRow label="Order completed">
+                <PublicStatusBadge done={orderDone} />
+              </InfoRow>
+            </>
+          )}
         </CardContent>
       </Card>
 
@@ -269,12 +327,14 @@ const OrderDetails = () => {
               {order.customer_username}
             </Link>
           </InfoRow>
-          <InfoRow label="Email">
-            <span className="flex items-center gap-1">
-              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-              {order.customer_email}
-            </span>
-          </InfoRow>
+          {isParticipant && order.customer_email ? (
+            <InfoRow label="Email">
+              <span className="flex items-center gap-1">
+                <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+                {order.customer_email}
+              </span>
+            </InfoRow>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -289,16 +349,18 @@ const OrderDetails = () => {
               {order.username}
             </Link>
           </InfoRow>
-          <InfoRow label="Email">
-            <span className="flex items-center gap-1">
-              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-              {order.user_email}
-            </span>
-          </InfoRow>
+          {isParticipant && order.user_email ? (
+            <InfoRow label="Email">
+              <span className="flex items-center gap-1">
+                <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+                {order.user_email}
+              </span>
+            </InfoRow>
+          ) : null}
         </CardContent>
       </Card>
 
-      {order.wallets?.length > 0 && (
+      {isParticipant && order.wallets?.length > 0 && (
         <Card className="border-0 shadow-sm">
           <CardContent className="p-6 flex flex-col gap-2">
             <SectionTitle icon={Wallet} title="Seller Wallet" />
@@ -367,8 +429,8 @@ const OrderDetails = () => {
             <InfoRow label="Amount">
               {tx.amount} {tx.currency}
             </InfoRow>
-            <InfoRow label="Gateway">{tx.gateway}</InfoRow>
-            <InfoRow label="Message">{tx.message}</InfoRow>
+            {isParticipant ? <InfoRow label="Gateway">{tx.gateway}</InfoRow> : null}
+            {isParticipant && tx.message ? <InfoRow label="Message">{tx.message}</InfoRow> : null}
             <InfoRow label="Status">
               {txStatus && (
                 <div className={cn('flex items-center gap-1', txStatus.className)}>

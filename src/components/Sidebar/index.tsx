@@ -2,6 +2,9 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
+import { useUserPresistStore } from '@/lib'
+import { goLogin } from '@/utils/authRoute'
+import { useShallow } from 'zustand/react/shallow'
 import {
   House,
   Info,
@@ -50,6 +53,11 @@ const HomeSidebar = ({
   onMobileOpenChange,
 }: HomeSidebarProps) => {
   const router = useRouter()
+  const { isLogin } = useUserPresistStore(
+    useShallow((state) => ({
+      isLogin: state.isLogin,
+    }))
+  )
 
   const isActive = (href: string) => {
     if (href === '/') return router.pathname === '/'
@@ -85,19 +93,30 @@ const HomeSidebar = ({
               key={item.href}
               href={item.href}
               title={opts.iconOnly ? item.label : undefined}
-              onClick={() => onMobileOpenChange?.(false)}
+              onClick={(e) => {
+                if (item.href === '/chat' && !isLogin) {
+                  e.preventDefault()
+                  goLogin(router, '/chat')
+                  onMobileOpenChange?.(false)
+                  return
+                }
+                onMobileOpenChange?.(false)
+              }}
             >
               <div
                 className={cn(
                   'flex items-center gap-3 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer',
                   opts.iconOnly ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5',
                   active
-                    ? 'bg-sky-50 text-sky-600'
-                    : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
+                    ? 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 )}
               >
                 <item.icon
-                  className={cn('h-5 w-5 shrink-0', active ? 'text-sky-500' : 'text-gray-400')}
+                  className={cn(
+                    'h-5 w-5 shrink-0',
+                    active ? 'text-sky-500 dark:text-sky-300' : 'text-muted-foreground'
+                  )}
                 />
                 {!opts.iconOnly && (
                   <>
@@ -120,10 +139,10 @@ const HomeSidebar = ({
               className={cn(
                 'flex items-center gap-3 rounded-xl text-sm font-medium transition-all duration-150 w-full',
                 opts.iconOnly ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5',
-                'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
+                'text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
             >
-              <CircleEllipsis className="h-5 w-5 shrink-0 text-gray-400" />
+              <CircleEllipsis className="h-5 w-5 shrink-0 text-muted-foreground" />
               {!opts.iconOnly && <span>More</span>}
             </button>
           </DropdownMenuTrigger>
@@ -148,7 +167,7 @@ const HomeSidebar = ({
           <button
             type="button"
             onClick={() => onCollapsedChange(!collapsed)}
-            className="flex items-center gap-2 w-full px-3 py-2 rounded-xl text-xs text-gray-400 hover:bg-gray-50 hover:text-gray-600 transition-colors"
+            className="flex items-center gap-2 w-full px-3 py-2 rounded-xl text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {opts.iconOnly ? (
@@ -172,7 +191,7 @@ const HomeSidebar = ({
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          'hidden lg:flex fixed top-0 left-0 h-full flex-col border-r border-gray-100 bg-white shadow-sm z-40 transition-all duration-200',
+          'hidden lg:flex fixed top-0 left-0 h-full flex-col border-r border-border bg-card shadow-sm z-40 transition-all duration-200',
           collapsed ? 'w-[72px]' : 'w-60'
         )}
       >
@@ -192,7 +211,7 @@ const HomeSidebar = ({
       {/* Mobile drawer */}
       <aside
         className={cn(
-          'fixed top-0 left-0 z-50 h-full w-[min(100%,16rem)] flex flex-col border-r border-gray-100 bg-white shadow-xl transition-transform duration-200 lg:hidden',
+          'fixed top-0 left-0 z-50 h-full w-[min(100%,16rem)] flex flex-col border-r border-border bg-card shadow-xl transition-transform duration-200 lg:hidden',
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         )}
         aria-hidden={!mobileOpen}
@@ -201,7 +220,7 @@ const HomeSidebar = ({
           <button
             type="button"
             aria-label="Close menu"
-            className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+            className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
             onClick={() => onMobileOpenChange?.(false)}
           >
             <X className="h-5 w-5" />

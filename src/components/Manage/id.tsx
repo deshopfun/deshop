@@ -8,7 +8,7 @@ import ManageNotification from './Notification'
 import ManageSetting from './Setting'
 import ManageProduct from './Product'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { ShieldAlert, LayoutDashboard } from 'lucide-react'
+import { LayoutDashboard, Loader2, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useShallow } from 'zustand/react/shallow'
 import ManageTransaction from './Transaction'
@@ -37,6 +37,7 @@ const ManageDetails = () => {
 
   const manageUserQuery = useManageUser(!!uuid && router.isReady)
   const user = manageUserQuery.data
+  const loadingUser = manageUserQuery.isLoading || !router.isReady
 
   useEffect(() => {
     if (!uuid) {
@@ -64,7 +65,7 @@ const ManageDetails = () => {
 
   const handleTabChange = (value: string) => {
     const tabId = MANAGE_TAB_DATAS.find((item) => item.id === Number(value))?.tabId
-    router.replace({ pathname: router.pathname, query: { ...router.query, tab: tabId } })
+    void router.replace({ pathname: router.pathname, query: { ...router.query, tab: tabId } })
     setTabValue(value)
   }
 
@@ -84,28 +85,41 @@ const ManageDetails = () => {
     '5': <ManageSetting />,
   }
 
+  const isOwner = Boolean(user?.profile.username && id === user.profile.username)
+
   return (
-    <div className="container mx-auto py-8 px-4 flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <div className="h-10 w-10 rounded-xl bg-sky-50 flex items-center justify-center">
-          <LayoutDashboard className="h-5 w-5 text-sky-500" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold">User Management</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your products, orders, wallet and settings
-          </p>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 py-2 sm:py-4">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-sky-500/15 via-card to-card p-5 sm:p-6">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-500/10" />
+        <div className="relative flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+            <LayoutDashboard className="h-5 w-5" />
+          </span>
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+              User Management
+            </h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Manage your products, orders, wallets, and settings
+              {user?.profile.username ? ` · @${user.profile.username}` : ''}
+            </p>
+          </div>
         </div>
       </div>
 
-      {id === user?.profile.username ? (
+      {loadingUser ? (
+        <div className="flex min-h-[30vh] items-center justify-center gap-2 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          <span className="text-sm">Loading…</span>
+        </div>
+      ) : isOwner ? (
         <Tabs value={tabValue} onValueChange={handleTabChange}>
-          <TabsList className="w-full justify-start overflow-x-auto h-auto p-1 bg-gray-100 rounded-xl gap-1 flex-wrap">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-border bg-muted/60 p-1">
             {MANAGE_TAB_DATAS.map((item) => (
               <TabsTrigger
                 key={item.id}
                 value={String(item.id)}
-                className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-sky-600 text-sm font-medium"
+                className="rounded-lg text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-sky-600 data-[state=active]:shadow-sm"
               >
                 {item.title}
               </TabsTrigger>
@@ -113,23 +127,25 @@ const ManageDetails = () => {
           </TabsList>
 
           {Object.entries(tabComponents).map(([key, component]) => (
-            <TabsContent key={key} value={key} className="mt-4">
+            <TabsContent key={key} value={key} className="mt-5">
               {component}
             </TabsContent>
           ))}
         </Tabs>
       ) : (
-        <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
-          <div className="h-16 w-16 rounded-full bg-red-50 flex items-center justify-center">
-            <ShieldAlert className="h-8 w-8 text-red-400" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-24 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
+            <ShieldAlert className="h-8 w-8 text-destructive" />
           </div>
-          <div>
-            <p className="font-semibold text-gray-800">Page Not Found</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              You don't have permission to view this management page.
-            </p>
-          </div>
-          <Button variant="outline" className="mt-2" onClick={() => void router.push('/')}>
+          <p className="font-semibold text-foreground">Page not found</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            You don&apos;t have permission to view this management page.
+          </p>
+          <Button
+            variant="outline"
+            className="mt-5 rounded-xl"
+            onClick={() => void router.push('/')}
+          >
             Back to Home
           </Button>
         </div>

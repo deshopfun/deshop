@@ -6,7 +6,7 @@ import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 const PreviewSwiper = dynamic(() => import('./CreatePreviewSwiper'), {
   ssr: false,
-  loading: () => <div className="min-h-72 animate-pulse bg-gray-50" />,
+  loading: () => <div className="min-h-72 animate-pulse bg-muted" />,
 })
 
 type Props = {
@@ -31,13 +31,13 @@ export default function CreatePreview({
   return (
     <div className="sticky top-24">
       <h2 className="font-semibold text-base mb-3">Preview</h2>
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden rounded-2xl border-border bg-card">
         {hasContent ? (
           <>
             {imageList.length > 0 ? (
               <PreviewSwiper imageList={imageList} />
             ) : (
-              <div className="w-full h-56 bg-gray-50 flex items-center justify-center text-muted-foreground text-sm">
+              <div className="w-full h-56 bg-muted flex items-center justify-center text-muted-foreground text-sm">
                 No images yet
               </div>
             )}
@@ -70,8 +70,8 @@ export default function CreatePreview({
           </>
         ) : (
           <CardContent className="p-8 flex flex-col items-center justify-center gap-3 text-center min-h-64">
-            <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center">
-              <ImagePlus className="h-8 w-8 text-gray-300" />
+            <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center">
+              <ImagePlus className="h-8 w-8 text-muted-foreground/50" />
             </div>
             <p className="text-sm text-muted-foreground">
               A preview of how your product will look

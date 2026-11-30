@@ -56,7 +56,7 @@ const CopyButton = ({ text, onError }: { text: string; onError: () => void }) =>
       type="button"
       aria-label="Copy"
       onClick={onCopy}
-      className="h-7 w-7 shrink-0 rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 flex items-center justify-center transition-colors"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       {copied ? (
         <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -70,7 +70,7 @@ const CopyButton = ({ text, onError }: { text: string; onError: () => void }) =>
 const DetailRow = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:gap-4">
     <span className="text-xs text-muted-foreground sm:w-32 shrink-0 sm:pt-0.5">{label}</span>
-    <div className="min-w-0 flex-1 text-sm text-gray-900 break-words">{children}</div>
+    <div className="min-w-0 flex-1 break-words text-sm text-foreground">{children}</div>
   </div>
 )
 
@@ -100,7 +100,7 @@ const HashValue = ({
         rel="noopener noreferrer"
         aria-label="View on block explorer"
         title="View on block explorer"
-        className="h-7 w-7 shrink-0 rounded-md text-gray-400 hover:bg-gray-100 hover:text-sky-600 flex items-center justify-center transition-colors"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-sky-600"
       >
         <ExternalLink className="h-3.5 w-3.5" />
       </a>
@@ -124,8 +124,8 @@ export const FilterChip = ({
     className={cn(
       'shrink-0 whitespace-nowrap text-xs sm:text-sm font-medium px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-full border transition-colors',
       active
-        ? 'bg-sky-500 text-white border-sky-500'
-        : 'bg-white text-gray-500 border-gray-200 hover:border-sky-300 hover:text-sky-600'
+        ? 'border-sky-500 bg-sky-500 text-white'
+        : 'border-border bg-card text-muted-foreground hover:border-sky-500/30 hover:text-sky-600'
     )}
   >
     {children}
@@ -161,7 +161,7 @@ export const TransactionDetailDialog = ({
               <DialogDescription className="break-all">#{t.transaction_id}</DialogDescription>
             </DialogHeader>
 
-            <div className="flex flex-col items-center gap-2 rounded-xl bg-gray-50 py-5 text-center">
+            <div className="flex flex-col items-center gap-2 rounded-xl bg-muted/40 py-5 text-center">
               <div
                 className={cn(
                   'h-12 w-12 rounded-full flex items-center justify-center',
@@ -188,7 +188,7 @@ export const TransactionDetailDialog = ({
             </div>
 
             {t.transaction_status === 'pending' && !bc.hash && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+              <div className="flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
                 <Clock className="h-4 w-4 shrink-0 mt-0.5" />
                 <p>
                   Waiting for the on-chain payment. This status updates after the transfer is
@@ -197,7 +197,7 @@ export const TransactionDetailDialog = ({
               </div>
             )}
 
-            <div className="divide-y rounded-xl border px-4">
+            <div className="divide-y divide-border rounded-xl border border-border px-4">
               <DetailRow label="Paid amount">
                 <span className="font-medium tabular-nums">
                   {bc.crypto_amount} {bc.token}

@@ -5,6 +5,7 @@ import { cookieToInitialState, WagmiProvider, type Config } from 'wagmi'
 import { GetAllSupportAppKitNetwork } from '@/utils/web3'
 import { SITE_URL, WALLETCONNECT_PROJECT_ID } from '@/packages/constants'
 import { wagmiAdapter } from './WagmiAdapter'
+import { appKitCustomRpcUrls } from './wagmiRpc'
 
 export const projectId = WALLETCONNECT_PROJECT_ID
 if (!projectId) throw new Error('Project ID is not defined')
@@ -25,17 +26,21 @@ function ensureAppKit() {
     projectId: projectId!,
     networks,
     defaultNetwork: mainnet,
+    customRpcUrls: appKitCustomRpcUrls,
     // Must match the page origin; SITE_URL is production canonical and warns on localhost.
     metadata: {
       name: 'Deshop',
       description: 'Decentralized open source product display and trading platform',
       url: window.location.origin || SITE_URL,
-      icons: [`${window.location.origin || SITE_URL}/favicon.ico`],
+      icons: [`${window.location.origin || SITE_URL}/icon-192.png`],
     },
     features: {
       analytics: false,
       socials: [],
       email: false,
+      onramp: false,
+      swaps: false,
+      history: false,
     },
   })
   globalThis.__APPKIT_INITIALIZED__ = true

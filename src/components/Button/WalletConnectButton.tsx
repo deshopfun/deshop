@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Wallet, Send, Loader2, AlertTriangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
+import Web3Provider from '@/components/Common/Providers/Web3Provider'
 
 function isUserRejected(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
@@ -22,7 +23,7 @@ function isUserRejected(error: unknown): boolean {
   return msg.includes('user rejected') || msg.includes('user denied') || msg.includes('rejected the request')
 }
 
-const WalletConnectButton = (props: WalletConnectType) => {
+const WalletConnectButtonInner = (props: WalletConnectType) => {
   const [connectNetwork, setConnectNetwork] = useState<AppKitNetwork>()
   const [sending, setSending] = useState(false)
 
@@ -133,7 +134,6 @@ const WalletConnectButton = (props: WalletConnectType) => {
     if (network) setConnectNetwork(network)
   }, [props.chainIds, props.address])
 
-  // 断开钱包或切链后清掉发送态，避免卡在 Sending...
   useEffect(() => {
     if (!isConnected) {
       setSending(false)
@@ -189,6 +189,15 @@ const WalletConnectButton = (props: WalletConnectType) => {
       {config.icon}
       {config.label}
     </Button>
+  )
+}
+
+/** Mounts AppKit/wagmi only when this button is rendered (payment pending), not site-wide. */
+const WalletConnectButton = (props: WalletConnectType) => {
+  return (
+    <Web3Provider>
+      <WalletConnectButtonInner {...props} />
+    </Web3Provider>
   )
 }
 

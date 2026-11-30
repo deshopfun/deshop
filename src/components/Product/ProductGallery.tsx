@@ -42,7 +42,7 @@ const ProductGallery = ({
             alt="variant"
             width={640}
             height={640}
-            className="max-h-[380px] w-auto object-contain rounded-xl mx-auto"
+            className="max-h-[380px] w-auto h-auto object-contain rounded-xl mx-auto"
           />
         </button>
       </div>
@@ -78,7 +78,7 @@ const ProductGallery = ({
                     alt={`${title} ${i + 1}`}
                     width={640}
                     height={640}
-                    className="max-h-[380px] w-auto object-contain rounded-xl mx-auto"
+                    className="max-h-[380px] w-auto h-auto object-contain rounded-xl mx-auto"
                   />
                 </button>
                 <span className="pointer-events-none absolute bottom-3 right-3 h-8 w-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">

@@ -22,17 +22,17 @@ export default function ProductStorySection({
   return (
     <section
       id="story"
-      className="scroll-mt-32 rounded-2xl border border-gray-100 bg-white p-6 sm:p-8 shadow-sm"
+      className="scroll-mt-32 rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-sm"
     >
       <div className="flex items-start gap-4">
         <button
           type="button"
           aria-expanded={showStory}
           onClick={() => setShowStory((v) => !v)}
-          className="flex-1 min-w-0 flex items-start justify-between gap-4 text-left group"
+          className="group flex min-w-0 flex-1 items-start justify-between gap-4 text-left"
         >
-          <div className="flex flex-col gap-1.5 min-w-0">
-            <div className="flex items-center gap-2 text-xs font-medium text-sky-600">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-sky-500">
               <BookOpen className="h-3.5 w-3.5" />
               Product Story
               {story.story_status !== 'active' && (
@@ -41,7 +41,7 @@ export default function ProductStorySection({
                 </Badge>
               )}
             </div>
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 leading-snug group-hover:text-sky-600 transition-colors">
+            <h2 className="text-lg font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-sky-500 sm:text-xl">
               {story.title}
             </h2>
             {story.sub_title && (
@@ -49,7 +49,7 @@ export default function ProductStorySection({
             )}
           </div>
 
-          <span className="shrink-0 flex items-center gap-1 text-xs font-medium text-sky-600 mt-1">
+          <span className="mt-1 flex shrink-0 items-center gap-1 text-xs font-medium text-sky-500">
             {showStory ? 'Hide' : 'Read story'}
             <ChevronDown
               className={cn(
@@ -61,7 +61,7 @@ export default function ProductStorySection({
         </button>
         <Link
           href={`/story/${story.slug}`}
-          className="shrink-0 mt-1 inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:border-sky-300 hover:text-sky-600 transition-colors"
+          className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-sky-500/40 hover:text-sky-500"
         >
           Full story
           <ExternalLink className="h-3 w-3" />
@@ -72,15 +72,17 @@ export default function ProductStorySection({
         <div className="mt-6 flex flex-col gap-6">
           {story.cover_image && (
             <figure className="flex flex-col gap-2">
-              <RemoteImage
-                src={GetAbosolutePathByRelative(story.cover_image)}
-                alt={story.title}
-                width={1200}
-                height={420}
-                className="w-full max-h-[420px] object-cover rounded-xl border border-gray-100"
-              />
+              <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl border border-border bg-muted">
+                <RemoteImage
+                  src={GetAbosolutePathByRelative(story.cover_image)}
+                  alt={story.title}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 720px"
+                  className="object-cover"
+                />
+              </div>
               {story.cover_image_caption && (
-                <figcaption className="text-xs text-muted-foreground text-center">
+                <figcaption className="text-center text-xs text-muted-foreground">
                   {story.cover_image_caption}
                 </figcaption>
               )}
@@ -88,7 +90,11 @@ export default function ProductStorySection({
           )}
 
           <div
-            className="text-sm text-gray-600 leading-relaxed prose prose-sm max-w-none prose-headings:text-gray-900 prose-a:text-sky-600"
+            className={cn(
+              'prose prose-sm max-w-none prose-neutral dark:prose-invert',
+              'prose-headings:font-semibold prose-a:text-sky-500 prose-a:no-underline hover:prose-a:underline',
+              'prose-p:leading-relaxed'
+            )}
             dangerouslySetInnerHTML={{ __html: storyHtml }}
           />
 
@@ -96,15 +102,16 @@ export default function ProductStorySection({
             <button
               type="button"
               onClick={() => setShowStory(false)}
-              className="text-xs text-sky-600 hover:underline font-medium"
+              className="text-xs font-medium text-sky-500 hover:underline"
             >
-              Hide story
+              Collapse story
             </button>
             <Link
               href={`/story/${story.slug}`}
-              className="inline-flex items-center gap-1 text-xs text-sky-600 hover:underline font-medium"
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
             >
-              Open full page <ExternalLink className="h-3 w-3" />
+              Open full page
+              <ExternalLink className="h-3 w-3" />
             </Link>
           </div>
         </div>

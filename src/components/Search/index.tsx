@@ -1,11 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/router'
-import { ChevronRight, Search as SearchIcon } from 'lucide-react'
+import {
+  ChevronRight,
+  Compass,
+  Loader2,
+  Package,
+  Search as SearchIcon,
+  UserRound,
+  X,
+} from 'lucide-react'
 import { useSnackPresistStore } from '@/lib'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
 import { useSearchTyped } from '@/hooks/queries/useSearch'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import Link from 'next/link'
 
 type Tab = 'products' | 'profiles'
 
@@ -70,14 +81,16 @@ const Search = () => {
 
   const switchTab = (next: Tab) => {
     setTab(next)
-    router.replace({ pathname: '/search', query: { q, type: next } }, undefined, { shallow: true })
+    void router.replace({ pathname: '/search', query: { q, type: next } }, undefined, {
+      shallow: true,
+    })
   }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const trimmed = inputValue.trim()
     if (!trimmed) return
-    router.push({ pathname: '/search', query: { q: trimmed, type: tab } })
+    void router.push({ pathname: '/search', query: { q: trimmed, type: tab } })
   }
 
   const currentTotal = tab === 'products' ? productsTotal : profilesTotal
@@ -85,166 +98,226 @@ const Search = () => {
   const hasMore = searchQuery.hasNextPage
 
   return (
-    <div className="min-h-screen bg-white text-gray-900">
-      <div className="max-w-3xl mx-auto px-4 py-8">
-        <form onSubmit={handleSubmit} className="relative mb-8">
-          <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-          <input
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Search products, profiles..."
-            className="w-full h-12 rounded-lg bg-white border border-gray-200 pl-12 pr-4 text-base outline-none focus:border-gray-400 placeholder:text-gray-400"
-          />
-        </form>
+    <div className="mx-auto w-full max-w-3xl py-2 sm:py-4">
+      <form onSubmit={handleSubmit} className="relative mb-6 sm:mb-8">
+        <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+        <input
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          placeholder="Search products, profiles…"
+          className={cn(
+            'h-12 w-full rounded-xl border border-border bg-muted/40 pl-11 pr-11 text-base text-foreground outline-none transition-colors',
+            'placeholder:text-muted-foreground',
+            'focus:border-sky-500/50 focus:bg-background focus:ring-2 focus:ring-sky-500/20'
+          )}
+        />
+        {inputValue && (
+          <button
+            type="button"
+            aria-label="Clear"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={() => {
+              setInputValue('')
+            }}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </form>
 
-        <div className="flex items-center justify-between mb-4">
-          <h1 className="text-2xl font-semibold">
-            {q ? (
-              <>
-                Results for &ldquo;{q}&rdquo;
-                {!loading && (
-                  <span className="text-gray-400 font-normal">
-                    {' '}
-                    &middot; {formatCompactNumber(currentTotal)} {tab}
-                  </span>
-                )}
-              </>
-            ) : (
-              'Search'
+      <div className="mb-4 flex flex-col gap-1 sm:mb-5">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          {q ? (
+            <>
+              Results for “{q}”
+              {!loading && (
+                <span className="font-normal text-muted-foreground">
+                  {' '}
+                  · {formatCompactNumber(currentTotal)} {tab}
+                </span>
+              )}
+            </>
+          ) : (
+            'Search'
+          )}
+        </h1>
+        {!q && (
+          <p className="text-sm text-muted-foreground">
+            Find products and creators across the marketplace.
+          </p>
+        )}
+      </div>
+
+      <div className="mb-6 flex items-center gap-1 border-b border-border">
+        {(['products', 'profiles'] as Tab[]).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => switchTab(t)}
+            className={cn(
+              'inline-flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium capitalize -mb-px transition-colors',
+              tab === t
+                ? 'border-sky-500 text-sky-600'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             )}
-          </h1>
-        </div>
+          >
+            {t === 'products' ? (
+              <Package className="h-3.5 w-3.5" />
+            ) : (
+              <UserRound className="h-3.5 w-3.5" />
+            )}
+            {t}
+          </button>
+        ))}
+      </div>
 
-        <div className="flex items-center gap-2 mb-6 border-b border-gray-200">
-          {(['products', 'profiles'] as Tab[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => switchTab(t)}
-              className={`px-4 py-2.5 text-sm font-medium capitalize border-b-2 -mb-px transition-colors ${
-                tab === t
-                  ? 'border-gray-900 text-gray-900'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
+      {!q && (
+        <div className="rounded-2xl border border-border bg-card px-6 py-14 text-center">
+          <SearchIcon className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
+          <p className="text-sm text-muted-foreground">Type a keyword above to start searching.</p>
+          <Button asChild variant="outline" className="mt-5 rounded-xl">
+            <Link href="/explore">
+              <Compass className="mr-2 h-4 w-4" />
+              Browse categories
+            </Link>
+          </Button>
+        </div>
+      )}
+
+      {loading && (
+        <div className="space-y-0">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex animate-pulse items-center gap-4 border-b border-border py-5"
             >
-              {t}
+              <div className="h-14 w-14 shrink-0 rounded-lg bg-muted" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-32 rounded bg-muted" />
+                <div className="h-4 w-64 max-w-full rounded bg-muted" />
+                <div className="h-3 w-24 rounded bg-muted" />
+              </div>
+              <div className="h-6 w-16 rounded bg-muted" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!loading && q && currentList.length === 0 && (
+        <div className="rounded-2xl border border-border bg-card px-6 py-16 text-center">
+          <p className="text-foreground">
+            No {tab} found for “{q}”
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">Try a different search term.</p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            <Button variant="outline" className="rounded-xl" onClick={() => switchTab(tab === 'products' ? 'profiles' : 'products')}>
+              Search {tab === 'products' ? 'profiles' : 'products'} instead
+            </Button>
+            <Button asChild className="rounded-xl bg-sky-500 hover:bg-sky-600">
+              <Link href="/explore">Explore categories</Link>
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!loading && tab === 'products' && products.length > 0 && (
+        <div>
+          {products.map((m) => (
+            <button
+              key={m.product_id}
+              type="button"
+              onClick={() => void router.push(`/products/${m.slug ? m.slug : m.product_id}`)}
+              className="-mx-2 flex w-full items-center gap-4 rounded-xl border-b border-border px-2 py-4 text-left transition-colors hover:bg-muted/50"
+            >
+              {m.images?.[0]?.src ? (
+                <RemoteImage
+                  src={GetAbosolutePathByRelative(m.images[0].src)}
+                  alt=""
+                  width={56}
+                  height={56}
+                  className="h-14 w-14 shrink-0 rounded-lg border border-border object-cover"
+                />
+              ) : (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-muted">
+                  <Package className="h-5 w-5 text-muted-foreground" />
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-medium text-foreground">{m.title}</p>
+                {m.tags && (
+                  <p className="mt-0.5 truncate text-sm text-muted-foreground">{m.tags}</p>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="rounded-full bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-600">
+                  {m.product_type}
+                </span>
+                <ChevronRight className="h-5 w-5 text-muted-foreground" />
+              </div>
             </button>
           ))}
         </div>
+      )}
 
-        {loading && (
-          <div className="space-y-0">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                className="flex items-center gap-4 py-5 border-b border-gray-100 animate-pulse"
-              >
-                <div className="w-14 h-14 rounded-lg bg-gray-200 shrink-0" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-3 w-32 bg-gray-200 rounded" />
-                  <div className="h-4 w-64 bg-gray-200 rounded" />
-                  <div className="h-3 w-24 bg-gray-200 rounded" />
-                </div>
-                <div className="w-16 h-6 bg-gray-200 rounded" />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {!loading && q && currentList.length === 0 && (
-          <div className="py-16 text-center">
-            <p className="text-gray-500">
-              No {tab} found for &ldquo;{q}&rdquo;
-            </p>
-            <p className="text-gray-400 text-sm mt-1">Try a different search term.</p>
-          </div>
-        )}
-
-        {!loading && tab === 'products' && products.length > 0 && (
-          <div>
-            {products.map((m) => (
-              <button
-                key={m.product_id}
-                type="button"
-                onClick={() => router.push(`/products/${m.slug ? m.slug : m.product_id}`)}
-                className="w-full flex items-center gap-4 py-5 border-b border-gray-100 text-left hover:bg-gray-50 transition-colors px-2 -mx-2 rounded"
-              >
-                {m.images && m.images[0].src ? (
-                  <RemoteImage
-                    src={GetAbosolutePathByRelative(m.images[0].src)}
-                    alt=""
-                    width={56}
-                    height={56}
-                    className="w-14 h-14 rounded-lg object-cover shrink-0 border border-gray-100"
-                  />
-                ) : (
-                  <div className="w-14 h-14 rounded-lg bg-gray-200 shrink-0" />
-                )}
-
-                <div className="flex-1 min-w-0">
-                  <p className="text-base font-medium text-gray-900 truncate">{m.title}</p>
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right">
-                    <p className="text-xs font-bold leading-none">{m.product_type}</p>
-                    {m.tags && <p className="text-sm text-gray-400 mt-1">{m.tags}</p>}
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-gray-400" />
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {!loading && tab === 'profiles' && profiles.length > 0 && (
-          <div>
-            {profiles.map((p) => (
-              <button
-                key={p.uuid}
-                type="button"
-                onClick={() => router.push(`/profile/${p.username}`)}
-                className="w-full flex items-center gap-4 py-5 border-b border-gray-100 text-left hover:bg-gray-50 transition-colors px-2 -mx-2 rounded"
-              >
-                {p.avatar_url ? (
-                  <RemoteImage
-                    src={GetAbosolutePathByRelative(p.avatar_url, 'avatar')}
-                    alt=""
-                    width={56}
-                    height={56}
-                    className="w-14 h-14 rounded-full object-cover shrink-0 border border-gray-100"
-                  />
-                ) : (
-                  <div className="w-14 h-14 rounded-full bg-gray-200 shrink-0" />
-                )}
-
-                <div className="flex-1 min-w-0">
-                  <p className="text-base font-medium text-gray-900 truncate">{p.username}</p>
-                  <div className="flex items-center gap-3 mt-1 text-sm text-gray-400">
-                    <span>@{p.username}</span>
-                    <span>{p.bio}</span>
-                  </div>
-                </div>
-
-                <ChevronRight className="w-5 h-5 text-gray-400 shrink-0" />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {!loading && hasMore && (
-          <div className="flex justify-center py-8">
+      {!loading && tab === 'profiles' && profiles.length > 0 && (
+        <div>
+          {profiles.map((p) => (
             <button
+              key={p.uuid}
               type="button"
-              onClick={() => searchQuery.fetchNextPage()}
-              disabled={loadingMore}
-              className="px-5 py-2.5 rounded-lg border border-gray-300 text-sm text-gray-600 hover:border-gray-400 hover:text-gray-900 transition-colors disabled:opacity-50"
+              onClick={() => void router.push(`/profile/${p.username}`)}
+              className="-mx-2 flex w-full items-center gap-4 rounded-xl border-b border-border px-2 py-4 text-left transition-colors hover:bg-muted/50"
             >
-              {loadingMore ? 'Loading...' : 'Load more'}
+              {p.avatar_url ? (
+                <RemoteImage
+                  src={GetAbosolutePathByRelative(p.avatar_url, 'avatar')}
+                  alt=""
+                  width={56}
+                  height={56}
+                  className="h-14 w-14 shrink-0 rounded-full border border-border object-cover"
+                />
+              ) : (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-muted">
+                  <UserRound className="h-5 w-5 text-muted-foreground" />
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-medium text-foreground">{p.username}</p>
+                <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
+                  <span>@{p.username}</span>
+                  {p.bio && <span className="truncate">{p.bio}</span>}
+                </div>
+              </div>
+
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
             </button>
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+      )}
+
+      {!loading && hasMore && (
+        <div className="flex justify-center py-8">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-w-[160px] rounded-full"
+            onClick={() => searchQuery.fetchNextPage()}
+            disabled={loadingMore}
+          >
+            {loadingMore ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Loading...
+              </>
+            ) : (
+              'Load more'
+            )}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
