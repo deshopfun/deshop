@@ -24,6 +24,7 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import { useShallow } from 'zustand/react/shallow'
 import { cn } from '@/lib/utils'
 import { EMPTY_SOCIALS, SOCIALS, SocialKey, SocialValues, normalizeSocial } from '@/utils/social'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface DialogType  {
   avatarUrl?: string
@@ -84,14 +85,14 @@ export default function EditProfileDialog(props: DialogType) {
   )
 
   const uploadFile = async (files: FileList | null) => {
-    if (!files || files.length !== 1) return toast('error', 'Only support uploading one file')
+    if (!files || files.length !== 1) return toast('error', 'Please upload only one file')
 
     try {
       const urls = await uploadFiles([files[0]], FILE_TYPE.Image)
       if (urls[0]) setAvatarUrl(urls[0])
-      else toast('error', 'Upload Failed')
+      else toast('error', 'Upload failed. Please try again.')
     } catch (e) {
-      toast('error', (e as Error)?.message || 'The network error occurred. Please try again later.')
+      toast('error', getErrorMessage(e, 'Something went wrong. Please try again.'))
       console.error(e)
     }
   }
@@ -116,11 +117,11 @@ export default function EditProfileDialog(props: DialogType) {
         bio,
         ...socialPayload,
       })
-      toast('success', 'Update successfully')
+      toast('success', 'Profile updated successfully')
       handleClose()
       void router.push(`/profile/${username}`)
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'The network error occurred. Please try again later.')
+      toast('error', getErrorMessage(e, 'Something went wrong. Please try again.'))
       console.error(e)
     }
   }

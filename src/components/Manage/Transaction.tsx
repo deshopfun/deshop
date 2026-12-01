@@ -49,7 +49,7 @@ const ManageTransaction = () => {
   useEffect(() => {
     if (transactionsQuery.isError) {
       showError(
-        (transactionsQuery.error as Error)?.message || 'Network error. Please try again later.'
+        (transactionsQuery.error as Error)?.message || 'Something went wrong. Please try again.'
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

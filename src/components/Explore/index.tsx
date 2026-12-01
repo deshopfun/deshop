@@ -301,7 +301,7 @@ const Explore = () => {
           </div>
         ) : isError ? (
           <div className="rounded-2xl border border-border bg-card py-20 text-center text-sm text-muted-foreground">
-            The network error occurred. Please try again later.
+            Something went wrong. Please try again.
           </div>
         ) : products.length > 0 ? (
           <>

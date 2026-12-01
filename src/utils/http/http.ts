@@ -24,6 +24,8 @@ export class Http {
   static product_story_by_id = this.httpPath + '/client/product-story-by-unique'
   static product_variant_by_option = this.httpPath + '/client/product-variant-by-option'
   static product_variant_by_option_list = this.httpPath + '/client/product-variant-by-option-list'
+  /** Public list of all variants for a product_id. */
+  static product_variant_list = this.httpPath + '/client/product-variant'
   static product_rating_by_id = this.httpPath + '/client/product-rating-by-id'
   static order_by_id = this.httpPath + '/client/order/order-by-id'
   static home_stat = this.httpPath + '/client/home-stat'
@@ -58,6 +60,9 @@ export class Http {
   static order_confirm_payment = this.httpPath + '/client/order/confirm-payment'
   static order_confirm_shipping = this.httpPath + '/client/order/confirm-shipping'
   static order_confirm = this.httpPath + '/client/order/confirm'
+  static order_request_refund = this.httpPath + '/client/order/request-refund'
+  static order_confirm_refund = this.httpPath + '/client/order/confirm-refund'
+  static order_delete = this.httpPath + '/client/order/order'
 
   // transaction
   static transaction = this.httpPath + '/client/transaction/transaction'

@@ -1,6 +1,6 @@
 import { createAppKit } from '@reown/appkit/react'
 import { mainnet } from '@reown/appkit/networks'
-import React, { useEffect, type ReactNode } from 'react'
+import React, { type ReactNode } from 'react'
 import { cookieToInitialState, WagmiProvider, type Config } from 'wagmi'
 import { GetAllSupportAppKitNetwork } from '@/utils/web3'
 import { SITE_URL, WALLETCONNECT_PROJECT_ID } from '@/packages/constants'
@@ -17,16 +17,18 @@ declare global {
   var __APPKIT_INITIALIZED__: boolean | undefined
 }
 
-function ensureAppKit() {
-  if (typeof window === 'undefined') return
-  if (globalThis.__APPKIT_INITIALIZED__) return
-
+// This module is only loaded client-side via next/dynamic `{ ssr: false }`.
+// createAppKit must run before any useAppKit* hooks — not in useEffect.
+if (typeof window !== 'undefined' && !globalThis.__APPKIT_INITIALIZED__) {
   createAppKit({
     adapters: [wagmiAdapter],
     projectId: projectId!,
     networks,
     defaultNetwork: mainnet,
     customRpcUrls: appKitCustomRpcUrls,
+    // Don't force the Switch Network modal when a reconnected wallet is on
+    // another chain — payment UI asks to switch only on user click.
+    allowUnsupportedChain: true,
     // Must match the page origin; SITE_URL is production canonical and warns on localhost.
     metadata: {
       name: 'Deshop',
@@ -53,10 +55,6 @@ function WagmiContextProvider({
   children: ReactNode
   cookies: string | null
 }) {
-  useEffect(() => {
-    ensureAppKit()
-  }, [])
-
   const initialState = cookieToInitialState(wagmiAdapter.wagmiConfig as Config, cookies)
 
   return (

@@ -9,7 +9,7 @@ const LOGIN_REQUIRED_PATTERNS: RegExp[] = [
   /^\/chat\/?$/,
   /^\/create\/?$/,
   /^\/checkout(\/.*)?$/,
-  /^\/payment\/[^/]+\/?$/,
+  // /payment/:id is public — shared links can be paid by anyone; method switch is gated in UI.
   /^\/collect\/?$/,
   /^\/manage(\/.*)?$/,
   /^\/report\/products\/[^/]+\/?$/,
@@ -29,15 +29,24 @@ export function loginUrlWithRedirect(redirectPath: string): string {
   return `/login?redirect=${encodeURIComponent(sanitizeRedirectPath(redirectPath))}`
 }
 
-/** Prefer this over bare `/create` so guests land back after login. */
-export function goCreateProduct(router: NextRouter, isLogin: boolean) {
-  if (!isLogin) {
-    void router.push({ pathname: '/login', query: { redirect: '/create' } })
-    return
-  }
-  void router.push('/create')
+export function registerUrlWithRedirect(redirectPath: string): string {
+  return `/register?redirect=${encodeURIComponent(sanitizeRedirectPath(redirectPath))}`
 }
 
+/**
+ * Navigate to a protected destination. Guests stay on that URL and see the
+ * in-app auth gate instead of being hard-bounced to /login.
+ */
+export function goProtected(router: NextRouter, path: string) {
+  void router.push(sanitizeRedirectPath(path))
+}
+
+/** Prefer this over bare `/create` so guests land on the create gate. */
+export function goCreateProduct(router: NextRouter, _isLogin?: boolean) {
+  goProtected(router, '/create')
+}
+
+/** Explicit “Sign in” actions (header button, auth gate CTA). */
 export function goLogin(router: NextRouter, redirectPath?: string) {
   void router.push({
     pathname: '/login',

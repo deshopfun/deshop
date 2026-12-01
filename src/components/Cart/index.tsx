@@ -1,7 +1,7 @@
 import { useRouter } from 'next/router'
 import { useMemo } from 'react'
-import { CartLineType, useCartPresistStore, useUserPresistStore } from '@/lib'
-import { goLogin } from '@/utils/authRoute'
+import { CartLineType, useCartPresistStore } from '@/lib'
+import { goProtected } from '@/utils/authRoute'
 import { CURRENCYS } from '@/packages/constants/currency'
 
 import { Button } from '@/components/ui/button'
@@ -12,13 +12,24 @@ import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
-import { Plus, Minus, Trash2, ShoppingCart, User, AlertCircle, Loader2 } from 'lucide-react'
+import {
+  Plus,
+  Minus,
+  Trash2,
+  ShoppingCart,
+  User,
+  AlertCircle,
+  Compass,
+  PackageOpen,
+} from 'lucide-react'
 import Decimal from 'decimal.js'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { CartSkuInfo } from '@/utils/types'
 import { useShallow } from 'zustand/react/shallow'
 import { useCartSkus } from '@/hooks/queries/useCartSkus'
+import Link from 'next/link'
+import OrderFlowStepper from '@/components/Order/OrderFlowStepper'
 
 interface MergedLine extends CartLineType {
   sku?: CartSkuInfo
@@ -36,12 +47,6 @@ interface MergedGroup {
 
 const Cart = () => {
   const router = useRouter()
-
-  const { isLogin } = useUserPresistStore(
-    useShallow((state) => ({
-      isLogin: state.isLogin,
-    }))
-  )
 
   const { cart, updateQuantity, removeFromCart, resetCart } = useCartPresistStore(
     useShallow((state) => ({
@@ -83,6 +88,11 @@ const Cart = () => {
     })
   }, [cart, skuQuery.data])
 
+  const itemCount = useMemo(
+    () => cart.reduce((n, g) => n + g.variant.reduce((m, v) => m + v.quantity, 0), 0),
+    [cart]
+  )
+
   const countGroupTotal = (group: MergedGroup): Decimal => {
     return group.lines.reduce((sum, line) => {
       if (!line.sku || line.isUnavailable) return sum
@@ -113,59 +123,93 @@ const Cart = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-32">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      <div className="mx-auto w-full max-w-6xl space-y-6 py-2 sm:py-4">
+        <div className="h-24 animate-pulse rounded-2xl border border-border bg-muted" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="h-72 animate-pulse rounded-2xl border border-border bg-muted lg:col-span-8" />
+          <div className="h-48 animate-pulse rounded-2xl border border-border bg-muted lg:col-span-4" />
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-3">
-          <ShoppingCart className="w-8 h-8" />
-          <h1 className="text-3xl font-bold tracking-tight">Shopping Cart</h1>
+    <div className="mx-auto w-full max-w-6xl py-2 sm:py-4">
+      <div className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-sky-500/15 via-card to-card p-5 sm:mb-8 sm:p-6">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-500/10" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+              <ShoppingCart className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Shopping cart
+              </h1>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {cart.length === 0
+                  ? 'Your cart is empty'
+                  : `${itemCount} item${itemCount === 1 ? '' : 's'} · ${mergedGroups.length} seller${mergedGroups.length === 1 ? '' : 's'}`}
+              </p>
+            </div>
+          </div>
+          {cart.length > 0 && (
+            <Button
+              variant="outline"
+              className="rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={resetCart}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Clear cart
+            </Button>
+          )}
         </div>
-        {cart.length > 0 && (
-          <Button variant="destructive" onClick={resetCart}>
-            Clear Cart
-          </Button>
-        )}
       </div>
 
+      {cart.length > 0 && <OrderFlowStepper current="cart" />}
+
       {error && (
-        <div className="flex items-center gap-2 px-4 py-3 bg-red-50 text-red-600 rounded-xl mb-6 text-sm">
+        <div className="mb-6 flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0" />
           Failed to load the latest cart data.
-          <button className="underline ml-1" onClick={() => void skuQuery.refetch()}>
+          <button className="ml-1 underline" onClick={() => void skuQuery.refetch()}>
             Retry
           </button>
         </div>
       )}
 
       {cart.length > 0 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 space-y-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="space-y-5 lg:col-span-8">
             {mergedGroups.map((group) => (
-              <Card key={group.uuid} className="overflow-hidden">
-                <CardHeader className="bg-muted/50 pb-4">
-                  <div
-                    className="flex items-center gap-3 cursor-pointer hover:underline"
-                    onClick={() => (void router.push(`/profile/${group.username}`))}
+              <Card key={group.uuid} className="overflow-hidden rounded-2xl border-border bg-card">
+                <CardHeader className="border-b border-border bg-muted/30 pb-4">
+                  <button
+                    type="button"
+                    className="flex items-center gap-3 text-left transition-opacity hover:opacity-80"
+                    onClick={() => void router.push(`/profile/${group.username}`)}
                   >
-                    <Avatar className="w-9 h-9">
+                    <Avatar className="h-9 w-9 border border-border">
                       <AvatarImage src={GetAbosolutePathByRelative(group.avatarUrl, 'avatar')} />
-                      <AvatarFallback>
-                        <User className="w-5 h-5" />
+                      <AvatarFallback className="bg-sky-500/15 text-sky-600">
+                        <User className="h-4 w-4" />
                       </AvatarFallback>
                     </Avatar>
-                    <p className="font-semibold">{group.username || 'Unknown seller'}</p>
-                  </div>
+                    <div>
+                      <p className="font-semibold text-foreground">
+                        {group.username || 'Unknown seller'}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Seller</p>
+                    </div>
+                  </button>
                 </CardHeader>
 
-                <CardContent className="pt-6 space-y-6">
+                <CardContent className="space-y-5 pt-5">
                   {group.lines.map((line) => (
-                    <div key={`${line.productId}-${line.option}`} className="flex gap-5">
+                    <div
+                      key={`${line.productId}-${line.option}`}
+                      className="flex flex-col gap-4 sm:flex-row sm:gap-5"
+                    >
                       <RemoteImage
                         src={
                           GetAbosolutePathByRelative(line.sku?.image) ??
@@ -175,59 +219,62 @@ const Cart = () => {
                         width={96}
                         height={96}
                         className={cn(
-                          'w-24 h-24 object-cover rounded-lg border',
+                          'h-24 w-24 shrink-0 rounded-xl border border-border object-cover',
                           line.isUnavailable && 'opacity-40 grayscale'
                         )}
                       />
 
-                      <div className="flex-1 min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex justify-between gap-2">
-                          <div
+                          <button
+                            type="button"
                             className={cn(
-                              'cursor-pointer hover:underline',
-                              line.isUnavailable && 'text-gray-400 pointer-events-none'
+                              'text-left hover:underline',
+                              line.isUnavailable &&
+                                'pointer-events-none text-muted-foreground'
                             )}
                             onClick={() =>
                               line.sku && void router.push(`/products/${line.sku.slug}`)
                             }
                           >
-                            <p className="font-semibold text-lg leading-tight">
+                            <p className="text-base font-semibold leading-tight text-foreground">
                               {line.sku?.title ?? line.snapshotTitle ?? 'Unknown product'}
                             </p>
-                          </div>
+                          </button>
                           {line.sku && !line.isUnavailable && (
-                            <p className="font-bold text-lg shrink-0">
+                            <p className="shrink-0 text-base font-bold text-foreground">
                               {CURRENCYS.find((c) => c.name === line.sku!.currency)?.code}
                               {line.sku.price}
                             </p>
                           )}
                         </div>
 
-                        <div className="flex flex-wrap gap-1 mt-1.5">
+                        <div className="mt-1.5 flex flex-wrap gap-1">
                           {line.option.split(',').map((opt, i) => (
-                            <Badge key={i} variant="secondary">
+                            <Badge key={i} variant="secondary" className="border-border">
                               {opt.trim()}
                             </Badge>
                           ))}
                         </div>
 
                         {line.isUnavailable && (
-                          <p className="text-xs text-red-500 mt-1.5 font-medium">
+                          <p className="mt-1.5 text-xs font-medium text-destructive">
                             This item is no longer available.
                           </p>
                         )}
                         {!line.isUnavailable && line.exceedsStock && (
-                          <p className="text-xs text-red-500 mt-1.5 font-medium">
+                          <p className="mt-1.5 text-xs font-medium text-destructive">
                             Only {line.sku?.inventory_quantity} left in stock. Please adjust the
                             quantity.
                           </p>
                         )}
 
-                        <div className="flex items-center justify-between mt-4">
-                          <div className="flex items-center gap-3">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
                             <Button
                               variant="outline"
                               size="icon"
+                              className="h-9 w-9 rounded-xl"
                               disabled={line.isUnavailable || line.quantity <= 1}
                               onClick={() =>
                                 updateQuantity(
@@ -238,11 +285,11 @@ const Cart = () => {
                                 )
                               }
                             >
-                              <Minus className="w-4 h-4" />
+                              <Minus className="h-4 w-4" />
                             </Button>
 
                             <Input
-                              className="w-16 text-center"
+                              className="h-9 w-14 rounded-xl text-center"
                               inputMode="numeric"
                               disabled={line.isUnavailable}
                               value={line.quantity}
@@ -255,9 +302,10 @@ const Cart = () => {
                             <Button
                               variant="outline"
                               size="icon"
+                              className="h-9 w-9 rounded-xl"
                               disabled={
                                 line.isUnavailable ||
-                                (line.sku && line.quantity >= line.sku.inventory_quantity)
+                                (!!line.sku && line.quantity >= line.sku.inventory_quantity)
                               }
                               onClick={() =>
                                 updateQuantity(
@@ -271,17 +319,19 @@ const Cart = () => {
                                 )
                               }
                             >
-                              <Plus className="w-4 h-4" />
+                              <Plus className="h-4 w-4" />
                             </Button>
                           </div>
 
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                            onClick={() => removeFromCart(group.uuid, line.productId, line.option)}
+                            className="rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() =>
+                              removeFromCart(group.uuid, line.productId, line.option)
+                            }
                           >
-                            <Trash2 className="w-4 h-4 mr-2" />
+                            <Trash2 className="mr-1.5 h-4 w-4" />
                             Remove
                           </Button>
                         </div>
@@ -294,7 +344,7 @@ const Cart = () => {
                   <div className="flex justify-end">
                     <div className="text-right">
                       <p className="text-sm text-muted-foreground">Subtotal</p>
-                      <p className="text-xl font-bold">
+                      <p className="text-xl font-bold text-sky-600">
                         {CURRENCYS.find((c) => c.name === group.currency)?.code}
                         {countGroupTotal(group).toString()}
                       </p>
@@ -303,22 +353,16 @@ const Cart = () => {
 
                   <Button
                     size="lg"
-                    className="h-12 w-full bg-sky-500 hover:bg-sky-600 text-white font-semibold text-base shadow-md shadow-sky-500/20 transition-all"
+                    className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-600"
                     disabled={hasIssues(group)}
                     onClick={() => {
-                      const checkoutPath = `/checkout/${group.uuid}`
-                      if (!isLogin) {
-                        goLogin(router, checkoutPath)
-                        return
-                      }
-                      void router.push(checkoutPath)
+                      // Guests land on checkout URL; Index shows AuthRequiredGate.
+                      goProtected(router, `/checkout/${group.uuid}`)
                     }}
                   >
                     {hasIssues(group)
                       ? 'Resolve issues above to continue'
-                      : isLogin
-                        ? 'Continue to Checkout'
-                        : 'Sign in to Checkout'}
+                      : 'Continue to checkout'}
                   </Button>
                 </CardContent>
               </Card>
@@ -326,23 +370,23 @@ const Cart = () => {
           </div>
 
           <div className="lg:col-span-4">
-            <Card className="sticky top-8">
-              <CardHeader>
-                <CardTitle>Order Summary</CardTitle>
+            <Card className="sticky top-20 rounded-2xl border-border bg-card">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Order summary</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-3">
                 {mergedGroups.map((group) => (
                   <div key={group.uuid} className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{group.username || 'Seller'}</span>
-                    <span className="font-semibold">
+                    <span className="font-semibold text-foreground">
                       {CURRENCYS.find((c) => c.name === group.currency)?.code}
                       {countGroupTotal(group).toString()}
                     </span>
                   </div>
                 ))}
                 <Separator />
-                <p className="text-sm text-muted-foreground text-center">
-                  Each seller is checked out separately. Shipping, tax, tip and discounts will be
+                <p className="text-center text-xs leading-relaxed text-muted-foreground">
+                  Each seller is checked out separately. Shipping, tax, tip and discounts are
                   finalized at checkout.
                 </p>
               </CardContent>
@@ -350,15 +394,21 @@ const Cart = () => {
           </div>
         </div>
       ) : (
-        <Card className="py-20">
-          <CardContent className="flex flex-col items-center justify-center text-center">
-            <ShoppingCart className="w-20 h-20 text-muted-foreground mb-6" />
-            <h3 className="text-2xl font-semibold mb-2">Your cart is empty</h3>
-            <p className="text-muted-foreground max-w-sm">
-              Add products while you shop, so they&apos;ll be ready for checkout later.
-            </p>
-          </CardContent>
-        </Card>
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-20 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <PackageOpen className="h-8 w-8 text-muted-foreground/50" />
+          </div>
+          <h3 className="text-lg font-semibold text-foreground">Your cart is empty</h3>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            Add products while you shop — they&apos;ll be ready for checkout later.
+          </p>
+          <Button asChild className="mt-5 rounded-xl bg-sky-500 hover:bg-sky-600">
+            <Link href="/explore">
+              <Compass className="mr-2 h-4 w-4" />
+              Explore products
+            </Link>
+          </Button>
+        </div>
       )}
     </div>
   )

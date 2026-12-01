@@ -60,6 +60,8 @@ export interface TAB_DATA {
   id: number
   title: string
   tabId: string
+  /** Short blurb for manage shell / future section intros */
+  description?: string
 }
 
 export const PROFILE_TAB_DATAS: TAB_DATA[] = [
@@ -108,37 +110,38 @@ export const MANAGE_TAB_DATAS: TAB_DATA[] = [
     id: 0,
     title: 'Products',
     tabId: 'products',
+    description: 'Listings, drafts, and inventory',
   },
   {
     id: 1,
     title: 'Orders',
     tabId: 'orders',
+    description: 'Buying and selling workflows',
   },
   {
     id: 2,
     title: 'Transactions',
     tabId: 'transactions',
+    description: 'On-chain payment records',
   },
   {
     id: 3,
     title: 'Wallets',
     tabId: 'wallets',
+    description: 'Receiving addresses and coins',
   },
   {
     id: 4,
     title: 'Notifications',
     tabId: 'notifications',
+    description: 'Alerts and activity',
   },
   {
     id: 5,
     title: 'Settings',
     tabId: 'settings',
+    description: 'Profile and preferences',
   },
-  // {
-  //   id: 666,
-  //   title: 'Addresses',
-  //   tabId: 'Addresses',
-  // },
 ]
 
 export const FILE_TYPE = {
@@ -196,3 +199,6 @@ export const CANCEL_REASON_TYPE = {
   PAYMENT_TIMEOUT: 'payment_timeout',
   OTHER: 'other',
 }
+
+/** Matches deshopserver `constant.OrderPaymentTimeout` (1 hour). */
+export const ORDER_PAYMENT_TIMEOUT_MS = 60 * 60 * 1000

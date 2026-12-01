@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
 import { useManageWallets, useUpdateWalletCoin, manageKeys } from '@/hooks/queries/useManage'
 import { useQueryClient } from '@tanstack/react-query'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const ManageWallet = () => {
   const [selectChain, setSelectChain] = useState<CHAINIDS>(CHAINIDS.BITCOIN)
@@ -45,7 +46,7 @@ const ManageWallet = () => {
   useEffect(() => {
     if (walletsQuery.isError) {
       showError(
-        (walletsQuery.error as Error)?.message || 'Network error. Please try again later.'
+        (walletsQuery.error as Error)?.message || 'Something went wrong. Please try again.'
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,7 +74,7 @@ const ManageWallet = () => {
       })
       showSuccess('Updated successfully')
     } catch (e) {
-      showError((e as Error)?.message || 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

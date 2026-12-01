@@ -3,13 +3,14 @@ import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import { manageKeys } from '@/hooks/queries/useManage'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export function useUpdateProductBase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (payload: Record<string, unknown>) => {
       const response = (await axios.put(Http.product_base, payload)) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Update failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
       return response
     },
     onSuccess: () => {
@@ -29,7 +30,7 @@ export function useUpdateProductEndpoint() {
       payload: Record<string, unknown>
     }) => {
       const response = (await axios.put(url, payload)) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Update failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
       return response
     },
     onSuccess: () => {

@@ -14,6 +14,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import OwnerTabs from './OwnerTabs'
+import { OwnerEditProvider } from './OwnerEditContext'
+import SectionEditButton from './SectionEditButton'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -50,6 +52,7 @@ import ProductPurchasePanel from './ProductPurchasePanel'
 import ProductAboutSection from './ProductAboutSection'
 import ProductStorySection from './ProductStorySection'
 import { navigateTo } from '@/utils/navigate'
+import { variantIsPurchasable } from '@/utils/productForm'
 
 const ProductGallery = dynamic(() => import('./ProductGallery'), {
   ssr: false,
@@ -144,11 +147,11 @@ const ProductDetails = () => {
       ? new Decimal(currentProductVariant.price || 0).times(quantity)
       : null
 
+  const variantReady = Boolean(currentProductVariant)
   const canBuy =
     product.product_status === 'active' &&
     isSelectOption &&
-    currentProductVariant &&
-    currentProductVariant.inventory_quantity > 0
+    variantIsPurchasable(currentProductVariant)
 
   const openLightbox = (images: string[], index = 0) => {
     if (!images.length) return
@@ -157,26 +160,28 @@ const ProductDetails = () => {
     setLightboxOpen(true)
   }
 
+  const isOwner = uuid === product.user_uuid
   const hasStory =
-    !!product.story && (product.story.story_status === 'active' || uuid === product.user_uuid)
+    !!product.story && (product.story.story_status === 'active' || isOwner)
 
   const navItems = [
-    product.render_body_html && { id: 'overview', label: 'Overview' },
-    product.highlights?.length && { id: 'highlights', label: 'Highlights' },
-    product.plan_image && { id: 'plans', label: 'Plans' },
-    product.specs?.length && { id: 'specs', label: 'Specs' },
-    product.faqs?.length && { id: 'faq', label: 'FAQ' },
-    hasStory && { id: 'story', label: 'Story' },
+    (product.render_body_html || isOwner) && { id: 'overview', label: 'Overview' },
+    ((product.highlights?.length ?? 0) > 0 || isOwner) && { id: 'highlights', label: 'Highlights' },
+    (product.plan_image || isOwner) && { id: 'plans', label: 'Plans' },
+    ((product.specs?.length ?? 0) > 0 || isOwner) && { id: 'specs', label: 'Specs' },
+    ((product.faqs?.length ?? 0) > 0 || isOwner) && { id: 'faq', label: 'FAQ' },
+    (hasStory || isOwner) && { id: 'story', label: 'Story' },
     product.ratings?.length > 0 && { id: 'reviews', label: 'Reviews' },
   ].filter(Boolean) as { id: string; label: string }[]
 
   return (
+    <OwnerEditProvider isOwner={isOwner} onTabChange={setTabValue}>
     <div className="container mx-auto flex max-w-6xl flex-col gap-8 px-4 py-6 sm:gap-10">
       {product.product_status === 'archived' && (
         <div className="flex items-center gap-2.5 rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-3 text-sm text-sky-500">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>
-            <strong>Archived</strong> — This product is read-only and not editable.
+            <strong>Archived</strong> — Hidden from buyers; you can still edit and republish.
           </span>
         </div>
       )}
@@ -197,7 +202,10 @@ const ProductDetails = () => {
             </div>
           )}
 
-          <div className="overflow-hidden rounded-2xl border border-border bg-muted/40 shadow-sm">
+          <div className="relative overflow-hidden rounded-2xl border border-border bg-muted/40 shadow-sm">
+            <div className="absolute right-3 top-3 z-10">
+              <SectionEditButton target="images" label="Edit images" />
+            </div>
             <ProductGallery
               title={product.title}
               images={product.images}
@@ -283,6 +291,35 @@ const ProductDetails = () => {
               </div>
             </div>
 
+            {isOwner ? (
+              <OwnerTabs
+                productId={product.product_id}
+                title={product.title}
+                slug={product.slug}
+                vendor={product.vendor}
+                productType={product.product_type}
+                tags={product.tags}
+                description={product.body_html}
+                website={product.website}
+                video={product.video}
+                isPromote={product.is_promote}
+                planImage={product.plan_image}
+                planImageCaption={product.plan_image_caption}
+                planImageWebsite={product.plan_image_website}
+                options={product.options}
+                images={product.images}
+                specs={product.specs}
+                highlights={product.highlights}
+                faqs={product.faqs}
+                productStatus={product.product_status}
+                currency={product.currency}
+                username={product.username}
+                tabValue={tabValue}
+                setTabValue={setTabValue}
+                init={init}
+              />
+            ) : null}
+
             <div className="flex flex-col gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 {product.product_type && (
@@ -361,82 +398,81 @@ const ProductDetails = () => {
                   </p>
                 </div>
 
-                {currentProductVariant && isSelectOption && (
-                  <Card className="rounded-2xl border border-border bg-muted/30 shadow-none">
-                    <CardContent className="p-5">
-                      <div className="mb-3 flex items-baseline gap-1.5">
-                        <span className="text-3xl font-bold tracking-tight text-foreground">
-                          {currencyCode}
-                          {currentProductVariant.price}
-                        </span>
-                        {quantity > 1 && totalPrice && (
-                          <span className="text-sm text-muted-foreground">
-                            · Total {currencyCode}
-                            {totalPrice.toString()}
+                <div className="flex flex-col gap-5">
+                  {currentProductVariant && isSelectOption ? (
+                    <Card className="rounded-2xl border border-border bg-muted/30 shadow-none">
+                      <CardContent className="space-y-4 p-5">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-3xl font-bold tracking-tight text-foreground">
+                            {currencyCode}
+                            {currentProductVariant.price}
                           </span>
-                        )}
-                      </div>
-                      <div className="divide-y divide-dashed divide-border">
-                        <PriceRow
-                          icon={Receipt}
-                          label="Tax"
-                          value={
-                            currentProductVariant.taxable
-                              ? `${currencyCode}${new Decimal(currentProductVariant.tax || 0)
-                                  .times(quantity)
-                                  .toString()}`
-                              : 'Tax free'
-                          }
-                        />
-                        <PriceRow
-                          icon={Coins}
-                          label="Tip"
-                          value={
-                            Number(currentProductVariant.tip) > 0
-                              ? `${currencyCode}${new Decimal(currentProductVariant.tip || 0)
-                                  .times(quantity)
-                                  .toString()}`
-                              : 'No tip'
-                          }
-                        />
-                        <PriceRow
-                          icon={Tag}
-                          label="Discounts"
-                          value={
-                            Number(currentProductVariant.discounts) > 0
-                              ? `${currencyCode}${new Decimal(currentProductVariant.discounts || 0)
-                                  .times(quantity)
-                                  .toString()}`
-                              : 'No discounts'
-                          }
-                        />
-                      </div>
-                      {currentProductVariant.inventory_quantity > 0 && (
-                        <p className="mt-3 text-xs font-medium text-emerald-500">
-                          {currentProductVariant.inventory_quantity} in stock
-                        </p>
-                      )}
-                    </CardContent>
-                  </Card>
-                )}
+                          {quantity > 1 && totalPrice ? (
+                            <span className="text-sm text-muted-foreground">
+                              Total {currencyCode}
+                              {totalPrice.toString()}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="divide-y divide-dashed divide-border">
+                          <PriceRow
+                            icon={Receipt}
+                            label="Tax"
+                            value={
+                              currentProductVariant.taxable
+                                ? `${currencyCode}${new Decimal(currentProductVariant.tax || 0)
+                                    .times(quantity)
+                                    .toString()}`
+                                : 'Tax free'
+                            }
+                          />
+                          <PriceRow
+                            icon={Coins}
+                            label="Tip"
+                            value={
+                              Number(currentProductVariant.tip) > 0
+                                ? `${currencyCode}${new Decimal(currentProductVariant.tip || 0)
+                                    .times(quantity)
+                                    .toString()}`
+                                : 'No tip'
+                            }
+                          />
+                          <PriceRow
+                            icon={Tag}
+                            label="Discounts"
+                            value={
+                              Number(currentProductVariant.discounts) > 0
+                                ? `${currencyCode}${new Decimal(currentProductVariant.discounts || 0)
+                                    .times(quantity)
+                                    .toString()}`
+                                : 'No discounts'
+                            }
+                          />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ) : null}
 
-                <ProductPurchasePanel
-                  options={product.options}
-                  optionOneValue={optionOneValue}
-                  optionTwoValue={optionTwoValue}
-                  optionThreeValue={optionThreeValue}
-                  setOptionOneValue={setOptionOneValue}
-                  setOptionTwoValue={setOptionTwoValue}
-                  setOptionThreeValue={setOptionThreeValue}
-                  productStatus={product.product_status}
-                  isSelectOption={isSelectOption}
-                  canBuy={!!canBuy}
-                  quantity={quantity}
-                  setQuantity={setQuantity}
-                  currentProductVariant={currentProductVariant}
-                  onAddToCart={onClickAddToCart}
-                  onBuyNow={onClickBuyNow}
-                />
+                  <ProductPurchasePanel
+                    options={product.options}
+                    optionOneValue={optionOneValue}
+                    optionTwoValue={optionTwoValue}
+                    optionThreeValue={optionThreeValue}
+                    setOptionOneValue={setOptionOneValue}
+                    setOptionTwoValue={setOptionTwoValue}
+                    setOptionThreeValue={setOptionThreeValue}
+                    productStatus={product.product_status}
+                    isSelectOption={isSelectOption}
+                    canBuy={!!canBuy}
+                    variantReady={variantReady}
+                    isOwner={isOwner}
+                    quantity={quantity}
+                    setQuantity={setQuantity}
+                    currentProductVariant={currentProductVariant}
+                    onAddToCart={onClickAddToCart}
+                    onBuyNow={onClickBuyNow}
+                  />
+                </div>
               </>
             )}
 
@@ -449,7 +485,7 @@ const ProductDetails = () => {
               </Button>
             )}
 
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="mt-1 flex flex-col gap-3 sm:flex-row">
               <Button
                 variant="outline"
                 className="h-10 flex-1 gap-2 rounded-xl"
@@ -473,19 +509,22 @@ const ProductDetails = () => {
 
       {navItems.length > 2 && <SectionNav items={navItems} stickyTop={NAV_STICKY_TOP} />}
 
-      {product.render_body_html && (
+      {(product.render_body_html || isOwner) && (
         <ProductAboutSection
-          html={product.render_body_html}
+          html={product.render_body_html || ''}
           showAbout={showAbout}
           setShowAbout={setShowAbout}
           aboutExpanded={aboutExpanded}
           setAboutExpanded={setAboutExpanded}
+          forceShow={isOwner}
         />
       )}
 
-      {!!product.highlights?.length && <HighlightsSection items={product.highlights} />}
+      {((product.highlights?.length ?? 0) > 0 || isOwner) && (
+        <HighlightsSection items={product.highlights ?? []} />
+      )}
 
-      {product.plan_image && (
+      {(product.plan_image || isOwner) && (
         <PlansSection
           image={product.plan_image}
           caption={product.plan_image_caption}
@@ -494,11 +533,15 @@ const ProductDetails = () => {
         />
       )}
 
-      {!!product.specs?.length && <SpecsSection items={product.specs} />}
+      {((product.specs?.length ?? 0) > 0 || isOwner) && (
+        <SpecsSection items={product.specs ?? []} />
+      )}
 
-      {!!product.faqs?.length && <FaqSection items={product.faqs} />}
+      {((product.faqs?.length ?? 0) > 0 || isOwner) && (
+        <FaqSection items={product.faqs ?? []} />
+      )}
 
-      {hasStory && product.story && (
+      {(hasStory || isOwner) && (
         <ProductStorySection
           story={product.story}
           storyHtml={storyHtml}
@@ -523,34 +566,6 @@ const ProductDetails = () => {
         />
       )}
 
-      {uuid === product.user_uuid && (
-        <OwnerTabs
-          productId={product.product_id}
-          title={product.title}
-          slug={product.slug}
-          vendor={product.vendor}
-          productType={product.product_type}
-          tags={product.tags}
-          description={product.body_html}
-          website={product.website}
-          video={product.video}
-          isPromote={product.is_promote}
-          planImage={product.plan_image}
-          planImageCaption={product.plan_image_caption}
-          planImageWebsite={product.plan_image_website}
-          options={product.options}
-          images={product.images}
-          specs={product.specs}
-          highlights={product.highlights}
-          faqs={product.faqs}
-          productStatus={product.product_status}
-          currency={product.currency}
-          tabValue={tabValue}
-          setTabValue={setTabValue}
-          init={init}
-        />
-      )}
-
       <ProductRatingsDialog
         product_id={product.product_id}
         openDialog={openRatingsDialog}
@@ -567,6 +582,7 @@ const ProductDetails = () => {
         onChange={setLightboxIndex}
       />
     </div>
+    </OwnerEditProvider>
   )
 }
 

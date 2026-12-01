@@ -15,7 +15,7 @@ import {
   ProductSpecType,
 } from '@/utils/types'
 import { Image as ImagesIcon } from 'lucide-react'
-import { isValidHttpUrl } from '@/utils/verify'
+import { normalizeProductSlug, validateProductBaseInput } from '@/utils/productForm'
 import { useShallow } from 'zustand/react/shallow'
 import { useListField } from '@/hooks/useListField'
 import {
@@ -35,6 +35,7 @@ import ProductImageGrid from './ProductImageGrid'
 import ProductMetaSections from './ProductMetaSections'
 import ProductBaseCard from './ProductBaseCard'
 import ProductOptionsCard from './ProductOptionsCard'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface Props {
   productId: number
@@ -192,14 +193,15 @@ const Product = (props: Props) => {
       await props.init(props.productId)
       showSuccess('Updated successfully')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     } finally {
       setSavingKey(null)
     }
   }
 
   const uploadFile = async (files: FileList | null) => {
-    if (!files || !files.length) return showError('Not found the file')
+    // Empty list = cancelled native picker; ignore silently.
+    if (!files || !files.length) return
 
     const validFiles = Array.from(files).filter((file) => {
       if (!ACCEPT_TYPES.includes(file.type)) {
@@ -219,7 +221,7 @@ const Product = (props: Props) => {
       const urls = await uploadFiles(validFiles)
       setImageList((prev) => [...prev, ...urls])
     } catch (e) {
-      showError((e as Error)?.message || 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     } finally {
       setUploadingImages(false)
     }
@@ -227,7 +229,7 @@ const Product = (props: Props) => {
 
   const uploadPlanImage = async (files: FileList | null) => {
     const file = files?.[0]
-    if (!file) return showError('Not found the file')
+    if (!file) return showError('No file selected')
     if (!ACCEPT_TYPES.includes(file.type)) return showError('Unsupported file type')
     if (file.size > PLAN_MAX_SIZE) return showError('File exceeds 1MB')
 
@@ -238,10 +240,10 @@ const Product = (props: Props) => {
         setPlanImage(urls[0])
         showSuccess('Image uploaded. Click Save in Base Info to apply.')
       } else {
-        showError('Upload failed')
+        showError('Upload failed. Please try again.')
       }
     } catch (e) {
-      showError((e as Error)?.message || 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     } finally {
       setUploadingPlan(false)
     }
@@ -252,38 +254,43 @@ const Product = (props: Props) => {
   }
 
   const onClickUpdateProductBase = async () => {
-    if (!title) return showError('Incorrect title input')
-    if (!slug) return showError('Incorrect slug input')
-    if (!productType) return showError('Incorrect product type')
-    if (!tags) return showError('Incorrect tags input')
-    if (!description) return showError('Incorrect description input')
-    if (website && !isValidHttpUrl(website)) return showError('Incorrect website input')
-    if (video && !isValidHttpUrl(video)) return showError('Incorrect video input')
-    if (planImageWebsite && !isValidHttpUrl(planImageWebsite))
-      return showError('Incorrect plan image website input')
+    const baseErr = validateProductBaseInput({
+      title,
+      slug,
+      productType,
+      tags,
+      description,
+      website,
+      video,
+      planImageWebsite,
+    })
+    if (baseErr) return showError(baseErr)
 
-    const lowerSlug = slug.toLowerCase()
+    const lowerSlug = normalizeProductSlug(slug)
     setSavingKey('base')
     try {
       await updateBase.mutateAsync({
         product_id: props.productId,
-        title,
+        title: title.trim(),
         slug: lowerSlug,
-        body_html: description,
+        body_html: description.trim(),
         product_type: productType,
-        tags,
-        vendor,
-        website,
-        video,
+        tags: tags.trim(),
+        vendor: vendor.trim(),
+        website: website.trim(),
+        video: video.trim(),
         is_promote: isPromote ? 'true' : 'false',
         plan_image: planImage,
         plan_image_caption: planImage ? planImageCaption.trim() : '',
-        plan_image_website: planImageWebsite,
+        plan_image_website: planImageWebsite.trim(),
       })
+      await props.init(props.productId)
       showSuccess('Updated successfully')
-      void router.push(`/products/${lowerSlug}`)
+      if (lowerSlug !== (props.slug || '').toLowerCase()) {
+        void router.push(`/products/${lowerSlug}`)
+      }
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     } finally {
       setSavingKey(null)
     }
@@ -294,26 +301,41 @@ const Product = (props: Props) => {
     for (const opt of optionsField.items) {
       const name = opt.name.trim()
       const value = opt.value.trim()
-      if (name && value) {
-        const arr = value.split(',').map((v) => v.trim())
-        if (new Set(arr).size !== arr.length) {
-          return showError('Product option has duplicate values')
-        }
-        productOption.push({ name, value: arr.join(',') })
+      if (!name && !value) continue
+      if (!name || !value) {
+        return showError('Each option needs both a name and comma-separated values')
       }
+      const arr = value
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean)
+      if (arr.length === 0) return showError('Each option needs at least one value')
+      if (new Set(arr.map((v) => v.toLowerCase())).size !== arr.length) {
+        return showError('Product option has duplicate values')
+      }
+      productOption.push({ name, value: arr.join(',') })
     }
     if (productOption.length === 0) return showError('At least one product option is needed')
     saveSection('options', Http.product_option, { options: productOption })
   }
 
-  const onClickUpdateProductImage = () => {
+  const onClickUpdateProductImage = async () => {
     if (imageList.length === 0) return showError('At least one image is needed')
-    const productImages: ProductImageType[] = imageList.map((src) => ({
-      src,
-      width: 100,
-      height: 100,
-    }))
-    saveSection('images', Http.product_image, { images: productImages })
+    setSavingKey('images')
+    try {
+      const { mapImagesWithDimensions } = await import('@/utils/image')
+      const productImages: ProductImageType[] = await mapImagesWithDimensions(imageList)
+      await updateEndpoint.mutateAsync({
+        url: Http.product_image,
+        payload: { product_id: props.productId, images: productImages },
+      })
+      await props.init(props.productId)
+      showSuccess('Updated successfully')
+    } catch (e) {
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
+    } finally {
+      setSavingKey(null)
+    }
   }
 
   const onClickUpdateProductHighlight = () => {
@@ -355,7 +377,7 @@ const Product = (props: Props) => {
       await props.init(props.productId)
       showSuccess('Status updated')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     } finally {
       setSavingKey(null)
     }
@@ -412,10 +434,11 @@ const Product = (props: Props) => {
       />
 
       <SectionCard
+        id="edit-images"
         icon={ImagesIcon}
         tone="orange"
-        title="Product Images"
-        description="Max 3MB · JPG / PNG / GIF / SVG"
+        title="Product Images *"
+        description="At least one image · Max 3MB · JPG / PNG / GIF / WebP"
         onSave={onClickUpdateProductImage}
         saving={savingKey === 'images'}
       >

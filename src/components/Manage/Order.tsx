@@ -3,18 +3,24 @@ import { navigateTo } from '@/utils/navigate'
 import BlockchainDialog from '@/components/Dialog/BlockchainDialog'
 import ConfirmOrderDialog from '@/components/Dialog/ConfirmOrderDialog'
 import ConfirmPaymentDialog from '@/components/Dialog/ConfirmPaymentDialog'
+import ConfirmRefundDialog from '@/components/Dialog/ConfirmRefundDialog'
 import ConfirmShippingDialog from '@/components/Dialog/ConfirmShippingDialog'
+import DeleteOrderDialog from '@/components/Dialog/DeleteOrderDialog'
 import OrderDetailsDialog from '@/components/Dialog/OrderDetailsDialog'
 import OrderRatingDialog from '@/components/Dialog/OrderRatingDialog'
 import PostOrderRateDialog from '@/components/Dialog/PostOrderRateDialog'
-import { useSnackPresistStore } from '@/lib'
-import { useEffect, useState } from 'react'
+import RequestRefundDialog from '@/components/Dialog/RequestRefundDialog'
+import PaymentCountdown from '@/components/Payment/PaymentCountdown'
+import { useCartPresistStore, useSnackPresistStore } from '@/lib'
+import { useEffect, useMemo, useState } from 'react'
 import { OrderStatusText } from '@/utils/strings'
 import { OrderType, TransactionType } from '@/utils/types'
 import { manageKeys, useManageOrders } from '@/hooks/queries/useManage'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import {
   ShoppingBag,
@@ -30,6 +36,10 @@ import {
   ShoppingCart,
   CheckCircle2,
   Package,
+  Search,
+  Clock3,
+  Hash,
+  Coins,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { GetAbosolutePathByRelative } from '@/utils/image'
@@ -37,11 +47,61 @@ import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
 import OrderStepper from './OrderStepper'
 import { REFUNDED_STATUSES, VOIDED_STATUSES } from '@/utils/paymentStatus'
+import { deriveOrderProgress } from '@/utils/orderProgress'
 import OrderCancelledBanner from '@/components/Order/OrderCancelledBanner'
+import { listDetectedPaymentTxs, pickPaymentTransaction } from '@/utils/paymentTx'
+import { OmitMiddleString } from '@/utils/strings'
+import { getPaymentExpireAt } from '@/utils/paymentExpire'
+import { goProtected } from '@/utils/authRoute'
+
+type OrderFilter = 'all' | 'pay' | 'ship' | 'done' | 'closed'
+
+function formatOrderTime(ms?: number) {
+  if (!ms) return '—'
+  return new Date(Number(ms)).toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function classifyOrder(item: OrderType): Exclude<OrderFilter, 'all'> {
+  if (VOIDED_STATUSES.includes(item.financial_status) || REFUNDED_STATUSES.includes(item.financial_status)) {
+    return 'closed'
+  }
+  const progress = deriveOrderProgress(item)
+  if (!progress.paymentDone) return 'pay'
+  if (!progress.receiptDone || !progress.orderDone) return 'ship'
+  return 'done'
+}
+
+function statusBadge(item: OrderType, alignment: 'buy' | 'sell') {
+  const kind = classifyOrder(item)
+  const progress = deriveOrderProgress(item)
+  const label = OrderStatusText(
+    alignment,
+    item.financial_status,
+    progress.paymentDone,
+    progress.receiptDone,
+    progress.orderDone,
+    item.cancel_reason_type
+  )
+  const styles: Record<Exclude<OrderFilter, 'all'>, string> = {
+    pay: 'border-amber-500/25 bg-amber-500/10 text-amber-700',
+    ship: 'border-sky-500/25 bg-sky-500/10 text-sky-700',
+    done: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700',
+    closed: 'border-border bg-muted text-muted-foreground',
+  }
+  return { label, className: styles[kind] }
+}
 
 const ManageOrder = () => {
   const router = useRouter()
   const [alignment, setAlignment] = useState<'buy' | 'sell'>('buy')
+  const [filter, setFilter] = useState<OrderFilter>('all')
+  const [query, setQuery] = useState('')
   const [currentOrder, setCurrentOrder] = useState<OrderType>()
   const queryClient = useQueryClient()
   const ordersQuery = useManageOrders(alignment)
@@ -55,6 +115,9 @@ const ManageOrder = () => {
   const [openOrderDetailsDialog, setOpenOrderDetailsDialog] = useState(false)
   const [openPostOrderRateDialog, setPostOpenOrderRateDialog] = useState(false)
   const [openOrderRatingDialog, setOpenOrderRatingDialog] = useState(false)
+  const [openRequestRefundDialog, setOpenRequestRefundDialog] = useState(false)
+  const [openConfirmRefundDialog, setOpenConfirmRefundDialog] = useState(false)
+  const [openDeleteOrderDialog, setOpenDeleteOrderDialog] = useState(false)
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
     useShallow((state) => ({
@@ -63,6 +126,7 @@ const ManageOrder = () => {
       setSnackOpen: state.setSnackOpen,
     }))
   )
+  const addToCart = useCartPresistStore((s) => s.addToCart)
 
   const showError = (msg: string) => {
     setSnackSeverity('error')
@@ -70,10 +134,74 @@ const ManageOrder = () => {
     setSnackOpen(true)
   }
 
+  const showSuccess = (msg: string) => {
+    setSnackSeverity('success')
+    setSnackMessage(msg)
+    setSnackOpen(true)
+  }
+
+  const goToPay = (order: OrderType) => {
+    if (order.payment_confirmed === 'true') {
+      showError('This order is already paid')
+      return
+    }
+    if (
+      VOIDED_STATUSES.includes(order.financial_status) ||
+      REFUNDED_STATUSES.includes(order.financial_status)
+    ) {
+      showError('This order is closed and cannot be paid')
+      return
+    }
+    const expireAt = getPaymentExpireAt(order)
+    if (expireAt > 0 && Date.now() >= expireAt) {
+      showError('Payment window expired. Buy again to place a new order.')
+      return
+    }
+    void router.push(`/payment/${order.order_id}`)
+  }
+
+  const buyAgain = (order: OrderType) => {
+    const items = order.items ?? []
+    if (!order.user_uuid) {
+      showError('Seller is missing on this order')
+      return
+    }
+    if (items.length === 0) {
+      showError('No products to buy again')
+      return
+    }
+
+    let added = 0
+    for (const item of items) {
+      if (!item.product_id) continue
+      addToCart(order.user_uuid, {
+        productId: item.product_id,
+        option: item.option || '',
+        quantity: Math.max(1, Number(item.quantity) || 1),
+        snapshotTitle: item.title,
+        snapshotImage: item.image,
+        snapshotSlug: item.slug,
+      })
+      added += 1
+    }
+
+    if (added === 0) {
+      showError('Could not add products to cart')
+      return
+    }
+
+    showSuccess(
+      added === 1
+        ? 'Added to cart — continue to checkout'
+        : `Added ${added} items to cart — continue to checkout`
+    )
+    goProtected(router, `/checkout/${order.user_uuid}`)
+  }
+
   useEffect(() => {
     if (ordersQuery.isError) {
       showError(
-        (ordersQuery.error as Error)?.message || 'Network error. Please try again later.'
+        (ordersQuery.error as Error)?.message || 'Something went wrong. Please try again.'
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,31 +212,67 @@ const ManageOrder = () => {
     closeFn(false)
   }
 
-  const getActiveStep = (item: OrderType) => {
-    if (item.payment_confirmed !== 'true') return 0
-    if (item.shipping_confirmed !== 'true') return 1
-    if (item.confirmed !== 'true') return 2
-    return 3
-  }
+  const getActiveStep = (item: OrderType) => deriveOrderProgress(item).activeStep
 
   const openDialog = (order: OrderType, fn: (v: boolean) => void) => {
     setCurrentOrder(order)
     fn(true)
   }
 
+  const runAction = (ready: boolean, blockedReason: string, action: () => void) => {
+    if (!ready) {
+      showError(blockedReason)
+      return
+    }
+    action()
+  }
+
+  const stats = useMemo(() => {
+    const base = { all: orders.length, pay: 0, ship: 0, done: 0, closed: 0 }
+    for (const order of orders) {
+      base[classifyOrder(order)] += 1
+    }
+    return base
+  }, [orders])
+
+  const filteredOrders = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return orders.filter((item) => {
+      if (filter !== 'all' && classifyOrder(item) !== filter) return false
+      if (!q) return true
+      const hay = [
+        String(item.order_id),
+        item.username,
+        item.customer_username,
+        ...(item.items || []).map((p) => `${p.title} ${p.option}`),
+      ]
+        .join(' ')
+        .toLowerCase()
+      return hay.includes(q)
+    })
+  }, [orders, filter, query])
+
+  const filterChips: { id: OrderFilter; label: string; count: number }[] = [
+    { id: 'all', label: 'All', count: stats.all },
+    { id: 'pay', label: 'Awaiting payment', count: stats.pay },
+    { id: 'ship', label: 'In progress', count: stats.ship },
+    { id: 'done', label: 'Completed', count: stats.done },
+    { id: 'closed', label: 'Cancelled', count: stats.closed },
+  ]
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
             <PackageCheck className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="font-semibold text-foreground">All Orders</h3>
+            <h3 className="font-semibold text-foreground">Orders</h3>
             <p className="text-xs text-muted-foreground">
               {loading
                 ? 'Loading…'
-                : `${orders?.length} order${orders?.length !== 1 ? 's' : ''}`}
+                : `${filteredOrders.length} shown · ${orders.length} total`}
             </p>
           </div>
         </div>
@@ -117,7 +281,11 @@ const ManageOrder = () => {
           {(['buy', 'sell'] as const).map((type) => (
             <button
               key={type}
-              onClick={() => setAlignment(type)}
+              onClick={() => {
+                setAlignment(type)
+                setFilter('all')
+                setQuery('')
+              }}
               className={cn(
                 'flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors',
                 alignment === type
@@ -132,86 +300,169 @@ const ManageOrder = () => {
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {filterChips.map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            onClick={() => setFilter(chip.id)}
+            className={cn(
+              'rounded-xl border px-3 py-2.5 text-left transition-colors',
+              filter === chip.id
+                ? 'border-sky-500/40 bg-sky-500/10'
+                : 'border-border bg-card hover:bg-muted/40'
+            )}
+          >
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              {chip.label}
+            </p>
+            <p className="mt-0.5 text-lg font-bold tabular-nums text-foreground">{chip.count}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by order ID, product, or counterparty"
+          className="h-10 rounded-xl border-border bg-card pl-9"
+        />
+      </div>
+
       {loading ? (
         <div className="flex flex-col gap-4" aria-busy>
           {Array.from({ length: 3 }).map((_, i) => (
             <div
               key={i}
-              className="h-48 animate-pulse rounded-2xl border border-border bg-muted"
+              className="h-56 animate-pulse rounded-2xl border border-border bg-muted"
             />
           ))}
         </div>
-      ) : orders?.length > 0 ? (
+      ) : filteredOrders.length > 0 ? (
         <div className="flex flex-col gap-4">
-          {orders.map((item, index) => {
+          {filteredOrders.map((item) => {
             const isVoided = VOIDED_STATUSES.includes(item.financial_status)
             const isRefunded = REFUNDED_STATUSES.includes(item.financial_status)
             const isClosed = isVoided || isRefunded
+            const progress = deriveOrderProgress(item)
+            const badge = statusBadge(item, alignment)
+            const counterpartyName =
+              alignment === 'buy' ? item.username : item.customer_username || item.username
+            const counterpartyAvatar =
+              alignment === 'buy' ? item.user_avatar_url : item.customer_avatar_url
+            const paymentTx = pickPaymentTransaction(item.transactions)
+            const showPayCountdown =
+              !isClosed && !progress.paymentDone && item.financial_status === 'pending'
 
             return (
-              <Card key={index} className="overflow-hidden rounded-2xl border-border shadow-sm">
+              <Card
+                key={item.order_id}
+                className="overflow-hidden rounded-2xl border-border shadow-sm"
+              >
                 <CardContent className="p-0">
                   {isClosed ? (
                     <OrderCancelledBanner order={item} />
                   ) : (
-                    <div className="border-b border-border bg-muted/40 px-6 pb-4 pt-5">
+                    <div className="border-b border-border bg-muted/40 px-5 pb-4 pt-5 sm:px-6">
                       <OrderStepper activeStep={getActiveStep(item)} />
                     </div>
                   )}
 
-                  <div className="p-6 flex flex-col gap-4">
-                    <div className="flex items-center justify-between">
+                  <div className="flex flex-col gap-4 p-5 sm:p-6">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex min-w-0 flex-col gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant="outline"
+                            className="gap-1 rounded-lg border-border bg-muted/50 font-mono text-[11px] text-muted-foreground"
+                          >
+                            <Hash className="h-3 w-3" />
+                            {item.order_id}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={cn('rounded-lg text-[11px] font-medium', badge.className)}
+                          >
+                            {badge.label}
+                          </Badge>
+                          {item.refund_requested === 'true' &&
+                          !REFUNDED_STATUSES.includes(item.financial_status) ? (
+                            <Badge
+                              variant="outline"
+                              className="rounded-lg border-orange-500/30 bg-orange-500/10 text-[11px] font-medium text-orange-700"
+                            >
+                              Refund requested
+                            </Badge>
+                          ) : null}
+                          {showPayCountdown ? (
+                            <PaymentCountdown order={item} className="h-7 py-1 text-xs" />
+                          ) : null}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock3 className="h-3.5 w-3.5" />
+                            Created {formatOrderTime(item.create_time)}
+                          </span>
+                          {item.update_time && item.update_time !== item.create_time ? (
+                            <span>Updated {formatOrderTime(item.update_time)}</span>
+                          ) : null}
+                          <span>
+                            {item.items?.length || 0} item
+                            {(item.items?.length || 0) !== 1 ? 's' : ''}
+                          </span>
+                        </div>
+                      </div>
+
                       <button
-                        className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+                        className="flex items-center gap-2 self-start rounded-xl border border-border bg-card px-2.5 py-1.5 transition-opacity hover:opacity-80"
                         onClick={() => {
-                          void router.push(`/profile/${item.username}`)
+                          void router.push(`/profile/${counterpartyName}`)
                         }}
                       >
-                        <Avatar className="h-8 w-8">
+                        <Avatar className="h-7 w-7">
                           <AvatarImage
-                            src={GetAbosolutePathByRelative(item.user_avatar_url, 'avatar')}
+                            src={GetAbosolutePathByRelative(counterpartyAvatar, 'avatar')}
                           />
-                          <AvatarFallback>{item.username?.[0]?.toUpperCase()}</AvatarFallback>
+                          <AvatarFallback>
+                            {counterpartyName?.[0]?.toUpperCase() || '?'}
+                          </AvatarFallback>
                         </Avatar>
-                        <span className="text-sm font-medium">{item.username}</span>
+                        <div className="text-left">
+                          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                            {alignment === 'buy' ? 'Seller' : 'Buyer'}
+                          </p>
+                          <p className="text-sm font-medium leading-none">{counterpartyName}</p>
+                        </div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </button>
-                      <span className="text-sm font-bold text-red-500">
-                        {OrderStatusText(
-                          alignment,
-                          item.financial_status,
-                          item.payment_confirmed === 'true',
-                          item.shipping_confirmed === 'true',
-                          item.confirmed === 'true',
-                          item.cancel_reason_type
-                        )}
-                      </span>
                     </div>
 
                     <div
-                      className="flex flex-col gap-3 cursor-pointer"
+                      className="flex cursor-pointer flex-col gap-3"
                       onClick={() => navigateTo(router, item.order_status_url)}
                     >
-                      {item.items.map((productItem, pi) => (
+                      {(item.items || []).map((productItem, pi) => (
                         <div key={pi} className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
                             <RemoteImage
                               src={GetAbosolutePathByRelative(productItem.image)}
                               alt="product"
                               width={64}
                               height={64}
-                              className="h-16 w-16 object-cover rounded-xl border shrink-0"
+                              className="h-16 w-16 shrink-0 rounded-xl border object-cover"
                             />
-                            <div>
-                              <p className="text-sm font-semibold line-clamp-1">
+                            <div className="min-w-0">
+                              <p className="line-clamp-1 text-sm font-semibold">
                                 {productItem.title}
                               </p>
-                              <p className="text-xs text-muted-foreground mt-0.5">
-                                {productItem.option}
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                {productItem.option || 'Default'}
                               </p>
                             </div>
                           </div>
-                          <div className="text-right shrink-0">
+                          <div className="shrink-0 text-right">
                             <p className="text-sm font-semibold">
                               {productItem.price} {item.currency}
                             </p>
@@ -221,168 +472,307 @@ const ManageOrder = () => {
                       ))}
                     </div>
 
-                    <div className="border-t pt-3 flex flex-col gap-1">
-                      {[
-                        { label: 'Subtotal', value: item.sub_total_price },
-                        { label: 'Tax', value: item.total_tax },
-                        { label: 'Tip', value: item.total_tip },
-                        { label: 'Discounts', value: item.total_discounts },
-                      ]
-                        .filter(({ value }) => Number(value) > 0)
-                        .map(({ label, value }) => (
-                          <div
-                            key={label}
-                            className="flex justify-between text-sm text-muted-foreground"
-                          >
-                            <span>{label}</span>
-                            <span>
-                              {value} {item.currency}
-                            </span>
-                          </div>
-                        ))}
-                      <div className="flex justify-between text-sm font-bold mt-1 pt-1 border-t">
-                        <span>Total</span>
-                        <span>
-                          {item.total_price || 0} {item.currency}
-                        </span>
+                    <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-[1.2fr_0.8fr]">
+                      <div className="flex flex-col gap-1">
+                        {[
+                          { label: 'Subtotal', value: item.sub_total_price },
+                          { label: 'Tax', value: item.total_tax },
+                          { label: 'Tip', value: item.total_tip },
+                          { label: 'Discounts', value: item.total_discounts },
+                        ]
+                          .filter(({ value }) => Number(value) > 0)
+                          .map(({ label, value }) => (
+                            <div
+                              key={label}
+                              className="flex justify-between text-sm text-muted-foreground"
+                            >
+                              <span>{label}</span>
+                              <span>
+                                {value} {item.currency}
+                              </span>
+                            </div>
+                          ))}
+                        <div className="mt-1 flex justify-between border-t border-border pt-1 text-sm font-bold">
+                          <span>Total</span>
+                          <span>
+                            {item.total_price || 0} {item.currency}
+                          </span>
+                        </div>
                       </div>
-                      <p className="text-xs text-muted-foreground text-right">
-                        {item.items.length} item{item.items.length !== 1 ? 's' : ''}
-                      </p>
+
+                      <div className="rounded-xl border border-border bg-muted/30 p-3">
+                        <p className="mb-2 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <Coins className="h-3.5 w-3.5" /> Crypto payment
+                        </p>
+                        {paymentTx?.blockchain ? (
+                          <div className="space-y-1 text-xs">
+                            <p className="font-medium text-foreground">
+                              {paymentTx.blockchain.crypto_amount} {paymentTx.blockchain.token}
+                            </p>
+                            <p className="text-muted-foreground">
+                              Status: {paymentTx.transaction_status || '—'}
+                            </p>
+                            {paymentTx.blockchain.hash ? (
+                              <p className="font-mono text-muted-foreground">
+                                Tx {OmitMiddleString(paymentTx.blockchain.hash, 6)}
+                              </p>
+                            ) : null}
+                            {paymentTx.blockchain.to_address ? (
+                              <p className="font-mono text-muted-foreground">
+                                To {OmitMiddleString(paymentTx.blockchain.to_address, 5)}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">
+                            {progress.paymentDone
+                              ? 'Payment recorded'
+                              : 'No on-chain payment linked yet'}
+                          </p>
+                        )}
+                      </div>
                     </div>
 
-                    {!isClosed && (
-                      <div className="grid grid-cols-2 gap-3 border-t pt-4">
-                        <div className="flex flex-col gap-2">
-                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1">
-                            <CreditCard className="h-3.5 w-3.5" /> Payment
-                          </p>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 text-xs gap-1.5 justify-start"
-                            onClick={() => openDialog(item, setOpenBlockchainDialog)}
-                          >
-                            <Link2 className="h-3.5 w-3.5" /> Check blockchain
-                          </Button>
+                    <div className="grid grid-cols-2 gap-3 border-t border-border pt-4">
+                      <div className="flex flex-col gap-2">
+                        <p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          <CreditCard className="h-3.5 w-3.5" /> Payment
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 justify-start gap-1.5 text-xs"
+                          onClick={() => openDialog(item, setOpenBlockchainDialog)}
+                        >
+                          <Link2 className="h-3.5 w-3.5" /> Check blockchain
+                        </Button>
 
-                          {alignment === 'buy' && item.payment_confirmed === 'false' && (
+                        {alignment === 'buy' ? (
+                          <>
                             <Button
                               size="sm"
-                              className="h-8 text-xs bg-red-500 hover:bg-red-600 text-white gap-1.5 justify-start"
-                              onClick={() => {
-                                void router.push(`/payment/${item.order_id}`)
-                              }}
+                              className="h-8 justify-start gap-1.5 bg-red-500 text-xs text-white hover:bg-red-600 disabled:opacity-40"
+                              disabled={
+                                progress.paymentDone ||
+                                isClosed ||
+                                (getPaymentExpireAt(item) > 0 &&
+                                  Date.now() >= getPaymentExpireAt(item))
+                              }
+                              onClick={() =>
+                                runAction(
+                                  !progress.paymentDone &&
+                                    !isClosed &&
+                                    !(
+                                      getPaymentExpireAt(item) > 0 &&
+                                      Date.now() >= getPaymentExpireAt(item)
+                                    ),
+                                  progress.paymentDone
+                                    ? 'This order is already paid'
+                                    : isClosed
+                                      ? 'This order is closed'
+                                      : 'Payment window expired. Buy again to place a new order.',
+                                  () => goToPay(item)
+                                )
+                              }
                             >
                               <CreditCard className="h-3.5 w-3.5" /> Go to pay
                             </Button>
-                          )}
-
-                          {alignment === 'sell' && item.payment_confirmed === 'false' && (
                             <Button
                               size="sm"
-                              className="h-8 text-xs bg-green-500 hover:bg-green-600 text-white gap-1.5 justify-start"
-                              onClick={() => openDialog(item, setOpenConfirmPaymentDialog)}
+                              className="h-8 justify-start gap-1.5 bg-sky-500 text-xs text-white hover:bg-sky-600 disabled:opacity-40"
+                              disabled={!progress.paymentDone || progress.receiptDone || isClosed}
+                              onClick={() =>
+                                runAction(
+                                  progress.paymentDone && !progress.receiptDone && !isClosed,
+                                  !progress.paymentDone
+                                    ? 'Confirm payment first'
+                                    : progress.receiptDone
+                                      ? 'Receipt already confirmed'
+                                      : 'Order is closed',
+                                  () => openDialog(item, setOpenConfirmShippingDialog)
+                                )
+                              }
+                            >
+                              <Package className="h-3.5 w-3.5" /> Confirm receipt
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Button
+                              size="sm"
+                              className="h-8 justify-start gap-1.5 bg-emerald-500 text-xs text-white hover:bg-emerald-600 disabled:opacity-40"
+                              disabled={
+                                progress.paymentDone ||
+                                isClosed ||
+                                listDetectedPaymentTxs(item.transactions).length === 0
+                              }
+                              onClick={() =>
+                                runAction(
+                                  !progress.paymentDone &&
+                                    !isClosed &&
+                                    listDetectedPaymentTxs(item.transactions).length > 0,
+                                  progress.paymentDone
+                                    ? 'Payment already confirmed'
+                                    : isClosed
+                                      ? 'Order is closed'
+                                      : 'No detected on-chain payment yet',
+                                  () => openDialog(item, setOpenConfirmPaymentDialog)
+                                )
+                              }
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" /> Confirm payment
                             </Button>
-                          )}
+                            <Button
+                              size="sm"
+                              className="h-8 justify-start gap-1.5 bg-teal-500 text-xs text-white hover:bg-teal-600 disabled:opacity-40"
+                              disabled={
+                                !progress.paymentDone ||
+                                REFUNDED_STATUSES.includes(item.financial_status) ||
+                                VOIDED_STATUSES.includes(item.financial_status)
+                              }
+                              onClick={() =>
+                                runAction(
+                                  progress.paymentDone &&
+                                    !REFUNDED_STATUSES.includes(item.financial_status) &&
+                                    !VOIDED_STATUSES.includes(item.financial_status),
+                                  !progress.paymentDone
+                                    ? 'Payment not confirmed yet'
+                                    : 'Order is already closed or refunded',
+                                  () => openDialog(item, setOpenConfirmRefundDialog)
+                                )
+                              }
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" /> Confirm refund
+                            </Button>
+                          </>
+                        )}
+                      </div>
 
-                          {alignment === 'buy' &&
-                            item.payment_confirmed === 'true' &&
-                            item.shipping_confirmed !== 'true' && (
-                              <Button
-                                size="sm"
-                                className="h-8 text-xs bg-sky-500 hover:bg-sky-600 text-white gap-1.5 justify-start"
-                                onClick={() => openDialog(item, setOpenConfirmShippingDialog)}
-                              >
-                                <Package className="h-3.5 w-3.5" /> Confirm receipt
-                              </Button>
-                            )}
-                        </div>
+                      <div className="flex flex-col gap-2">
+                        <p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          <FileText className="h-3.5 w-3.5" /> Actions
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 justify-start gap-1.5 text-xs"
+                          onClick={() => openDialog(item, setOpenOrderDetailsDialog)}
+                        >
+                          <FileText className="h-3.5 w-3.5" /> Order details
+                        </Button>
 
-                        <div className="flex flex-col gap-2">
-                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1">
-                            <FileText className="h-3.5 w-3.5" /> Actions
-                          </p>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 text-xs gap-1.5 justify-start"
-                            onClick={() => openDialog(item, setOpenOrderDetailsDialog)}
-                          >
-                            <FileText className="h-3.5 w-3.5" /> Order details
-                          </Button>
-
-                          {alignment === 'buy' && (
+                        {alignment === 'buy' ? (
+                          <>
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-8 text-xs gap-1.5 justify-start"
-                              onClick={() => showError('Not supported yet')}
+                              className="h-8 justify-start gap-1.5 text-xs"
+                              onClick={() => buyAgain(item)}
                             >
                               <ShoppingCart className="h-3.5 w-3.5" /> Buy again
                             </Button>
-                          )}
-
-                          {/*
-                            按此前约定的角色分工，Confirmed 是卖家的最终确认操作，
-                            这里从 alignment === 'buy' 改成了 'sell'，
-                            且加了 shipping_confirmed 前置条件，需要你确认这个改动方向是否正确
-                          */}
-                          {alignment === 'sell' &&
-                            item.shipping_confirmed === 'true' &&
-                            item.confirmed !== 'true' && (
+                            {item.ratings?.length > 0 ? (
                               <Button
                                 size="sm"
-                                className="h-8 text-xs bg-sky-500 hover:bg-sky-600 text-white gap-1.5 justify-start"
-                                onClick={() => openDialog(item, setOpenConfirmDialog)}
+                                variant="outline"
+                                className="h-8 justify-start gap-1.5 text-xs disabled:opacity-40"
+                                disabled={!progress.orderDone}
+                                onClick={() =>
+                                  runAction(
+                                    progress.orderDone,
+                                    'Order must be completed before viewing ratings',
+                                    () => openDialog(item, setOpenOrderRatingDialog)
+                                  )
+                                }
                               >
-                                <CheckCircle2 className="h-3.5 w-3.5" /> Complete order
+                                <Star className="h-3.5 w-3.5" /> View rating
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                className="h-8 justify-start gap-1.5 bg-amber-500 text-xs text-white hover:bg-amber-600 disabled:opacity-40"
+                                disabled={!progress.orderDone}
+                                onClick={() =>
+                                  runAction(
+                                    progress.orderDone,
+                                    'Order must be completed before rating',
+                                    () => openDialog(item, setPostOpenOrderRateDialog)
+                                  )
+                                }
+                              >
+                                <Star className="h-3.5 w-3.5" /> Rate now
                               </Button>
                             )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 justify-start gap-1.5 text-xs disabled:opacity-40"
+                              disabled={
+                                !progress.paymentDone ||
+                                item.refund_requested === 'true' ||
+                                REFUNDED_STATUSES.includes(item.financial_status) ||
+                                VOIDED_STATUSES.includes(item.financial_status)
+                              }
+                              onClick={() =>
+                                runAction(
+                                  progress.paymentDone &&
+                                    item.refund_requested !== 'true' &&
+                                    !REFUNDED_STATUSES.includes(item.financial_status) &&
+                                    !VOIDED_STATUSES.includes(item.financial_status),
+                                  !progress.paymentDone
+                                    ? 'Refund is only available after payment'
+                                    : item.refund_requested === 'true'
+                                      ? 'Refund already requested'
+                                      : 'Order is already closed or refunded',
+                                  () => openDialog(item, setOpenRequestRefundDialog)
+                                )
+                              }
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              {item.refund_requested === 'true' ? 'Refund requested' : 'Request refund'}
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            size="sm"
+                            className="h-8 justify-start gap-1.5 bg-sky-500 text-xs text-white hover:bg-sky-600 disabled:opacity-40"
+                            disabled={
+                              !progress.paymentDone ||
+                              !progress.receiptDone ||
+                              progress.orderDone ||
+                              isClosed
+                            }
+                            onClick={() =>
+                              runAction(
+                                progress.paymentDone &&
+                                  progress.receiptDone &&
+                                  !progress.orderDone &&
+                                  !isClosed,
+                                !progress.paymentDone
+                                  ? 'Confirm payment first'
+                                  : !progress.receiptDone
+                                    ? 'Buyer has not confirmed receipt yet'
+                                    : progress.orderDone
+                                      ? 'Order already completed'
+                                      : 'Order is closed',
+                                () => openDialog(item, setOpenConfirmDialog)
+                              )
+                            }
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Complete order
+                          </Button>
+                        )}
 
-                          {alignment === 'buy' && item.confirmed === 'true' && (
-                            <>
-                              {item.ratings?.length > 0 ? (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-8 text-xs gap-1.5 justify-start"
-                                  onClick={() => openDialog(item, setOpenOrderRatingDialog)}
-                                >
-                                  <Star className="h-3.5 w-3.5" /> View rating
-                                </Button>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-white gap-1.5 justify-start"
-                                  onClick={() => openDialog(item, setPostOpenOrderRateDialog)}
-                                >
-                                  <Star className="h-3.5 w-3.5" /> Rate now
-                                </Button>
-                              )}
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 text-xs gap-1.5 justify-start"
-                                onClick={() => showError('Not supported yet')}
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" /> Request refund
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 text-xs text-red-500 hover:text-red-600 gap-1.5 justify-start"
-                                onClick={() => showError('Not supported yet')}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" /> Delete order
-                              </Button>
-                            </>
-                          )}
-                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 justify-start gap-1.5 text-xs text-red-500 hover:text-red-600"
+                          onClick={() => openDialog(item, setOpenDeleteOrderDialog)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete order
+                        </Button>
                       </div>
-                    )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -394,11 +784,15 @@ const ManageOrder = () => {
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
             <ShoppingBag className="h-8 w-8 text-muted-foreground/50" />
           </div>
-          <p className="font-semibold text-foreground">No orders yet</p>
+          <p className="font-semibold text-foreground">
+            {orders.length === 0 ? 'No orders yet' : 'No matching orders'}
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {alignment === 'buy'
-              ? 'Orders you place will appear here.'
-              : 'Orders from your products will appear here.'}
+            {orders.length === 0
+              ? alignment === 'buy'
+                ? 'Orders you place will appear here.'
+                : 'Orders from your products will appear here.'
+              : 'Try another filter or search term.'}
           </p>
         </div>
       )}
@@ -407,11 +801,16 @@ const ManageOrder = () => {
         <>
           <BlockchainDialog
             currency={currentOrder.currency}
-            transactions={currentOrder.transactions?.filter(
-              (item: TransactionType) => item.transaction_model !== 'default'
-            )}
+            transactions={currentOrder.transactions ?? []}
             openDialog={openBlockchainDialog}
             handleCloseDialog={refreshAndClose(setOpenBlockchainDialog)}
+            showGoToPay={
+              alignment === 'buy' &&
+              currentOrder.payment_confirmed === 'false' &&
+              !VOIDED_STATUSES.includes(currentOrder.financial_status) &&
+              !REFUNDED_STATUSES.includes(currentOrder.financial_status)
+            }
+            onGoToPay={() => goToPay(currentOrder)}
           />
           <ConfirmPaymentDialog
             orderId={currentOrder.order_id}
@@ -437,8 +836,12 @@ const ManageOrder = () => {
           />
           <OrderDetailsDialog
             order={currentOrder}
+            alignment={alignment}
             openDialog={openOrderDetailsDialog}
             handleCloseDialog={refreshAndClose(setOpenOrderDetailsDialog)}
+            onGoToPay={() => goToPay(currentOrder)}
+            onCheckBlockchain={() => setOpenBlockchainDialog(true)}
+            onBuyAgain={() => buyAgain(currentOrder)}
           />
           <PostOrderRateDialog
             orderId={currentOrder.order_id}
@@ -450,6 +853,27 @@ const ManageOrder = () => {
             ratings={currentOrder.ratings}
             openDialog={openOrderRatingDialog}
             handleCloseDialog={refreshAndClose(setOpenOrderRatingDialog)}
+          />
+          <RequestRefundDialog
+            orderId={currentOrder.order_id}
+            openDialog={openRequestRefundDialog}
+            handleCloseDialog={refreshAndClose(setOpenRequestRefundDialog)}
+          />
+          <ConfirmRefundDialog
+            orderId={currentOrder.order_id}
+            cancelReason={currentOrder.cancel_reason}
+            openDialog={openConfirmRefundDialog}
+            handleCloseDialog={refreshAndClose(setOpenConfirmRefundDialog)}
+          />
+          <DeleteOrderDialog
+            orderId={currentOrder.order_id}
+            voidsUnpaid={
+              alignment === 'buy' &&
+              currentOrder.payment_confirmed !== 'true' &&
+              currentOrder.financial_status === 'pending'
+            }
+            openDialog={openDeleteOrderDialog}
+            handleCloseDialog={refreshAndClose(setOpenDeleteOrderDialog)}
           />
         </>
       )}

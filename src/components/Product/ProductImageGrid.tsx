@@ -13,6 +13,32 @@ type Props = {
   onClear: () => void
 }
 
+function FilePickerInput({
+  disabled,
+  onUpload,
+}: {
+  disabled?: boolean
+  onUpload: (files: FileList | null) => void
+}) {
+  return (
+    <input
+      type="file"
+      // Cover the whole drop zone — sr-only absolute inputs break inside overflow/dialog.
+      className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+      multiple
+      accept={ACCEPT_TYPES.join(',')}
+      disabled={disabled}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => {
+        const files = e.target.files
+        // Cancelled picker → empty FileList; never treat as an error.
+        if (files && files.length > 0) onUpload(files)
+        e.target.value = ''
+      }}
+    />
+  )
+}
+
 export default function ProductImageGrid({
   imageList,
   uploading,
@@ -41,7 +67,7 @@ export default function ProductImageGrid({
           {imageList.map((src, i) => (
             <div
               key={`${src}-${i}`}
-              className="group relative aspect-square rounded-xl overflow-hidden border border-border"
+              className="group relative aspect-square overflow-hidden rounded-xl border border-border"
             >
               <RemoteImage
                 src={GetAbosolutePathByRelative(src)}
@@ -54,65 +80,47 @@ export default function ProductImageGrid({
                 type="button"
                 aria-label="Remove image"
                 onClick={() => onRemove(i)}
-                className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-red-500 transition"
+                className="absolute top-1.5 right-1.5 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition hover:bg-red-500 group-hover:opacity-100 focus:opacity-100"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
           ))}
-          <label
+          <div
             className={cn(
-              'aspect-square rounded-xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-colors',
+              'relative aspect-square rounded-xl border-2 border-dashed flex flex-col items-center justify-center transition-colors',
               uploading
-                ? 'border-sky-500/40 bg-sky-500/10 pointer-events-none'
+                ? 'border-sky-500/40 bg-sky-500/10'
                 : 'border-border hover:border-sky-500/40 hover:bg-sky-500/5'
             )}
           >
             <Plus className="h-6 w-6 text-muted-foreground" />
-            <span className="text-xs text-muted-foreground mt-1">
+            <span className="mt-1 text-xs text-muted-foreground">
               {uploading ? 'Uploading...' : 'Add more'}
             </span>
-            <input
-              type="file"
-              className="sr-only"
-              multiple
-              accept={ACCEPT_TYPES.join(',')}
-              onChange={(e) => {
-                onUpload(e.target.files)
-                e.target.value = ''
-              }}
-            />
-          </label>
+            <FilePickerInput disabled={uploading} onUpload={onUpload} />
+          </div>
         </div>
       ) : (
-        <label
+        <div
           className={cn(
-            'flex flex-col items-center justify-center gap-3 py-12 rounded-xl border-2 border-dashed cursor-pointer transition-colors',
+            'relative flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed py-12 transition-colors',
             uploading
-              ? 'border-sky-500/40 bg-sky-500/10 pointer-events-none'
+              ? 'border-sky-500/40 bg-sky-500/10'
               : 'border-border hover:border-sky-500/40 hover:bg-sky-500/5'
           )}
         >
-          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
             <ImagePlus className="h-6 w-6 text-muted-foreground" />
           </div>
           <div className="text-center">
             <p className="text-sm font-medium text-foreground">
               {uploading ? 'Uploading...' : 'Click to upload images'}
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">Support multiple files</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">JPG / PNG / GIF / WebP · max 3MB</p>
           </div>
-          <input
-            type="file"
-            className="sr-only"
-            multiple
-            accept={ACCEPT_TYPES.join(',')}
-            onChange={(e) => {
-              onUpload(e.target.files)
-              e.target.value = ''
-            }}
-          />
-        </label>
+          <FilePickerInput disabled={uploading} onUpload={onUpload} />
+        </div>
       )}
     </>
   )

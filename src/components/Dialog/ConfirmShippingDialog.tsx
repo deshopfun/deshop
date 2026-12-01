@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Truck, Loader2, AlertCircle, User, Mail, Building2, Phone, MapPin } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface DialogType {
   orderId: number
@@ -84,13 +85,15 @@ export default function ConfirmShippingDialog({
 
   const onClickConfirm = async () => {
     if (!orderId) return
-    if (!text || text !== confirmNumber) return showError('Incorrect confirmation text')
+    if (!text || text !== confirmNumber) {
+      return showError("Confirmation text doesn't match")
+    }
     try {
       await confirmShipping.mutateAsync({ order_id: orderId, confirm_number: text })
       await handleCloseDialog()
       showSuccess('Shipping confirmed successfully')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

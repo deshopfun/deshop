@@ -3,6 +3,7 @@ import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import type { SearchType } from '@/utils/types'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export const PAGE_SIZE = 20
 
@@ -27,7 +28,7 @@ export function useSearchAll(query: string, enabled = true) {
       const response = (await axios.get(Http.search, {
         params: { q: trimmed, type: 'all' },
       })) as ApiResponse<SearchType>
-      if (!response.result) throw new Error(response.message || 'Search failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Search failed'))
       return response.data || emptySearch()
     },
   })
@@ -47,7 +48,7 @@ export function useSearchTyped(
       const response = (await axios.get(Http.search, {
         params: { q: trimmed, type, limit: PAGE_SIZE, offset: pageParam },
       })) as ApiResponse<SearchType>
-      if (!response.result) throw new Error(response.message || 'Search failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Search failed'))
       return response.data || emptySearch()
     },
     getNextPageParam: (lastPage, pages) => {

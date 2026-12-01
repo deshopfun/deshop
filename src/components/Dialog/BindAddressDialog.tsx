@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Link2, Loader2, Wallet } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface DialogType {
   chain: CHAINIDS
@@ -66,7 +67,7 @@ export default function BindAddressDialog({
       await handleCloseDialog()
       showSuccess('Address bound successfully')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

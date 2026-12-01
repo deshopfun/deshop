@@ -10,6 +10,7 @@ import {
   useNotificationSettings,
   useUpdateNotificationSettings,
 } from '@/hooks/queries/useNotifications'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const ManageNotification = () => {
   const settingsQuery = useNotificationSettings()
@@ -38,7 +39,7 @@ const ManageNotification = () => {
   useEffect(() => {
     if (settingsQuery.isError) {
       showError(
-        (settingsQuery.error as Error)?.message || 'Network error. Please try again later.'
+        (settingsQuery.error as Error)?.message || 'Something went wrong. Please try again.'
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -61,7 +62,7 @@ const ManageNotification = () => {
       await updateSettings.mutateAsync(newNotification)
       showSuccess(id === 0 ? 'All notifications disabled' : 'Updated successfully')
     } catch (e) {
-      showError((e as Error)?.message || 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

@@ -6,6 +6,7 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
 import { useRecommendToFollow, useToggleFollow } from '@/hooks/queries/useFollow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const SKELETON_ROWS = 3
 
@@ -31,7 +32,7 @@ const WhoToFollow = () => {
       setSnackSeverity('error')
       setSnackMessage(
         (recommendQuery.error as Error)?.message ||
-          'The network error occurred. Please try again later.'
+          'Something went wrong. Please try again.'
       )
       setSnackOpen(true)
     }
@@ -57,7 +58,7 @@ const WhoToFollow = () => {
       })
     } catch (e) {
       setSnackSeverity('error')
-      setSnackMessage((e as Error)?.message || 'Network error occurred')
+      setSnackMessage(getErrorMessage(e, 'Something went wrong. Please try again.'))
       setSnackOpen(true)
       console.error(e)
     }

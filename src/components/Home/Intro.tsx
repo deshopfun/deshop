@@ -62,7 +62,7 @@ const Intro = () => {
   useEffect(() => {
     if (!storiesQuery.isError) return
     setSnackSeverity('error')
-    setSnackMessage('The network error occurred. Please try again later')
+    setSnackMessage('Something went wrong. Please try again.')
     setSnackOpen(true)
   }, [storiesQuery.isError, setSnackSeverity, setSnackMessage, setSnackOpen])
 

@@ -34,6 +34,7 @@ export default function ProductMetaSections({
   return (
     <>
       <SectionCard
+        id="edit-highlights"
         icon={Sparkles}
         tone="sky"
         title="Product Highlights"
@@ -84,6 +85,7 @@ export default function ProductMetaSections({
       </SectionCard>
 
       <SectionCard
+        id="edit-specs"
         icon={ListChecks}
         tone="emerald"
         title="Product Specifications"
@@ -132,6 +134,7 @@ export default function ProductMetaSections({
       </SectionCard>
 
       <SectionCard
+        id="edit-faqs"
         icon={HelpCircle}
         tone="rose"
         title="Product FAQs"

@@ -65,7 +65,7 @@ const AllMarket = (props: Props) => {
         </div>
       ) : isError ? (
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
-          <p className="text-sm">The network error occurred. Please try again later</p>
+          <p className="text-sm">Something went wrong. Please try again.</p>
         </div>
       ) : products && products.length > 0 ? (
         <>

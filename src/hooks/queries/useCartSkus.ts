@@ -3,6 +3,7 @@ import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import type { CartSkuInfo } from '@/utils/types'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export type CartSkuItem = { product_id: number; option: string }
 
@@ -16,7 +17,7 @@ export async function fetchCartSkus(items: CartSkuItem[]): Promise<Record<string
   const res = (await axios.post(Http.product_variant_by_option_list, {
     items,
   })) as ApiResponse<CartSkuInfo[]>
-  if (!res.result) throw new Error(res.message || 'Failed to load cart SKUs')
+  if (!res.result) throw new Error(toUserMessage(res.message, 'Failed to load cart SKUs'))
   const map: Record<string, CartSkuInfo> = {}
   ;(res.data ?? []).forEach((sku) => {
     map[`${sku.product_id}|${sku.option}`] = sku

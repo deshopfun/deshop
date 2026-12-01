@@ -3,6 +3,7 @@ import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import type { NotificationType } from '@/utils/types'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export type NotificationSettings = {
   notification: string
@@ -21,7 +22,7 @@ export function useNotifications(enabled = true) {
       const response = (await axios.get(
         Http.user_notification
       )) as ApiResponse<NotificationType[]>
-      if (!response.result) throw new Error(response.message || 'Failed to load notifications')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load notifications'))
       return response.data || []
     },
   })
@@ -35,7 +36,7 @@ export function useNotificationSettings(enabled = true) {
       const response = (await axios.get(
         Http.user_notification_setting
       )) as ApiResponse<NotificationSettings>
-      if (!response.result) throw new Error(response.message || 'Failed to load settings')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load settings'))
       return response.data?.notification ?? ''
     },
   })
@@ -48,7 +49,7 @@ export function useUpdateNotificationSettings() {
       const response = (await axios.put(Http.user_notification_setting, {
         notification,
       })) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Update failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
       return response
     },
     onSuccess: () => {
@@ -65,7 +66,9 @@ export function useMarkNotificationSeen() {
         kind: payload.kind,
         notification_id: payload.kind === 'single' ? payload.notification_id : undefined,
       })) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Failed')
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, "Couldn't update notification."))
+      }
       return response
     },
     onSuccess: () => {

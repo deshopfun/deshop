@@ -8,128 +8,387 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
-import { Card, CardContent } from '@/components/ui/card'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import RemoteImage from '@/components/Image/RemoteImage'
+import { GetAbosolutePathByRelative } from '@/utils/image'
+import { OmitMiddleString, OrderStatusText } from '@/utils/strings'
+import { deriveOrderProgress } from '@/utils/orderProgress'
+import { pickPaymentTransaction } from '@/utils/paymentTx'
+import { REFUNDED_STATUSES, VOIDED_STATUSES } from '@/utils/paymentStatus'
+import { getPaymentExpireAt } from '@/utils/paymentExpire'
+import {
+  FileText,
+  CreditCard,
+  Link2,
+  ShoppingCart,
+  Package,
+  Hash,
+  Clock3,
+  Coins,
+  Copy,
+  Check,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useState } from 'react'
 
 interface DialogType {
   order: OrderType
+  alignment: 'buy' | 'sell'
   openDialog: boolean
-  handleCloseDialog: () => Promise<void>
+  handleCloseDialog: () => void | Promise<void>
+  onGoToPay?: () => void
+  onCheckBlockchain?: () => void
+  onBuyAgain?: () => void
 }
 
-export default function OrderDetailsDialog({ order, openDialog, handleCloseDialog }: DialogType) {
-  const handleClose = async () => {
-    await handleCloseDialog()
+function money(amount: string | number | undefined, currency: string) {
+  const n = Number(amount)
+  if (!Number.isFinite(n) || n === 0) return null
+  return `${amount} ${currency}`
+}
+
+export default function OrderDetailsDialog({
+  order,
+  alignment,
+  openDialog,
+  handleCloseDialog,
+  onGoToPay,
+  onCheckBlockchain,
+  onBuyAgain,
+}: DialogType) {
+  const [copied, setCopied] = useState(false)
+  const progress = deriveOrderProgress(order)
+  const paymentTx = pickPaymentTransaction(order.transactions)
+  const isClosed =
+    VOIDED_STATUSES.includes(order.financial_status) ||
+    REFUNDED_STATUSES.includes(order.financial_status)
+  const statusLabel = OrderStatusText(
+    alignment,
+    order.financial_status,
+    progress.paymentDone,
+    progress.receiptDone,
+    progress.orderDone,
+    order.cancel_reason_type
+  )
+  const counterparty =
+    alignment === 'buy'
+      ? { name: order.username, avatar: order.user_avatar_url, role: 'Seller' }
+      : {
+          name: order.customer_username,
+          avatar: order.customer_avatar_url,
+          role: 'Buyer',
+        }
+
+  const expireAt = getPaymentExpireAt(order)
+  const paymentExpired =
+    !progress.paymentDone && expireAt > 0 && Date.now() >= expireAt
+  const canGoToPay =
+    alignment === 'buy' && order.payment_confirmed === 'false' && !isClosed && !paymentExpired
+  const canBuyAgain = alignment === 'buy' && (order.items?.length ?? 0) > 0
+
+  const onOpenChange = (open: boolean) => {
+    if (!open) void handleCloseDialog()
+  }
+
+  const copyOrderId = async () => {
+    try {
+      await navigator.clipboard.writeText(String(order.order_id))
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // ignore
+    }
   }
 
   return (
-    <Dialog open={openDialog} onOpenChange={handleClose}>
-      <DialogContent className="max-w-md sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Order Details</DialogTitle>
-        </DialogHeader>
+    <Dialog open={openDialog} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[90vh] max-w-lg flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-lg">
+        <div className="shrink-0 bg-[linear-gradient(135deg,#0f172a,#334155)] px-6 py-6 text-center text-white">
+          <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-white/15">
+            <FileText className="h-7 w-7" />
+          </div>
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold text-white">Order details</DialogTitle>
+          </DialogHeader>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <Badge
+              variant="outline"
+              className="gap-1 rounded-md border-white/25 bg-white/10 text-[11px] text-white"
+            >
+              <Hash className="h-3 w-3" />
+              {order.order_id}
+              <button
+                type="button"
+                className="ml-0.5 rounded p-0.5 hover:bg-white/15"
+                onClick={() => void copyOrderId()}
+                aria-label="Copy order id"
+              >
+                {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              </button>
+            </Badge>
+            <Badge
+              variant="outline"
+              className={cn(
+                'rounded-md border-white/20 text-[11px]',
+                isClosed
+                  ? 'bg-white/10 text-white/80'
+                  : progress.orderDone
+                    ? 'bg-emerald-500/25 text-emerald-100'
+                    : progress.paymentDone
+                      ? 'bg-sky-500/25 text-sky-100'
+                      : 'bg-amber-500/25 text-amber-100'
+              )}
+            >
+              {statusLabel}
+            </Badge>
+          </div>
+        </div>
 
-        <Card>
-          <CardContent className="p-6 space-y-5">
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <p className="text-muted-foreground">Buyer</p>
-                <p className="font-semibold">{order.customer_username}</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">Seller</p>
-                <p className="font-semibold">{order.username}</p>
-              </div>
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-4">
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 p-3">
+            <Avatar className="h-10 w-10">
+              <AvatarImage src={GetAbosolutePathByRelative(counterparty.avatar) || undefined} />
+              <AvatarFallback>{(counterparty.name || '?').slice(0, 1).toUpperCase()}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                {counterparty.role}
+              </p>
+              <p className="truncate text-sm font-semibold">{counterparty.name || '—'}</p>
             </div>
+          </div>
 
-            <Separator />
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Items
+            </p>
+            {(order.items ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No items on this order.</p>
+            ) : (
+              <ul className="space-y-2">
+                {order.items.map((item, idx) => (
+                  <li
+                    key={`${item.product_id}-${item.option}-${idx}`}
+                    className="flex gap-3 rounded-xl border border-border p-2.5"
+                  >
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {item.image ? (
+                        <RemoteImage
+                          src={GetAbosolutePathByRelative(item.image)}
+                          alt={item.title || 'product'}
+                          width={56}
+                          height={56}
+                          className="h-14 w-14 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <Package className="h-5 w-5 text-muted-foreground/40" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{item.title || 'Product'}</p>
+                      {item.option ? (
+                        <p className="truncate text-xs text-muted-foreground">{item.option}</p>
+                      ) : null}
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        ×{item.quantity} · {item.price} {order.currency}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
-            <div className="space-y-3">
-              {Number(order.sub_total_price) > 0 && (
+          <div className="rounded-xl border border-border p-3">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Totals
+            </p>
+            <div className="space-y-1.5 text-sm">
+              {money(order.sub_total_price, order.currency) ? (
                 <div className="flex justify-between">
-                  <span>Subtotal</span>
-                  <span className="font-medium">
-                    {order.sub_total_price} {order.currency}
-                  </span>
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span>{money(order.sub_total_price, order.currency)}</span>
                 </div>
-              )}
-
-              {Number(order.total_tax) > 0 && (
+              ) : null}
+              {money(order.total_tax, order.currency) ? (
                 <div className="flex justify-between">
-                  <span>Tax</span>
-                  <span className="font-medium">
-                    {order.total_tax} {order.currency}
-                  </span>
+                  <span className="text-muted-foreground">Tax</span>
+                  <span>{money(order.total_tax, order.currency)}</span>
                 </div>
-              )}
-
-              {Number(order.total_tip) > 0 && (
+              ) : null}
+              {money(order.total_tip, order.currency) ? (
                 <div className="flex justify-between">
-                  <span>Tip</span>
-                  <span className="font-medium">
-                    {order.total_tip} {order.currency}
-                  </span>
+                  <span className="text-muted-foreground">Tip</span>
+                  <span>{money(order.total_tip, order.currency)}</span>
                 </div>
-              )}
-
-              {Number(order.total_discounts) > 0 && (
-                <div className="flex justify-between text-green-600">
+              ) : null}
+              {money(order.total_discounts, order.currency) ? (
+                <div className="flex justify-between text-emerald-600">
                   <span>Discounts</span>
-                  <span>
-                    -{order.total_discounts} {order.currency}
-                  </span>
+                  <span>-{money(order.total_discounts, order.currency)}</span>
                 </div>
-              )}
-
-              <Separator />
-
-              <div className="flex justify-between text-lg font-semibold">
+              ) : null}
+              <div className="flex justify-between border-t border-dashed border-border pt-2 text-base font-semibold">
                 <span>Total</span>
                 <span>
-                  {order.total_price || 0} {order.currency}
+                  {order.total_price || '0'} {order.currency}
                 </span>
               </div>
             </div>
+          </div>
 
-            <Separator />
+          <div className="grid grid-cols-2 gap-2">
+            <StatusChip
+              label="Payment"
+              done={progress.paymentDone}
+              text={progress.paymentDone ? 'Confirmed' : paymentExpired ? 'Expired' : 'Pending'}
+            />
+            <StatusChip
+              label="Receipt"
+              done={progress.receiptDone}
+              text={progress.receiptDone ? 'Confirmed' : 'Pending'}
+            />
+            <StatusChip
+              label="Order"
+              done={progress.orderDone}
+              text={progress.orderDone ? 'Completed' : 'Open'}
+            />
+            <StatusChip label="Finance" done={!isClosed} text={order.financial_status || '—'} />
+            {order.refund_requested === 'true' ? (
+              <StatusChip label="Refund" done={REFUNDED_STATUSES.includes(order.financial_status)} text={REFUNDED_STATUSES.includes(order.financial_status) ? 'Refunded' : 'Requested'} />
+            ) : null}
+          </div>
+          {order.refund_requested === 'true' && order.cancel_reason ? (
+            <div className="rounded-xl border border-orange-500/20 bg-orange-500/5 p-3 text-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-orange-700">
+                Refund reason
+              </p>
+              <p className="mt-1 whitespace-pre-wrap text-foreground">{order.cancel_reason}</p>
+            </div>
+          ) : null}
 
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Payment Status</span>
-                <Badge variant={order.payment_confirmed === 'true' ? 'default' : 'secondary'}>
-                  {order.payment_confirmed === 'true' ? 'Paid' : 'Pending'}
-                </Badge>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Order Status</span>
-                <Badge variant={order.confirmed === 'true' ? 'default' : 'secondary'}>
-                  {order.confirmed === 'true' ? 'Completed' : 'Processing'}
-                </Badge>
+          {paymentTx?.blockchain ? (
+            <div className="rounded-xl border border-border bg-muted/20 p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <Coins className="h-3.5 w-3.5" /> Crypto payment
+              </p>
+              <div className="space-y-1.5 text-sm">
+                {paymentTx.blockchain.crypto_amount ? (
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">Amount</span>
+                    <span className="font-medium">
+                      {paymentTx.blockchain.crypto_amount} {paymentTx.blockchain.token}
+                    </span>
+                  </div>
+                ) : null}
+                <div className="flex justify-between gap-3">
+                  <span className="text-muted-foreground">Status</span>
+                  <span>{paymentTx.transaction_status || '—'}</span>
+                </div>
+                {paymentTx.blockchain.hash ? (
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">Tx</span>
+                    <span className="font-mono text-xs">
+                      {OmitMiddleString(paymentTx.blockchain.hash, 6)}
+                    </span>
+                  </div>
+                ) : paymentTx.blockchain.address ? (
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">Pay to</span>
+                    <span className="font-mono text-xs">
+                      {OmitMiddleString(String(paymentTx.blockchain.address), 5)}
+                    </span>
+                  </div>
+                ) : null}
               </div>
             </div>
+          ) : null}
 
-            <Separator />
-
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <p className="text-muted-foreground">Created</p>
-                <p>{new Date(order.create_time).toLocaleString()}</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">Updated</p>
-                <p>{new Date(order.update_time).toLocaleString()}</p>
-              </div>
+          <div className="flex items-start gap-2 text-xs text-muted-foreground">
+            <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <div className="space-y-0.5">
+              <p>Created {new Date(Number(order.create_time)).toLocaleString()}</p>
+              <p>Updated {new Date(Number(order.update_time)).toLocaleString()}</p>
+              {order.cancel_reason ? <p>Cancel reason: {order.cancel_reason}</p> : null}
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        <DialogFooter>
-          <Button onClick={handleClose} variant="outline" className="w-full">
-            Close
-          </Button>
+        <DialogFooter className="shrink-0 flex-col gap-2 border-t border-border px-6 py-4 sm:flex-col">
+          <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+            {canGoToPay && onGoToPay ? (
+              <Button
+                className="h-10 gap-1.5 rounded-xl bg-red-500 text-white hover:bg-red-600"
+                onClick={() => {
+                  void handleCloseDialog()
+                  onGoToPay()
+                }}
+              >
+                <CreditCard className="h-4 w-4" /> Go to pay
+              </Button>
+            ) : null}
+            {onCheckBlockchain ? (
+              <Button
+                variant="outline"
+                className="h-10 gap-1.5 rounded-xl"
+                onClick={() => {
+                  void handleCloseDialog()
+                  onCheckBlockchain()
+                }}
+              >
+                <Link2 className="h-4 w-4" /> Check blockchain
+              </Button>
+            ) : null}
+            {canBuyAgain && onBuyAgain ? (
+              <Button
+                variant="outline"
+                className="h-10 gap-1.5 rounded-xl"
+                onClick={() => {
+                  void handleCloseDialog()
+                  onBuyAgain()
+                }}
+              >
+                <ShoppingCart className="h-4 w-4" /> Buy again
+              </Button>
+            ) : null}
+            <Button
+              variant="outline"
+              className="h-10 rounded-xl"
+              onClick={() => void handleCloseDialog()}
+            >
+              Close
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function StatusChip({
+  label,
+  done,
+  text,
+}: {
+  label: string
+  done: boolean
+  text: string
+}) {
+  return (
+    <div className="rounded-xl border border-border px-3 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {label}
+      </p>
+      <p
+        className={cn(
+          'mt-0.5 text-sm font-medium',
+          done ? 'text-emerald-700' : 'text-foreground'
+        )}
+      >
+        {text}
+      </p>
+    </div>
   )
 }

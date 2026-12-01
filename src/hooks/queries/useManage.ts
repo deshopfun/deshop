@@ -11,6 +11,7 @@ import type {
   WalletType,
 } from '@/utils/types'
 import type { CHAINIDS } from '@/packages/constants'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export const manageKeys = {
   products: ['manage', 'products'] as const,
@@ -27,7 +28,7 @@ export function useManageProducts(enabled = true) {
     enabled,
     queryFn: async () => {
       const response = (await axios.get(Http.product)) as ApiResponse<ProductType[]>
-      if (!response.result) throw new Error(response.message || 'Failed to load products')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load products'))
       return response.data ?? []
     },
   })
@@ -39,7 +40,7 @@ export function useManageWallets(enabled = true) {
     enabled,
     queryFn: async () => {
       const response = (await axios.get(Http.wallet)) as ApiResponse<WalletType[]>
-      if (!response.result) throw new Error(response.message || 'Failed to load wallets')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load wallets'))
       return response.data ?? []
     },
   })
@@ -53,7 +54,7 @@ export function useManageOrders(kind: 'buy' | 'sell', enabled = true) {
       const response = (await axios.get(Http.order, {
         params: { kind },
       })) as ApiResponse<OrderType[]>
-      if (!response.result) throw new Error(response.message || 'Failed to load orders')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load orders'))
       return response.data ?? []
     },
   })
@@ -67,7 +68,7 @@ export function useManageAddresses(kind: 'received' | 'delivery', enabled = true
       const response = (await axios.get(Http.address, {
         params: { kind },
       })) as ApiResponse<AddressType[]>
-      if (!response.result) throw new Error(response.message || 'Failed to load addresses')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load addresses'))
       return response.data ?? []
     },
   })
@@ -79,7 +80,7 @@ export function useManageTransactions(enabled = true) {
     enabled,
     queryFn: async () => {
       const response = (await axios.get(Http.transaction)) as ApiResponse<TransactionType[]>
-      if (!response.result) throw new Error(response.message || 'Failed to load transactions')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load transactions'))
       return response.data ?? []
     },
   })
@@ -91,7 +92,7 @@ export function useManageUser(enabled = true) {
     enabled,
     queryFn: async () => {
       const response = (await axios.get(Http.user_manage)) as ApiResponse<UserType>
-      if (!response.result) throw new Error(response.message || 'Failed to load manage profile')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load manage profile'))
       return response.data
     },
   })
@@ -108,7 +109,7 @@ export function useUpdateWalletCoin() {
         handle: 'false',
         ...payload,
       })) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Update failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
       return response
     },
     onSuccess: () => {
@@ -125,7 +126,7 @@ export function useBindWalletAddress() {
         handle: 'true',
         ...payload,
       })) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Failed to bind address')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to bind address'))
       return response
     },
     onSuccess: () => {
@@ -139,7 +140,7 @@ export function useSetDefaultAddress(kind: 'received' | 'delivery') {
   return useMutation({
     mutationFn: async (payload: { address_id: number; is_default: string }) => {
       const response = (await axios.put(Http.address, payload)) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Update failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
       return response
     },
     onSuccess: () => {
@@ -155,7 +156,7 @@ export function useDeleteAddress(kind: 'received' | 'delivery') {
       const response = (await axios.delete(Http.address, {
         params: { address_id },
       })) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Delete failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Delete failed'))
       return response
     },
     onSuccess: () => {
@@ -200,7 +201,7 @@ export function useSaveAddress(kind: 'received' | 'delivery') {
           address_id: input.address_id,
         })) as ApiResponse<unknown>
       }
-      if (!response.result) throw new Error(response.message || 'Save failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Save failed'))
       return response
     },
     onSuccess: () => {

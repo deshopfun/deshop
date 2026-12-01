@@ -13,9 +13,12 @@ import { Trash2, Save, Settings, Image as ImageIcon, ImagePlus } from 'lucide-re
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
+import { isValidProductSlug, normalizeProductSlug } from '@/utils/productForm'
 
 interface Props {
   productId: number
+  onSaved?: () => void | Promise<void>
 }
 
 const statusConfig: Record<string, { label: string; className: string }> = {
@@ -24,7 +27,7 @@ const statusConfig: Record<string, { label: string; className: string }> = {
   draft: { label: 'Draft', className: 'bg-amber-100 text-amber-700 border-amber-200' },
 }
 
-const ProductStory = ({ productId }: Props) => {
+const ProductStory = ({ productId, onSaved }: Props) => {
   const saveStory = useSaveProductStory(productId)
   const storyQuery = useProductStory(productId, !!productId)
   const router = useRouter()
@@ -69,7 +72,7 @@ const ProductStory = ({ productId }: Props) => {
 
   useEffect(() => {
     if (storyQuery.isError) {
-      showError((storyQuery.error as Error)?.message || 'Network error. Please try again later.')
+      showError((storyQuery.error as Error)?.message || 'Something went wrong. Please try again.')
       return
     }
     if (!storyQuery.isSuccess) return
@@ -89,11 +92,11 @@ const ProductStory = ({ productId }: Props) => {
   }, [storyQuery.isSuccess, storyQuery.isError, storyQuery.data, storyQuery.error])
 
   const MAX_SIZE = 1 * 1024 * 1024
-  const ACCEPT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/svg+xml']
+  const ACCEPT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 
   const uploadFile = async (files: FileList | null) => {
     const file = files?.[0]
-    if (!file) return showError('Not found the file')
+    if (!file) return showError('No file selected')
 
     if (!ACCEPT_TYPES.includes(file.type)) return showError('Unsupported file type')
     if (file.size > MAX_SIZE) return showError('File exceeds 1MB')
@@ -105,10 +108,10 @@ const ProductStory = ({ productId }: Props) => {
         setCoverImage(urls[0])
         showSuccess('Image uploaded')
       } else {
-        showError('Upload failed')
+        showError('Upload failed. Please try again.')
       }
     } catch (e) {
-      showError((e as Error)?.message || 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     } finally {
       setUploading(false)
     }
@@ -119,30 +122,33 @@ const ProductStory = ({ productId }: Props) => {
   }
 
   const onClickUpdateProductStory = async (status?: string) => {
-    if (!title.trim()) return showError('Incorrect title input')
-    if (!slug.trim()) return showError('Incorrect slug input')
-    if (!subTitle.trim()) return showError('Incorrect sub title input')
-    if (!description.trim()) return showError('Incorrect description input')
-    if (!coverImage) return showError('Incorrect cover image input')
-    if (!coverImageCaption.trim()) return showError('Incorrect cover image caption input')
+    if (!title.trim()) return showError('Please enter a title')
+    if (!slug.trim()) return showError('Please enter a story URL (slug)')
+    if (!isValidProductSlug(slug)) {
+      return showError('Slug must use lowercase letters, numbers, and hyphens (e.g. my-story)')
+    }
+    if (!subTitle.trim()) return showError('Please enter a subtitle')
+    if (!description.trim()) return showError('Please enter a description')
+    if (!coverImage) return showError('Please add a cover image')
+    if (!coverImageCaption.trim()) return showError('Please enter a cover image caption')
 
-    const lowerSlug = slug.toLowerCase()
+    const lowerSlug = normalizeProductSlug(slug)
     setSaving(true)
     try {
       await saveStory.mutateAsync({
         product_id: productId,
         slug: lowerSlug,
-        title,
-        sub_title: subTitle,
-        body_html: description,
+        title: title.trim(),
+        sub_title: subTitle.trim(),
+        body_html: description.trim(),
         cover_image: coverImage,
-        cover_image_caption: coverImageCaption,
+        cover_image_caption: coverImageCaption.trim(),
         story_status: status || storyStatus,
       })
-      await storyQuery.refetch()
+      await Promise.all([storyQuery.refetch(), onSaved?.()])
       showSuccess('Updated successfully')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     } finally {
       setSaving(false)
     }
@@ -244,7 +250,7 @@ const ProductStory = ({ productId }: Props) => {
               <Input
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                placeholder="Story slug"
+                placeholder="my-story-url"
               />
             </div>
           </div>
@@ -284,7 +290,7 @@ const ProductStory = ({ productId }: Props) => {
               <h3 className="font-semibold">
                 Cover Image <span className="text-red-500">*</span>
               </h3>
-              <p className="text-xs text-muted-foreground">Max 1MB · JPG / PNG / GIF / SVG</p>
+              <p className="text-xs text-muted-foreground">Max 1MB · JPG / PNG / GIF / WebP</p>
             </div>
           </div>
 

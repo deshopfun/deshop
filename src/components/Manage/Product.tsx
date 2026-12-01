@@ -34,7 +34,7 @@ const ManageProduct = () => {
     if (productsQuery.isError) {
       setSnackSeverity('error')
       setSnackMessage(
-        (productsQuery.error as Error)?.message || 'Network error. Please try again later.'
+        (productsQuery.error as Error)?.message || 'Something went wrong. Please try again.'
       )
       setSnackOpen(true)
     }

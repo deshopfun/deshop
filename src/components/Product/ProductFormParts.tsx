@@ -8,7 +8,8 @@ import { Plus, Save, Trash2 } from 'lucide-react'
 export const LIMIT = { options: 3, highlights: 4, specs: 12, faqs: 8 }
 export const MAX_SIZE = 3 * 1024 * 1024
 export const PLAN_MAX_SIZE = 1 * 1024 * 1024
-export const ACCEPT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/svg+xml']
+/** Keep in sync with deshopserver/api/file.go allowedUploadExt. */
+export const ACCEPT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 
 export const newOption = () => ({ name: '', value: '' })
 export const newHighlight = () => ({ title: '', description: '' })
@@ -32,6 +33,7 @@ const TONES = {
 } as const
 
 export const SectionCard = ({
+  id,
   icon: Icon,
   tone,
   title,
@@ -45,6 +47,7 @@ export const SectionCard = ({
   saving,
   children,
 }: {
+  id?: string
   icon: React.ComponentType<{ className?: string }>
   tone: keyof typeof TONES
   title: string
@@ -58,8 +61,8 @@ export const SectionCard = ({
   saving?: boolean
   children: ReactNode
 }) => (
-  <Card className="border-0 shadow-sm">
-    <CardContent className="p-6 flex flex-col gap-4">
+  <Card id={id} className="scroll-mt-4 border-0 shadow-sm transition-shadow">
+    <CardContent className="flex flex-col gap-4 p-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
           <div

@@ -52,7 +52,7 @@ const Recommended = ({ productType, excludeId, pageSize = PAGE_SIZE_DEFAULT }: P
   useEffect(() => {
     if (productsQuery.isError) {
       setSnackSeverity('error')
-      setSnackMessage('The network error occurred. Please try again later')
+      setSnackMessage('Something went wrong. Please try again.')
       setSnackOpen(true)
     }
   }, [productsQuery.isError, setSnackSeverity, setSnackMessage, setSnackOpen])

@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 import type { RatingType } from '@/utils/types'
 import { Star } from 'lucide-react'
 import { RatingBar } from './ProductDetailParts'
+import SectionEditButton from './SectionEditButton'
 
 type Props = {
   ratings: RatingType[]
@@ -16,13 +17,16 @@ export default function ProductReviewsSection({ ratings, avgRating, onViewAll }:
   return (
     <section
       id="reviews"
-      className="scroll-mt-32 rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-sm"
+      className="scroll-mt-32 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
     >
       <div className="mb-6 flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">Ratings & Reviews</h2>
-        <Button variant="outline" size="sm" className="rounded-xl" onClick={onViewAll}>
-          View all
-        </Button>
+        <div className="flex items-center gap-2">
+          <SectionEditButton target="rating" label="Manage" />
+          <Button variant="outline" size="sm" className="rounded-xl" onClick={onViewAll}>
+            View all
+          </Button>
+        </div>
       </div>
 
       <div className="mb-6 flex flex-col gap-8 sm:flex-row">

@@ -9,8 +9,6 @@ const DocsTermsAndConditions = () => (
     url={Http.terms_and_conditions_md}
     emptyHint="The terms document could not be loaded."
     icon={ScrollText}
-    iconWrapClassName="bg-purple-50"
-    iconClassName="text-purple-500"
   />
 )
 

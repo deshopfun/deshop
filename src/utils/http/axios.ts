@@ -1,6 +1,11 @@
 import axios, { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { useUserPresistStore } from '@/lib'
-import { isLoginRequiredPath, loginUrlWithRedirect } from '@/utils/authRoute'
+import {
+  GENERIC_ERROR,
+  NETWORK_ERROR,
+  SESSION_EXPIRED,
+  toUserMessage,
+} from '@/utils/http/toUserMessage'
 
 type AppAxios = AxiosInstance & {
   isCancel: typeof axios.isCancel
@@ -26,31 +31,39 @@ api.interceptors.request.use(
 
     return config
   },
-  (error: AxiosError) => Promise.reject(error)
+  (error: AxiosError) => Promise.reject(new Error(toUserMessage(error, NETWORK_ERROR)))
 )
 
 api.interceptors.response.use(
   (response: AxiosResponse) => {
     if (response.status === 200) return Promise.resolve(response.data)
-    return Promise.reject(response)
+    return Promise.reject(new Error(toUserMessage(undefined, GENERIC_ERROR)))
   },
   (error: AxiosError) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status
+    if (status === 401) {
+      // Clear stale session only. Protected routes re-render the in-app auth gate.
       useUserPresistStore.getState().resetUser()
-      if (typeof window !== 'undefined') {
-        const { pathname, search, hash } = window.location
-        // Public pages: clear stale session only — do not kick guests off browse/cart/product.
-        // Auth pages: send to login and preserve return path.
-        if (isLoginRequiredPath(pathname)) {
-          const redirect = `${pathname}${search}${hash}` || '/'
-          // Interceptor is outside React; full navigation clears in-memory app state.
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- auth hard redirect
-          window.location.href = loginUrlWithRedirect(redirect)
-        }
-      }
-      return Promise.reject(error)
     }
-    return Promise.reject(error)
+
+    const body = error.response?.data as { message?: string } | string | undefined
+    const bodyMessage =
+      typeof body === 'string'
+        ? body
+        : body && typeof body === 'object'
+          ? body.message
+          : undefined
+
+    const fallback =
+      !error.response
+        ? NETWORK_ERROR
+        : status === 401
+          ? SESSION_EXPIRED
+          : status && status >= 500
+            ? 'Something went wrong on our side. Please try again.'
+            : GENERIC_ERROR
+
+    return Promise.reject(new Error(toUserMessage(bodyMessage || error.message, fallback)))
   }
 )
 

@@ -32,6 +32,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface DialogType  {
   orderId: number
@@ -102,7 +103,9 @@ export default function ConfirmPaymentDialog({
 
   const onClickConfirm = async () => {
     if (!orderId) return
-    if (!text || text !== confirmNumber) return showError('Incorrect confirmation text')
+    if (!text || text !== confirmNumber) {
+      return showError("Confirmation text doesn't match")
+    }
     if (!selectId) return showError('Please select a transaction')
     try {
       await confirmPayment.mutateAsync({
@@ -113,7 +116,7 @@ export default function ConfirmPaymentDialog({
       await handleCloseDialog()
       showSuccess('Payment confirmed successfully')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

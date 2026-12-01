@@ -84,7 +84,7 @@ const Blockchain = () => {
       setSnackSeverity('error')
       setSnackMessage(
         (ordersQuery.error as Error)?.message ||
-          'The network error occurred. Please try again later.'
+          'Something went wrong. Please try again.'
       )
       setSnackOpen(true)
     }

@@ -16,6 +16,7 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
 import { useReportProduct, useSubmitReport } from '@/hooks/queries/useReport'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const ReportProductDetails = () => {
   const router = useRouter()
@@ -39,7 +40,7 @@ const ReportProductDetails = () => {
     if (productQuery.isError) {
       setSnackSeverity('error')
       setSnackMessage(
-        (productQuery.error as Error)?.message || 'Network error occurred. Please try again later.'
+        getErrorMessage(productQuery.error, 'Something went wrong. Please try again.')
       )
       setSnackOpen(true)
     }
@@ -67,7 +68,7 @@ const ReportProductDetails = () => {
       setTimeout(() => router.back(), 1500)
     } catch (e) {
       setSnackSeverity('error')
-      setSnackMessage(e instanceof Error ? e.message : 'Network error occurred')
+      setSnackMessage(getErrorMessage(e, 'Something went wrong. Please try again.'))
       setSnackOpen(true)
       console.error(e)
     }

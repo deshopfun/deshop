@@ -9,6 +9,7 @@ import { useCollectList, useToggleCollect } from '@/hooks/queries/useCollect'
 import RemoteImage from '@/components/Image/RemoteImage'
 import Link from 'next/link'
 import { stripHtml } from '@/utils/storyTime'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const Collect = () => {
   const collectQuery = useCollectList(true)
@@ -27,7 +28,7 @@ const Collect = () => {
       setSnackSeverity('error')
       setSnackMessage(
         (collectQuery.error as Error)?.message ||
-          'The network error occurred. Please try again later.'
+          'Something went wrong. Please try again.'
       )
       setSnackOpen(true)
     }
@@ -47,7 +48,7 @@ const Collect = () => {
     } catch (e) {
       setSnackSeverity('error')
       setSnackMessage(
-        e instanceof Error ? e.message : 'The network error occurred. Please try again later.'
+        getErrorMessage(e, 'Something went wrong. Please try again.')
       )
       setSnackOpen(true)
     }

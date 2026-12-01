@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import { BLOCKCHAIN, BLOCKCHAINNAMES } from '@/packages/constants'
-import { OrderType, TransactionType } from '@/utils/types'
+import { OrderType } from '@/utils/types'
 import { queryKeys } from '@/lib/queryClient'
 import { useUserPresistStore } from '@/lib'
 import type { ApiResponse } from '@/utils/http/types'
@@ -10,9 +10,10 @@ import {
   isTerminalStep,
   POLL_INTERVAL_MS,
   REFUNDED_STATUSES,
-  statusToStep,
   VOIDED_STATUSES,
 } from '@/utils/paymentStatus'
+import { paymentStepFromTransactions } from '@/utils/paymentTx'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export {
   CONFIRMING_TX_STATUS,
@@ -40,7 +41,7 @@ export async function fetchOrderPayment(orderId: string): Promise<OrderPaymentDa
   })) as ApiResponse<OrderType>
 
   if (!response.result) {
-    throw new Error(response.message ?? 'Failed to load order')
+    throw new Error(toUserMessage(response.message, 'Failed to load order'))
   }
 
   const newBlockchains: BLOCKCHAIN[] = BLOCKCHAINNAMES.reduce((acc: BLOCKCHAIN[], chain) => {
@@ -61,12 +62,7 @@ export async function fetchOrderPayment(orderId: string): Promise<OrderPaymentDa
 
   let activeStep = 0
   if (!closed) {
-    const tx =
-      response.data.transactions?.find((item: TransactionType) => item.select === 'true') ??
-      response.data.transactions?.find(
-        (item: TransactionType) => item.transaction_model === 'default'
-      )
-    activeStep = statusToStep(tx?.transaction_status)
+    activeStep = paymentStepFromTransactions(response.data.transactions)
   }
 
   return {
@@ -106,7 +102,7 @@ export function useOrderById(orderId: string, enabled = true) {
       const response = (await axios.get(Http.order_by_id, {
         params: { order_id: Number(orderId) },
       })) as ApiResponse<OrderType>
-      if (!response.result) throw new Error(response.message || 'Failed to load order')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load order'))
       return response.data
     },
   })
@@ -117,7 +113,7 @@ export function useSelectPaymentMethod(orderId: string) {
   return useMutation({
     mutationFn: async (payload: { order_id: number; chain_id: number; coin: string }) => {
       const res = (await axios.post(Http.transaction, payload)) as ApiResponse<unknown>
-      if (!res.result) throw new Error(res.message ?? 'Failed to select payment method')
+      if (!res.result) throw new Error(toUserMessage(res.message, 'Failed to select payment method'))
       return res
     },
     onSuccess: () => {
@@ -131,7 +127,7 @@ export function usePastePaymentTxId(orderId: string) {
   return useMutation({
     mutationFn: async (payload: { order_id: number; txid: string }) => {
       const res = (await axios.post(Http.transaction_paste_tx_id, payload)) as ApiResponse<unknown>
-      if (!res.result) throw new Error(res.message || 'Failed to submit transaction')
+      if (!res.result) throw new Error(toUserMessage(res.message, 'Failed to submit transaction'))
       return res
     },
     onSuccess: () => {
@@ -153,7 +149,9 @@ export function useCreateOrder() {
         order_id: number | string
       }>
       if (!response.result || !response.data?.order_id) {
-        throw new Error(response.message || 'Payment failed')
+        throw new Error(
+          toUserMessage(response.message, "Couldn't place your order. Please try again.")
+        )
       }
       return response.data
     },

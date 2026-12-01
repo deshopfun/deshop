@@ -2,13 +2,16 @@ import { useMutation } from '@tanstack/react-query'
 import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export function useRequestLoginCode() {
   return useMutation({
     mutationFn: async (email: string) => {
       const response = (await axios.post(Http.login, { email })) as ApiResponse<unknown>
       if (!response.result) {
-        throw new Error(response.message || 'Cannot get the login code, please check your email')
+        throw new Error(
+          toUserMessage(response.message, "Couldn't send a login code. Please check your email.")
+        )
       }
       return response
     },
@@ -23,7 +26,9 @@ export function useLoginByCode() {
         uuid: string
       }>
       if (!response.result || !response.data) {
-        throw new Error('Login failed, please check your code')
+        throw new Error(
+          toUserMessage(response.message, "Couldn't sign in. Please check your code.")
+        )
       }
       return response.data
     },
@@ -35,7 +40,7 @@ export function useRegister() {
     mutationFn: async (email: string) => {
       const response = (await axios.post(Http.register, { email })) as ApiResponse<unknown>
       if (!response.result) {
-        throw new Error(response.message || 'Registration failed')
+        throw new Error(toUserMessage(response.message, 'Registration failed'))
       }
       return response
     },
@@ -49,7 +54,7 @@ export function useVerifyInvitation() {
         params: { code },
       })) as ApiResponse<unknown>
       if (!response.result) {
-        throw new Error(response.message || 'Verification failed, please try again')
+        throw new Error(toUserMessage(response.message, 'Verification failed, please try again'))
       }
       return response
     },

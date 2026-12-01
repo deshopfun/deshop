@@ -5,6 +5,7 @@ import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import type { ProductStoryType } from '@/utils/types'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export type StoryWithHtml = ProductStoryType & { render_body_html?: string }
 
@@ -20,7 +21,7 @@ export function useStoryList(limit = 5) {
       const response = (await axios.get(Http.product_story_list, {
         params: { limit },
       })) as ApiResponse<ProductStoryType[]>
-      if (!response.result) throw new Error(response.message || 'Failed to load stories')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load stories'))
       return response.data || []
     },
   })
@@ -35,7 +36,7 @@ export function useStoryBySlug(slug: string, enabled = true) {
         params: { slug },
       })) as ApiResponse<ProductStoryType>
       if (!response.result || !response.data) {
-        throw new Error(response.message || 'Story not found')
+        throw new Error(toUserMessage(response.message, 'Story not found'))
       }
       return {
         ...response.data,

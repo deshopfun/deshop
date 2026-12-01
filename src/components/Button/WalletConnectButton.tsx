@@ -13,6 +13,25 @@ import { Wallet, Send, Loader2, AlertTriangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
 import Web3Provider from '@/components/Common/Providers/Web3Provider'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
+
+function walletErrorText(error: unknown): string {
+  if (!error || typeof error !== 'object') {
+    return getErrorMessage(error, "Couldn't send the transaction. Please try again.")
+  }
+  const e = error as { shortMessage?: string; message?: string }
+  const raw = `${e.shortMessage ?? ''} ${e.message ?? ''}`.toLowerCase()
+  if (raw.includes('insufficient')) {
+    return 'Insufficient balance to cover this payment.'
+  }
+  if (raw.includes('reverted')) {
+    return 'The transaction was rejected by the network.'
+  }
+  if (raw.includes('user rejected') || raw.includes('user denied') || raw.includes('rejected the request')) {
+    return 'Transaction cancelled'
+  }
+  return getErrorMessage(error, "Couldn't send the transaction. Please try again.")
+}
 
 function isUserRejected(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
@@ -23,9 +42,15 @@ function isUserRejected(error: unknown): boolean {
   return msg.includes('user rejected') || msg.includes('user denied') || msg.includes('rejected the request')
 }
 
-const WalletConnectButtonInner = (props: WalletConnectType) => {
+type InnerProps = WalletConnectType & {
+  /** Open connect modal once after lazy mount (user already clicked Connect). */
+  openConnectOnMount?: boolean
+}
+
+const WalletConnectButtonInner = (props: InnerProps) => {
   const [connectNetwork, setConnectNetwork] = useState<AppKitNetwork>()
   const [sending, setSending] = useState(false)
+  const [didAutoOpen, setDidAutoOpen] = useState(false)
 
   const { chainId, switchNetwork } = useAppKitNetwork()
   const { open } = useAppKit()
@@ -52,13 +77,12 @@ const WalletConnectButtonInner = (props: WalletConnectType) => {
     setSnackOpen(true)
   }
 
-  const isWrongNetwork = connectNetwork && connectNetwork.id !== chainId
+  const isWrongNetwork = !!(connectNetwork && connectNetwork.id !== chainId)
 
   const handleSendTx = async () => {
     if (!connectNetwork || sending) return
     if (isWrongNetwork) {
       showError(`Please switch to the correct network: ${connectNetwork.name}`)
-      await open()
       return
     }
     if (!IsHexAddress(props.address)) {
@@ -99,11 +123,7 @@ const WalletConnectButtonInner = (props: WalletConnectType) => {
       if (isUserRejected(e)) {
         showInfo('Transaction cancelled')
       } else {
-        const msg =
-          e instanceof Error
-            ? e.message.replace(/^.*?(User rejected|reverted|insufficient).*/i, '$1').slice(0, 160)
-            : 'Failed to send transaction'
-        showError(msg || 'Failed to send transaction')
+        showError(walletErrorText(e))
       }
     } finally {
       setSending(false)
@@ -114,7 +134,8 @@ const WalletConnectButtonInner = (props: WalletConnectType) => {
     try {
       if (!connectNetwork || sending) return
       if (isWrongNetwork) {
-        switchNetwork(connectNetwork)
+        // Explicit user action only — never auto-prompt on page load.
+        await switchNetwork(connectNetwork)
         return
       }
       if (isConnected) {
@@ -125,6 +146,18 @@ const WalletConnectButtonInner = (props: WalletConnectType) => {
     } catch (e) {
       console.error(e)
       setSending(false)
+      if (isUserRejected(e)) {
+        showInfo('Network switch cancelled')
+        return
+      }
+      showError(
+        getErrorMessage(
+          e,
+          connectNetwork
+            ? `Couldn't switch networks. Please switch to ${connectNetwork.name} in your wallet and try again.`
+            : "Couldn't connect your wallet. Please try again."
+        )
+      )
     }
   }
 
@@ -145,6 +178,18 @@ const WalletConnectButtonInner = (props: WalletConnectType) => {
     setSending(false)
     reset()
   }, [chainId, props.address, props.value, props.contractAddress, reset])
+
+  // After lazy mount from a Connect click: open connect modal once if still disconnected.
+  // Do not open Networks / switch — wrong-chain is handled by the button label + click.
+  useEffect(() => {
+    if (!props.openConnectOnMount || didAutoOpen || !connectNetwork) return
+    if (isConnected) {
+      setDidAutoOpen(true)
+      return
+    }
+    setDidAutoOpen(true)
+    void open()
+  }, [props.openConnectOnMount, didAutoOpen, connectNetwork, isConnected, open])
 
   if (!connectNetwork) return null
 
@@ -192,11 +237,32 @@ const WalletConnectButtonInner = (props: WalletConnectType) => {
   )
 }
 
-/** Mounts AppKit/wagmi only when this button is rendered (payment pending), not site-wide. */
+/**
+ * Lazy-mount AppKit only after the user clicks Connect Wallet.
+ * Prevents createAppKit reconnect from auto-opening Switch Network on page load.
+ */
 const WalletConnectButton = (props: WalletConnectType) => {
+  const [enabled, setEnabled] = useState(false)
+
+  if (!enabled) {
+    return (
+      <Button
+        type="button"
+        onClick={() => setEnabled(true)}
+        className={cn(
+          'bg-sky-500 font-semibold text-white gap-2 transition-all duration-200 hover:bg-sky-600',
+          props.fullWidth && 'w-full'
+        )}
+      >
+        <Wallet className="h-4 w-4" />
+        Connect Wallet
+      </Button>
+    )
+  }
+
   return (
     <Web3Provider>
-      <WalletConnectButtonInner {...props} />
+      <WalletConnectButtonInner {...props} openConnectOnMount />
     </Web3Provider>
   )
 }

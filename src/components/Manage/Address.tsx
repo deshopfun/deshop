@@ -14,6 +14,7 @@ import {
   useSetDefaultAddress,
 } from '@/hooks/queries/useManage'
 import { useQueryClient } from '@tanstack/react-query'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const ManageAddress = () => {
   const [alignment, setAlignment] = useState<'received' | 'delivery'>('received')
@@ -48,7 +49,7 @@ const ManageAddress = () => {
   useEffect(() => {
     if (addressesQuery.isError) {
       showError(
-        (addressesQuery.error as Error)?.message || 'Network error. Please try again later.'
+        (addressesQuery.error as Error)?.message || 'Something went wrong. Please try again.'
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -69,7 +70,7 @@ const ManageAddress = () => {
       await setDefaultAddress.mutateAsync({ address_id: id, is_default: set })
       showSuccess('Updated successfully')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 
@@ -78,7 +79,7 @@ const ManageAddress = () => {
       await deleteAddress.mutateAsync(id)
       showSuccess('Deleted successfully')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

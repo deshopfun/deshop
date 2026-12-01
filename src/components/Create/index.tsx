@@ -14,8 +14,12 @@ import CreatePreview from './CreatePreview'
 import CreateOptionsCard from './CreateOptionsCard'
 import CreateDetailsCard from './CreateDetailsCard'
 import ProductImageGrid from '@/components/Product/ProductImageGrid'
-import { ACCEPT_TYPES, MAX_SIZE } from '@/components/Product/ProductFormParts'
+import { ACCEPT_TYPES, MAX_SIZE, PLAN_MAX_SIZE } from '@/components/Product/ProductFormParts'
 import { useShallow } from 'zustand/react/shallow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
+import { mapImagesWithDimensions } from '@/utils/image'
+import { normalizeProductSlug, validateProductBaseInput } from '@/utils/productForm'
+
 const Create = () => {
   const router = useRouter()
   const createProduct = useCreateProduct()
@@ -25,11 +29,17 @@ const Create = () => {
   const [productType, setProductType] = useState<string>(PRODUCT_TYPE.OPENSOURCE)
   const [tags, setTags] = useState('')
   const [description, setDescription] = useState('')
+  const [website, setWebsite] = useState('')
+  const [video, setVideo] = useState('')
   const [options, setOptions] = useState<{ name: string; value: string }[]>([
     { name: '', value: '' },
   ])
   const [imageList, setImageList] = useState<string[]>([])
   const [uploading, setUploading] = useState(false)
+  const [planImage, setPlanImage] = useState('')
+  const [planImageCaption, setPlanImageCaption] = useState('')
+  const [planImageWebsite, setPlanImageWebsite] = useState('')
+  const [uploadingPlan, setUploadingPlan] = useState(false)
 
   // Import related
   const [importText, setImportText] = useState('')
@@ -105,11 +115,22 @@ const Create = () => {
       const newDesc = get('description', 'Description', 'body_html', 'body')
       const newPromote = get('is_promote', 'IsPromote', 'Promote', 'promote')
 
+      const newWebsite = get('website', 'Website')
+      const newVideo = get('video', 'Video')
+      const newPlan = get('plan_image', 'PlanImage', 'planImage')
+      const newPlanCaption = get('plan_image_caption', 'PlanImageCaption')
+      const newPlanWebsite = get('plan_image_website', 'PlanImageWebsite')
+
       if (newTitle) setTitle(newTitle)
       if (newSlug) setSlug(newSlug)
       if (newVendor) setVendor(newVendor)
       if (newTags) setTags(newTags)
       if (newDesc) setDescription(newDesc)
+      if (newWebsite) setWebsite(newWebsite)
+      if (newVideo) setVideo(newVideo)
+      if (newPlan) setPlanImage(newPlan)
+      if (newPlanCaption) setPlanImageCaption(newPlanCaption)
+      if (newPlanWebsite) setPlanImageWebsite(newPlanWebsite)
       if (newPromote) setIsPromote(newPromote === 'true')
 
       if (newType) {
@@ -167,7 +188,8 @@ const Create = () => {
   }
 
   const uploadFile = async (files: FileList | null) => {
-    if (!files || !files.length) return showError('Not found the file')
+    // Empty list = cancelled native picker; ignore silently.
+    if (!files || !files.length) return
 
     const validFiles = Array.from(files).filter((file) => {
       if (!ACCEPT_TYPES.includes(file.type)) {
@@ -187,7 +209,7 @@ const Create = () => {
       const urls = await uploadFiles(validFiles)
       setImageList((prev) => [...prev, ...urls])
     } catch (e) {
-      showError((e as Error)?.message || 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     } finally {
       setUploading(false)
     }
@@ -197,51 +219,83 @@ const Create = () => {
     setImageList((prev) => prev.filter((_, i) => i !== index))
   }
 
+  const uploadPlanImage = async (files: FileList | null) => {
+    const file = files?.[0]
+    if (!file) return showError('No file selected')
+    if (!ACCEPT_TYPES.includes(file.type)) return showError('Unsupported file type')
+    if (file.size > PLAN_MAX_SIZE) return showError('Plan image exceeds 1MB')
+    setUploadingPlan(true)
+    try {
+      const urls = await uploadFiles([file])
+      if (urls[0]) setPlanImage(urls[0])
+      else showError('Upload failed. Please try again.')
+    } catch (e) {
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
+    } finally {
+      setUploadingPlan(false)
+    }
+  }
+
   const onClickCreateProduct = async () => {
-    if (!isLogin) return showError('Need login')
-    if (!title) return showError('Incorrect title input')
-    if (!slug) return showError('Incorrect slug input')
-    if (!productType) return showError('Incorrect product type')
-    if (!tags) return showError('Incorrect tags input')
-    if (!description) return showError('Incorrect description input')
+    if (!isLogin) return showError('Please sign in to continue')
+    const baseErr = validateProductBaseInput({
+      title,
+      slug,
+      productType,
+      tags,
+      description,
+      website,
+      video,
+      planImageWebsite,
+    })
+    if (baseErr) return showError(baseErr)
 
     const productOption: ProductOptionType[] = []
     for (const opt of options) {
-      if (opt.name && opt.value) {
-        const arr = opt.value.split(',')
-        if (new Set(arr).size !== arr.length) {
-          return showError('Product option has duplicate values')
-        }
-        productOption.push({ name: opt.name, value: opt.value })
+      const name = opt.name.trim()
+      const value = opt.value.trim()
+      if (!name && !value) continue
+      if (!name || !value) {
+        return showError('Each option needs both a name and comma-separated values')
       }
+      const arr = value
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean)
+      if (arr.length === 0) return showError('Each option needs at least one value')
+      if (new Set(arr.map((v) => v.toLowerCase())).size !== arr.length) {
+        return showError('Product option has duplicate values')
+      }
+      productOption.push({ name, value: arr.join(',') })
     }
     if (productOption.length === 0) return showError('At least one product option is needed')
     if (imageList.length === 0) return showError('At least one image is needed')
-    const lowerSlug = slug.toLowerCase()
+    const lowerSlug = normalizeProductSlug(slug)
 
     try {
-      const productImages: ProductImageType[] = imageList.map((src) => ({
-        src,
-        width: 100,
-        height: 100,
-      }))
+      const productImages: ProductImageType[] = await mapImagesWithDimensions(imageList)
       const data = await createProduct.mutateAsync({
-        title,
+        title: title.trim(),
         slug: lowerSlug,
-        body_html: description,
+        body_html: description.trim(),
         product_type: productType,
-        tags,
-        vendor,
+        tags: tags.trim(),
+        vendor: vendor.trim(),
+        website: website.trim() || undefined,
+        video: video.trim() || undefined,
         images: productImages,
         options: productOption,
         is_promote: isPromote ? 'true' : 'false',
+        plan_image: planImage || undefined,
+        plan_image_caption: planImage ? planImageCaption.trim() : undefined,
+        plan_image_website: planImageWebsite.trim() || undefined,
       })
       setSnackSeverity('success')
-      setSnackMessage('Create successfully')
+      setSnackMessage('Product created successfully')
       setSnackOpen(true)
       void router.push(`/products/${data.slug}`)
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 
@@ -284,14 +338,26 @@ const Create = () => {
             productType={productType}
             tags={tags}
             description={description}
+            website={website}
+            video={video}
             isPromote={isPromote}
+            planImage={planImage}
+            planImageCaption={planImageCaption}
+            planImageWebsite={planImageWebsite}
+            uploadingPlan={uploadingPlan}
             onTitleChange={setTitle}
             onSlugChange={setSlug}
             onVendorChange={setVendor}
             onProductTypeChange={setProductType}
             onTagsChange={setTags}
             onDescriptionChange={setDescription}
+            onWebsiteChange={setWebsite}
+            onVideoChange={setVideo}
             onPromoteChange={setIsPromote}
+            onPlanImageChange={setPlanImage}
+            onPlanImageCaptionChange={setPlanImageCaption}
+            onPlanImageWebsiteChange={setPlanImageWebsite}
+            onUploadPlanImage={uploadPlanImage}
           />
 
           <CreateOptionsCard
@@ -308,7 +374,7 @@ const Create = () => {
                   Product Images <span className="text-red-500">*</span>
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Max 3MB · JPG / PNG / GIF / SVG
+                  Max 3MB · JPG / PNG / GIF / WebP
                 </p>
               </div>
 

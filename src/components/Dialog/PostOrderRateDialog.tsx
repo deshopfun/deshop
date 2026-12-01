@@ -21,6 +21,7 @@ import { Star, X, Image as ImageIcon } from 'lucide-react'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface DialogType {
   orderId: number
@@ -50,7 +51,7 @@ export default function PostOrderRateDialog({
   const uploadFile = async (files: FileList | null, ratingIndex: number) => {
     if (!files || files.length !== 1) {
       setSnackSeverity('error')
-      setSnackMessage('Only support uploading one file')
+      setSnackMessage('Please upload only one file')
       setSnackOpen(true)
       return
     }
@@ -66,12 +67,12 @@ export default function PostOrderRateDialog({
         )
       } else {
         setSnackSeverity('error')
-        setSnackMessage('Upload failed')
+        setSnackMessage('Upload failed. Please try again.')
         setSnackOpen(true)
       }
     } catch (e) {
       setSnackSeverity('error')
-      setSnackMessage((e as Error)?.message || 'Network error occurred')
+      setSnackMessage(getErrorMessage(e, 'Something went wrong. Please try again.'))
       setSnackOpen(true)
       console.error(e)
     }
@@ -88,7 +89,7 @@ export default function PostOrderRateDialog({
       await handleCloseDialog()
     } catch (e) {
       setSnackSeverity('error')
-      setSnackMessage(e instanceof Error ? e.message : 'Network error occurred')
+      setSnackMessage(getErrorMessage(e, 'Something went wrong. Please try again.'))
       setSnackOpen(true)
       console.error(e)
     }

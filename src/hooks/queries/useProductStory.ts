@@ -3,6 +3,7 @@ import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import type { ProductStoryType } from '@/utils/types'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export const productStoryKeys = {
   byProduct: (productId: number) => ['product', 'story', productId] as const,
@@ -36,12 +37,13 @@ export function useSaveProductStory(productId?: number) {
       story_status: string
     }) => {
       const response = (await axios.post(Http.product_story, payload)) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Update failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
       return response
     },
     onSuccess: (_data, variables) => {
       const id = productId ?? variables.product_id
       void queryClient.invalidateQueries({ queryKey: productStoryKeys.byProduct(id) })
+      void queryClient.invalidateQueries({ queryKey: ['products', 'detail'] })
     },
   })
 }

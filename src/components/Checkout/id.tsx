@@ -16,6 +16,8 @@ import { cn } from '@/lib/utils'
 import { fetchCartSkus } from '@/hooks/queries/useCartSkus'
 import { useCreateOrder } from '@/hooks/queries/useOrder'
 import { getSiteOrigin } from '@/utils/seo'
+import OrderFlowStepper from '@/components/Order/OrderFlowStepper'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface MergedLine extends CartLineType {
   sku?: CartSkuInfo
@@ -100,7 +102,7 @@ const CheckoutDetails = () => {
   const itemCount = lines.reduce((sum, l) => sum + l.quantity, 0)
 
   const onClickPayNow = async () => {
-    if (!getIsLogin?.()) return showError('Please login first')
+    if (!getIsLogin?.()) return showError('Please sign in to continue')
     if (lines.length === 0) return showError('Cart is empty')
 
     try {
@@ -126,7 +128,7 @@ const CheckoutDetails = () => {
       setCart(getCart().filter((c) => c.uuid !== id))
       void router.push(`/payment/${data.order_id}`)
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 
@@ -181,26 +183,39 @@ const CheckoutDetails = () => {
   return (
     <div className="min-h-[70vh] bg-gradient-to-b from-background to-muted/30">
       <div className="container mx-auto max-w-2xl py-8 px-4">
-        <div className="mb-8">
-          <button
-            onClick={() => (void router.push('/cart'))}
-            className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to cart
-          </button>
-          <h1 className="text-2xl font-bold tracking-tight">Checkout</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {itemCount} item{itemCount > 1 ? 's' : ''} · Review your order before payment
-          </p>
+        <button
+          onClick={() => (void router.push('/cart'))}
+          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to cart
+        </button>
+
+        <div className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-sky-500/15 via-card to-card p-5 sm:p-6">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-500/10" />
+          <div className="relative flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+              <ShoppingBag className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Checkout
+              </h1>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {itemCount} item{itemCount > 1 ? 's' : ''} · Review your order before payment
+              </p>
+            </div>
+          </div>
         </div>
 
+        <OrderFlowStepper current="checkout" />
+
         {hasBlockingIssues && (
-          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-700">
+          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3.5 text-sm text-destructive">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
               <p className="font-medium">Some items need attention</p>
-              <p className="mt-0.5 text-red-600/90">
+              <p className="mt-0.5 text-destructive/90">
                 Please{' '}
                 <Link href="/cart" className="underline underline-offset-2 font-medium">
                   update your cart
@@ -212,7 +227,7 @@ const CheckoutDetails = () => {
         )}
 
         <div className="space-y-6">
-          <Card className="overflow-hidden border-0 shadow-sm ring-1 ring-border/60">
+          <Card className="overflow-hidden rounded-2xl border-border bg-card">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base font-semibold">
                 <Package className="h-4 w-4 text-muted-foreground" />
@@ -300,7 +315,7 @@ const CheckoutDetails = () => {
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-sm ring-1 ring-border/60">
+          <Card className="rounded-2xl border-border bg-card">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold">Order Summary</CardTitle>
             </CardHeader>
@@ -335,7 +350,7 @@ const CheckoutDetails = () => {
 
               <div className="flex justify-between items-baseline">
                 <span className="font-semibold">Total</span>
-                <span className="text-xl font-bold tracking-tight tabular-nums">
+                <span className="text-xl font-bold tracking-tight tabular-nums text-sky-600">
                   {fmt(total.toString())}
                 </span>
               </div>
@@ -351,7 +366,7 @@ const CheckoutDetails = () => {
           <div className="space-y-3">
             <Button
               size="lg"
-              className="h-12 w-full bg-sky-500 hover:bg-sky-600 text-white font-semibold text-base shadow-md shadow-sky-500/20 transition-all"
+              className="h-12 w-full rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-base shadow-md shadow-sky-500/20 transition-all"
               onClick={onClickPayNow}
               disabled={createOrder.isPending || hasBlockingIssues}
             >
@@ -366,7 +381,7 @@ const CheckoutDetails = () => {
             </Button>
 
             {hasBlockingIssues ? (
-              <p className="text-center text-xs text-red-500">
+              <p className="text-center text-xs text-destructive">
                 Resolve stock issues before you can pay
               </p>
             ) : (

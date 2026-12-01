@@ -73,7 +73,7 @@ const Search = () => {
       setSnackSeverity('error')
       setSnackMessage(
         (searchQuery.error as Error)?.message ||
-          'Network error occurred. Please try again later.'
+          'Something went wrong. Please try again.'
       )
       setSnackOpen(true)
     }

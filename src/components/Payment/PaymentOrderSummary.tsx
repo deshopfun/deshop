@@ -1,5 +1,5 @@
 import RemoteImage from '@/components/Image/RemoteImage'
-import { Avatar, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { GetAbosolutePathByRelative } from '@/utils/image'
@@ -12,17 +12,22 @@ type Props = {
 
 export default function PaymentOrderSummary({ order, currencyCode }: Props) {
   return (
-    <Card className="sticky top-8">
-      <CardHeader>
-        <CardTitle>Order Summary</CardTitle>
+    <Card className="sticky top-20 rounded-2xl border-border bg-card shadow-sm">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Order summary</CardTitle>
+        <p className="text-xs text-muted-foreground">Order #{order.order_id}</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center gap-3">
-          <Avatar className="w-9 h-9">
+          <Avatar className="h-9 w-9 border border-border">
             <AvatarImage src={GetAbosolutePathByRelative(order.user_avatar_url, 'avatar')} />
+            <AvatarFallback className="bg-sky-500/15 text-xs font-semibold text-sky-600">
+              {order.username?.[0]?.toUpperCase() || '?'}
+            </AvatarFallback>
           </Avatar>
-          <div>
-            <p className="font-medium">{order.username}</p>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">{order.username}</p>
+            <p className="text-xs text-muted-foreground">Seller</p>
           </div>
         </div>
 
@@ -32,8 +37,8 @@ export default function PaymentOrderSummary({ order, currencyCode }: Props) {
           <div className="space-y-3">
             {order.items.map((item: OrderItemType, idx: number) => (
               <div key={item.product_id ?? idx} className="flex items-center gap-3">
-                {item.image && (
-                  <div className="relative w-12 h-12 rounded-md overflow-hidden shrink-0 bg-muted">
+                {item.image ? (
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-muted">
                     <RemoteImage
                       src={GetAbosolutePathByRelative(item.image)}
                       alt={item.title}
@@ -42,14 +47,16 @@ export default function PaymentOrderSummary({ order, currencyCode }: Props) {
                       className="object-cover"
                     />
                   </div>
+                ) : (
+                  <div className="h-12 w-12 shrink-0 rounded-lg bg-muted" />
                 )}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{item.title}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
                   <p className="text-xs text-muted-foreground">
                     {item.option && `${item.option} · `}Qty {item.quantity}
                   </p>
                 </div>
-                <p className="text-sm shrink-0">
+                <p className="shrink-0 text-sm font-medium text-foreground">
                   {currencyCode}
                   {item.price}
                 </p>
@@ -60,27 +67,27 @@ export default function PaymentOrderSummary({ order, currencyCode }: Props) {
 
         <Separator />
 
-        <div className="space-y-3 text-sm">
-          <div className="flex justify-between">
+        <div className="space-y-2.5 text-sm">
+          <div className="flex justify-between text-muted-foreground">
             <span>Subtotal</span>
-            <span>
+            <span className="text-foreground">
               {currencyCode}
               {order.sub_total_price}
             </span>
           </div>
           {Number(order.total_tax) > 0 && (
-            <div className="flex justify-between">
+            <div className="flex justify-between text-muted-foreground">
               <span>Tax</span>
-              <span>
+              <span className="text-foreground">
                 {currencyCode}
                 {order.total_tax}
               </span>
             </div>
           )}
           {Number(order.total_tip) > 0 && (
-            <div className="flex justify-between">
+            <div className="flex justify-between text-muted-foreground">
               <span>Tip</span>
-              <span>
+              <span className="text-foreground">
                 {currencyCode}
                 {order.total_tip}
               </span>
@@ -90,9 +97,9 @@ export default function PaymentOrderSummary({ order, currencyCode }: Props) {
 
         <Separator />
 
-        <div className="flex justify-between text-lg font-semibold">
-          <span>Total</span>
-          <span>
+        <div className="flex items-center justify-between">
+          <span className="text-base font-semibold text-foreground">Total</span>
+          <span className="text-lg font-bold text-sky-600">
             {currencyCode}
             {order.total_price}
           </span>

@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { CURRENCYS, CHAINIDS, COINS } from '@/packages/constants'
 import { useRouter } from 'next/router'
-import { useSnackPresistStore } from '@/lib'
+import { useSnackPresistStore, useUserPresistStore } from '@/lib'
 import {
   FindChainNamesByChainids,
   FindTokenByChainIdsAndSymbol,
@@ -10,11 +10,14 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   ChevronLeft,
+  CreditCard,
+  Loader2,
+  Lock,
   RotateCw,
   Share2,
+  Wallet,
 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
-import { TransactionType } from '@/utils/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/queryClient'
 import {
@@ -23,16 +26,24 @@ import {
   usePastePaymentTxId,
   useSelectPaymentMethod,
 } from '@/hooks/queries/useOrder'
+import {
+  listDetectedPaymentTxs,
+  pickPaymentTransaction,
+  pickPendingPaymentSession,
+} from '@/utils/paymentTx'
+import { getPaymentExpireAt } from '@/utils/paymentExpire'
 import PaymentStepper from './PaymentStepper'
 import PaymentOrderSummary from './PaymentOrderSummary'
 import PaymentMethodPicker from './PaymentMethodPicker'
 import PaymentPendingPanel from './PaymentPendingPanel'
+import PaymentCountdown from './PaymentCountdown'
 import {
   PaymentClosedPanel,
   PaymentConfirmingPanel,
   PaymentFailedPanel,
   PaymentSuccessPanel,
 } from './PaymentStatusPanels'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const PaymentDetails = () => {
   const router = useRouter()
@@ -45,7 +56,14 @@ const PaymentDetails = () => {
   const [txid, setTxid] = useState('')
   const [changingMethod, setChangingMethod] = useState(false)
   const [manualRefreshing, setManualRefreshing] = useState(false)
-  const [expired] = useState(false)
+  const [expired, setExpired] = useState(false)
+
+  const { uuid, isLogin } = useUserPresistStore(
+    useShallow((state) => ({
+      uuid: state.uuid,
+      isLogin: state.isLogin,
+    }))
+  )
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
     useShallow((state) => ({
@@ -61,12 +79,16 @@ const PaymentDetails = () => {
   const order = orderQuery.data?.order
   const blockchains = orderQuery.data?.blockchains ?? []
   const orderClosed = orderQuery.data?.orderClosed ?? false
-  const activeStep = uiActiveStep ?? orderQuery.data?.activeStep ?? 0
   const loadError = orderQuery.isError
 
   const refreshOrder = async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.order.detail(id) })
   }
+
+  const onPaymentWindowExpired = useCallback(() => {
+    setExpired(true)
+    void queryClient.invalidateQueries({ queryKey: queryKeys.order.detail(id) })
+  }, [queryClient, id])
 
   const onManualRefresh = async () => {
     setManualRefreshing(true)
@@ -88,13 +110,12 @@ const PaymentDetails = () => {
       setUiActiveStep(null)
     } catch (e) {
       setSnackSeverity('error')
-      setSnackMessage(e instanceof Error ? e.message : 'Failed to select payment method')
+      setSnackMessage(getErrorMessage(e, 'Failed to select payment method'))
       setSnackOpen(true)
-      console.error(e)
     }
   }
 
-  const submitTxid = async (rawTxid: string) => {
+  const submitTxid = async (rawTxid: string, opts?: { softGuestFail?: boolean }) => {
     if (!order || !rawTxid.trim() || pasteTx.isPending) return
 
     try {
@@ -109,10 +130,16 @@ const PaymentDetails = () => {
       setTxid('')
       setUiActiveStep(null)
     } catch (e) {
+      // Guests can still broadcast via wallet; chain watcher will pick it up.
+      if (opts?.softGuestFail && !isLogin) {
+        setSnackSeverity('success')
+        setSnackMessage('Transaction sent. Waiting for on-chain detection…')
+        setSnackOpen(true)
+        return
+      }
       setSnackSeverity('error')
-      setSnackMessage(e instanceof Error ? e.message : 'Failed to submit transaction')
+      setSnackMessage(getErrorMessage(e, 'Failed to submit transaction'))
       setSnackOpen(true)
-      console.error(e)
     }
   }
 
@@ -122,28 +149,16 @@ const PaymentDetails = () => {
 
   const onWalletTxHash = async (hash: string) => {
     setTxid(hash)
-    await submitTxid(hash)
+    await submitTxid(hash, { softGuestFail: true })
   }
 
   const onClickChangeMethod = async () => {
-    const currentTx =
-      order?.transactions?.find((item: TransactionType) => item.select === 'true') ??
-      order?.transactions?.find((item: TransactionType) => item.transaction_model === 'default')
-
-    if (!currentTx) {
-      setUiActiveStep(0)
-      return
-    }
-
     setChangingMethod(true)
     try {
-      // cancel API reserved for when backend supports it
-    } catch (e) {
-      console.error('failed to cancel pending transaction', e)
-    } finally {
-      setChangingMethod(false)
       setExpandedChain(null)
       setUiActiveStep(0)
+    } finally {
+      setChangingMethod(false)
     }
   }
 
@@ -157,7 +172,6 @@ const PaymentDetails = () => {
       setSnackSeverity('error')
       setSnackMessage('Copy failed, please copy manually')
       setSnackOpen(true)
-      console.error(e)
     }
   }
 
@@ -183,10 +197,10 @@ const PaymentDetails = () => {
 
   if (loadError && !order) {
     return (
-      <div className="py-20 text-center space-y-4">
-        <p className="text-muted-foreground">Failed to load payment details.</p>
-        <Button variant="outline" onClick={() => refreshOrder()}>
-          <RotateCw className="mr-2 w-4 h-4" />
+      <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-card px-6 py-20 text-center">
+        <p className="text-sm text-muted-foreground">Failed to load payment details.</p>
+        <Button variant="outline" className="rounded-xl" onClick={() => void refreshOrder()}>
+          <RotateCw className="mr-2 h-4 w-4" />
           Retry
         </Button>
       </div>
@@ -194,134 +208,293 @@ const PaymentDetails = () => {
   }
 
   if (!order) {
-    return <div className="py-20 text-center">Loading payment...</div>
+    return (
+      <div className="mx-auto w-full max-w-6xl space-y-6 py-2 sm:py-4">
+        <div className="h-24 animate-pulse rounded-2xl border border-border bg-muted" />
+        <div className="h-10 animate-pulse rounded-xl bg-muted" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="h-72 animate-pulse rounded-2xl border border-border bg-muted lg:col-span-8" />
+          <div className="h-72 animate-pulse rounded-2xl border border-border bg-muted lg:col-span-4" />
+        </div>
+        <div className="flex items-center justify-center gap-2 pt-4 text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span className="text-sm">Loading payment…</span>
+        </div>
+      </div>
+    )
   }
+
+  const isBuyer = isLogin && uuid === order.customer_uuid
+  const isSeller = isLogin && uuid === order.user_uuid
+  const canChangeMethod = isBuyer || isSeller
 
   const currencySymbol = order.currency || 'USD'
   const currencyCode = CURRENCYS.find((c) => c.name === currencySymbol)?.code ?? ''
   const transactions = order.transactions ?? []
-  const tx =
-    transactions?.find((item: TransactionType) => item.select === 'true') ??
-    transactions?.find((item: TransactionType) => item.transaction_model === 'default')
+  const activeTx = pickPaymentTransaction(transactions)
+  const pendingTx = pickPendingPaymentSession(transactions)
+  const detectedTxs = listDetectedPaymentTxs(transactions)
 
-  const chainName = tx?.blockchain ? FindChainNamesByChainids(tx.blockchain.chain_id) : ''
+  const serverStep = orderQuery.data?.activeStep ?? 0
+  let activeStep = uiActiveStep ?? serverStep
+  // Strangers / non-participants cannot open the method picker.
+  if (!canChangeMethod && pendingTx && activeStep === 0) {
+    activeStep = Math.max(serverStep, 1)
+  }
+
+  const displayTx = activeStep === 1 ? pendingTx ?? activeTx : activeTx ?? pendingTx
+  const showCountdown = !orderClosed && order.financial_status === 'pending'
+  const paymentExpired =
+    expired || (showCountdown && getPaymentExpireAt(order) <= Date.now())
+
+  const chainName = displayTx?.blockchain
+    ? FindChainNamesByChainids(displayTx.blockchain.chain_id)
+    : ''
   const token =
-    tx?.blockchain && tx.blockchain.address
-      ? FindTokenByChainIdsAndSymbol(tx.blockchain.chain_id as CHAINIDS, tx.blockchain.token as COINS)
+    displayTx?.blockchain && displayTx.blockchain.address
+      ? FindTokenByChainIdsAndSymbol(
+          displayTx.blockchain.chain_id as CHAINIDS,
+          displayTx.blockchain.token as COINS
+        )
       : undefined
 
   const getPaymentLink = () => {
-    if (!tx?.blockchain?.address) return ''
-    const base = `${chainName}:${tx.blockchain.address}`
+    if (!displayTx?.blockchain?.address) return ''
+    const base = `${chainName}:${displayTx.blockchain.address}`
 
     if (token?.isMainCoin) {
-      return `${base}?amount=${tx.blockchain.crypto_amount}`
+      return `${base}?amount=${displayTx.blockchain.crypto_amount}`
     }
 
-    return `${base}?` + `token=${token?.contractAddress}&` + `amount=${tx.blockchain.crypto_amount}`
+    return (
+      `${base}?` +
+      `token=${token?.contractAddress}&` +
+      `amount=${displayTx.blockchain.crypto_amount}`
+    )
   }
 
   if (orderClosed) {
-    return <PaymentClosedPanel />
+    return (
+      <div className="mx-auto w-full max-w-6xl py-2 sm:py-4">
+        <PaymentClosedPanel />
+      </div>
+    )
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <PaymentStepper activeStep={activeStep} />
-
-      {activeStep === 0 && (
-        <div>
-          <h1 className="text-3xl font-bold text-center mb-8">Choose Payment Method</h1>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-8">
-              <PaymentMethodPicker
-                blockchains={blockchains}
-                expandedChain={expandedChain}
-                onToggleChain={setExpandedChain}
-                onSelectCoin={onClickBlockchain}
-              />
-            </div>
-            <div className="lg:col-span-4">
-              <PaymentOrderSummary order={order} currencyCode={currencyCode} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeStep === 1 && tx && (
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between mb-8">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onClickChangeMethod}
-              disabled={changingMethod}
-            >
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              {changingMethod ? 'Switching...' : 'Change payment method'}
-            </Button>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onManualRefresh}
-                disabled={manualRefreshing}
-                aria-label="Refresh status"
-              >
-                <RotateCw className={`w-4 h-4 ${manualRefreshing ? 'animate-spin' : ''}`} />
-              </Button>
-              <Button variant="ghost" size="icon" onClick={onShare} aria-label="Share this payment">
-                <Share2 className="w-4 h-4" />
-              </Button>
+    <div className="mx-auto w-full max-w-6xl py-2 sm:py-4">
+      <div className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-sky-500/15 via-card to-card p-5 sm:mb-8 sm:p-6">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-500/10" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+              {activeStep === 0 ? (
+                <CreditCard className="h-5 w-5" />
+              ) : (
+                <Wallet className="h-5 w-5" />
+              )}
+            </span>
+            <div>
+              <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                {activeStep === 0
+                  ? 'Choose payment method'
+                  : activeStep === 1
+                    ? 'Complete payment'
+                    : activeStep === 2
+                      ? 'Confirming payment'
+                      : activeStep === FAILED_STEP
+                        ? 'Payment failed'
+                        : 'Payment complete'}
+              </h1>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Order #{order.order_id}
+                {currencyCode ? ` · ${currencyCode}${order.total_price}` : ''}
+              </p>
             </div>
           </div>
-
-          <h1 className="text-3xl font-bold text-center mb-8">Complete Payment</h1>
-
-          {expired ? (
-            <Card>
-              <CardContent className="p-8 text-center space-y-4">
-                <p className="text-muted-foreground">
-                  This payment session has expired. Please choose a payment method again.
-                </p>
-                <Button onClick={onClickChangeMethod} disabled={changingMethod}>
-                  Choose again
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <PaymentPendingPanel
-              tx={tx}
-              paymentLink={getPaymentLink()}
-              token={token}
-              pasteTxId={pasteTxId}
-              txid={txid}
-              submittingTxid={pasteTx.isPending}
-              onCopyAddress={() => copyToClipboard(tx.blockchain.address)}
-              onTogglePaste={setPasteTxId}
-              onTxidChange={setTxid}
-              onSubmitTxid={onClickPasteTxId}
-              onWalletTxHash={onWalletTxHash}
+          {showCountdown && (
+            <PaymentCountdown
+              order={order}
+              onExpired={onPaymentWindowExpired}
+              className="self-start sm:self-center"
             />
           )}
         </div>
+      </div>
+
+      <PaymentStepper activeStep={activeStep} />
+
+      {paymentExpired && showCountdown && (
+        <Card className="mb-6 rounded-2xl border-destructive/30 bg-destructive/10">
+          <CardContent className="space-y-3 p-6 text-center sm:p-8">
+            <p className="text-base font-semibold text-foreground">Payment window expired</p>
+            <p className="text-sm text-muted-foreground">
+              This order must be paid within{' '}
+              {Math.round(
+                (order.payment_timeout_ms || getPaymentExpireAt(order) - Number(order.create_time)) /
+                  3_600_000
+              )}{' '}
+              hour(s) of creation. It will be voided automatically — create a new order to try
+              again.
+            </p>
+            <Button
+              variant="outline"
+              className="rounded-xl"
+              onClick={() => void router.push(order.order_status_url || `/order/${order.order_id}`)}
+            >
+              View order
+            </Button>
+          </CardContent>
+        </Card>
       )}
 
-      {activeStep === 2 && tx && (
-        <PaymentConfirmingPanel tx={tx} chainName={chainName} onShare={onShare} />
+      {activeStep === 0 && !paymentExpired && canChangeMethod && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-8">
+            <p className="mb-3 text-sm text-muted-foreground">
+              Select a network, then pick the asset you want to pay with.
+            </p>
+            <PaymentMethodPicker
+              blockchains={blockchains}
+              expandedChain={expandedChain}
+              onToggleChain={setExpandedChain}
+              onSelectCoin={onClickBlockchain}
+            />
+          </div>
+          <div className="lg:col-span-4">
+            <PaymentOrderSummary order={order} currencyCode={currencyCode} />
+          </div>
+        </div>
       )}
 
-      {activeStep === FAILED_STEP && tx && (
-        <PaymentFailedPanel
-          tx={tx}
+      {activeStep === 0 && !paymentExpired && !canChangeMethod && (
+        <Card className="rounded-2xl border-border bg-card">
+          <CardContent className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+              <Lock className="h-5 w-5 text-muted-foreground" />
+            </span>
+            <p className="text-base font-semibold text-foreground">
+              {pendingTx
+                ? 'Loading payment details…'
+                : 'Payment method not selected yet'}
+            </p>
+            <p className="max-w-md text-sm text-muted-foreground">
+              {pendingTx
+                ? 'Preparing the locked rate and deposit address.'
+                : 'Only the buyer or seller can choose the network and coin. Once selected, anyone with this link can pay.'}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <Button
+                variant="outline"
+                className="rounded-xl"
+                onClick={() => void onManualRefresh()}
+                disabled={manualRefreshing}
+              >
+                <RotateCw className={`mr-2 h-4 w-4 ${manualRefreshing ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+              <Button
+                variant="ghost"
+                className="rounded-xl"
+                onClick={() => void router.push(`/order/${order.order_id}`)}
+              >
+                View order
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeStep === 1 && displayTx && !paymentExpired && (
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-5 flex items-center justify-between gap-2">
+            {canChangeMethod ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="rounded-xl"
+                onClick={onClickChangeMethod}
+                disabled={changingMethod}
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                {changingMethod ? 'Switching…' : 'Change method'}
+              </Button>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Coin is locked for this payment link
+              </p>
+            )}
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-xl"
+                onClick={() => void onManualRefresh()}
+                disabled={manualRefreshing}
+                aria-label="Refresh status"
+              >
+                <RotateCw className={`h-4 w-4 ${manualRefreshing ? 'animate-spin' : ''}`} />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-xl"
+                onClick={() => void onShare()}
+                aria-label="Share this payment"
+              >
+                <Share2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          {showCountdown && (
+            <div className="mb-4 flex justify-center sm:hidden">
+              <PaymentCountdown order={order} onExpired={onPaymentWindowExpired} />
+            </div>
+          )}
+
+          <PaymentPendingPanel
+            tx={displayTx}
+            detectedTxs={detectedTxs}
+            paymentLink={getPaymentLink()}
+            chainName={chainName}
+            currencyCode={currencyCode}
+            token={token}
+            pasteTxId={pasteTxId}
+            txid={txid}
+            submittingTxid={pasteTx.isPending}
+            onCopy={(text, message) => void copyToClipboard(text, message)}
+            onTogglePaste={setPasteTxId}
+            onTxidChange={setTxid}
+            onSubmitTxid={() => void onClickPasteTxId()}
+            onWalletTxHash={onWalletTxHash}
+          />
+        </div>
+      )}
+
+      {activeStep === 2 && displayTx && (
+        <PaymentConfirmingPanel
+          tx={displayTx}
           chainName={chainName}
-          onRetry={onClickChangeMethod}
+          onShare={() => void onShare()}
+        />
+      )}
+
+      {activeStep === FAILED_STEP && displayTx && (
+        <PaymentFailedPanel
+          tx={displayTx}
+          chainName={chainName}
+          onRetry={canChangeMethod ? onClickChangeMethod : undefined}
           changingMethod={changingMethod}
         />
       )}
 
       {activeStep === 3 && (
-        <PaymentSuccessPanel tx={tx} chainName={chainName} onShare={onShare} />
+        <PaymentSuccessPanel
+          tx={displayTx}
+          chainName={chainName}
+          onShare={() => void onShare()}
+        />
       )}
     </div>
   )

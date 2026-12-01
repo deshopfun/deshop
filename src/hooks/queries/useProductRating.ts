@@ -3,6 +3,7 @@ import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import type { RatingType } from '@/utils/types'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export const productRatingKeys = {
   byProduct: (productId: number, sortBy: string, ratingNumber: number) =>
@@ -27,7 +28,7 @@ export function useProductRatings(
           rating_number: ratingNumber,
         },
       })) as ApiResponse<RatingType[]>
-      if (!response.result) throw new Error(response.message || 'Failed to load ratings')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load ratings'))
       return response.data || []
     },
   })
@@ -43,7 +44,7 @@ export function useSubmitProductRating() {
       ratings?: unknown[]
     }) => {
       const response = (await axios.post(Http.product_rating, payload)) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Failed to post rating')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to post rating'))
       return response
     },
   })

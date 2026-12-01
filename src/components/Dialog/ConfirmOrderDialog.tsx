@@ -13,6 +13,7 @@ import { PackageCheck, Loader2, AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
 import { useConfirmOrder } from '@/hooks/queries/useOrderActions'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface DialogType  {
   orderId: number
@@ -60,13 +61,15 @@ export default function ConfirmOrderDialog({
 
   const onClickConfirm = async () => {
     if (!orderId) return
-    if (!text || text !== confirmNumber) return showError('Incorrect confirmation text')
+    if (!text || text !== confirmNumber) {
+      return showError("Confirmation text doesn't match")
+    }
     try {
       await confirmOrder.mutateAsync({ order_id: orderId, confirm_number: text })
       await handleCloseDialog()
       showSuccess('Order confirmed successfully')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

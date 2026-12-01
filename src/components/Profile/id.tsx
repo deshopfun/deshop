@@ -148,7 +148,7 @@ const ProfileDetails = () => {
       toast(
         'error',
         (profileQuery.error as Error)?.message ||
-          'The network error occurred. Please try again later.'
+          'Something went wrong. Please try again.'
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

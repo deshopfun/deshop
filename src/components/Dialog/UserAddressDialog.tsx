@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select'
 import { MapPin, Loader2, User } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface DialogType {
   openDialog: boolean
@@ -126,25 +127,25 @@ export default function UserAddressDialog(props: DialogType) {
     : []
 
   const onClickSaveAddress = async () => {
-    if (!firstName) return showError('Incorrect first name input')
-    if (!lastName) return showError('Incorrect last name input')
-    if (!email || !IsValidEmail(email)) return showError('Incorrect email input')
-    if (!company) return showError('Incorrect company input')
-    if (!phone) return showError('Incorrect phone input')
-    if (!addressOne) return showError('Incorrect address input')
+    if (!firstName) return showError('Please enter a first name')
+    if (!lastName) return showError('Please enter a last name')
+    if (!email || !IsValidEmail(email)) return showError('Please enter a valid email')
+    if (!company) return showError('Please enter a company name')
+    if (!phone) return showError('Please enter a phone number')
+    if (!addressOne) return showError('Please enter an address')
     if (!country) return showError('Please select a country')
-    if (!city) return showError('Incorrect city input')
+    if (!city) return showError('Please enter a city')
     if (!province) return showError('Please select a state/province')
-    if (!zip) return showError('Incorrect ZIP input')
+    if (!zip) return showError('Please enter a ZIP / postal code')
     if (props.kind !== 'received' && props.kind !== 'delivery') return
 
     const countryCode = countries.find((c) => c.name === country)?.code
-    if (!countryCode) return showError('Incorrect country code')
+    if (!countryCode) return showError('Please select a country')
 
     const provinceCode = countries
       .find((c) => c.name === country)
       ?.provinces.find((p) => p.name === province)?.code
-    if (!provinceCode) return showError('Incorrect province code')
+    if (!provinceCode) return showError('Please select a province / state')
 
     const payload = {
       first_name: firstName,
@@ -162,7 +163,9 @@ export default function UserAddressDialog(props: DialogType) {
       address_two: addressTwo,
     }
 
-    if (props.handle !== 1 && props.handle !== 2) return showError('Not supported')
+    if (props.handle !== 1 && props.handle !== 2) {
+      return showError("This action isn't available right now.")
+    }
 
     try {
       await saveAddress.mutateAsync({
@@ -173,7 +176,7 @@ export default function UserAddressDialog(props: DialogType) {
       await props.handleCloseDialog()
       showSuccess('Address saved successfully')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

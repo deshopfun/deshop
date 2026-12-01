@@ -13,6 +13,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Mail, ArrowRight, Loader2, ShieldCheck, Zap, Globe } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import ThemeCycleButton from '@/components/Theme/ThemeCycleButton'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const features = [
   { icon: Globe, title: 'Decentralized', desc: 'No third-party constraints, fully open platform' },
@@ -31,6 +32,13 @@ const Register = () => {
   const [open, setOpen] = useState(false)
   const register = useRegister()
   const loading = register.isPending
+
+  const redirectTarget = (() => {
+    const raw = router.query.redirect
+    const value = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] : ''
+    if (!value || !value.startsWith('/') || value.startsWith('//')) return '/'
+    return value
+  })()
 
   const { isLogin } = useUserPresistStore(
     useShallow((state) => ({
@@ -58,8 +66,8 @@ const Register = () => {
   }, [router.isReady, router.query])
 
   useEffect(() => {
-    if (isLogin) void router.replace('/')
-  }, [isLogin, router])
+    if (isLogin) void router.replace(redirectTarget)
+  }, [isLogin, redirectTarget, router])
 
   const onRegister = async () => {
     if (!email || !IsValidEmail(email)) return showError('Please enter a valid email')
@@ -67,7 +75,7 @@ const Register = () => {
       await register.mutateAsync(email)
       setOpen(true)
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
       console.error(e)
     }
   }
@@ -169,7 +177,10 @@ const Register = () => {
                 variant="outline"
                 className="h-11 font-medium"
                 onClick={() => {
-                  void router.push('/login')
+                  void router.push({
+                    pathname: '/login',
+                    query: redirectTarget !== '/' ? { redirect: redirectTarget } : undefined,
+                  })
                 }}
               >
                 Log in

@@ -94,7 +94,7 @@ const StoryDetails = () => {
 
   useEffect(() => {
     if (storyQuery.isError && loadState === 'error') {
-      showError('Network error. Please try again later.')
+      showError('Something went wrong. Please try again.')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storyQuery.isError, loadState])

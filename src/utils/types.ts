@@ -209,6 +209,12 @@ export interface OrderType {
   process_time: number
   create_time: number
   update_time: number
+  /** create_time + payment window (ms). Pending orders void after this. */
+  payment_expire_time?: number
+  /** Configured payment window length in ms (matches server OrderPaymentTimeout). */
+  payment_timeout_ms?: number
+  /** Buyer submitted a refund request (non-custodial notice). */
+  refund_requested?: string
   items: OrderItemType[]
   ratings: RatingType[]
   wallets: WalletType[]
@@ -238,7 +244,7 @@ export interface TransactionType {
   select: string
   transaction_id: number
   amount: string
-  currency: number
+  currency: string
   gateway: string
   message: string
   source_name: string

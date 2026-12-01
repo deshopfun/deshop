@@ -28,6 +28,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useUpdateUserCurrency, useUserSetting } from '@/hooks/queries/useUserSetting'
 import type { LucideIcon } from 'lucide-react'
 import ThemeToggle from '@/components/Theme/ThemeToggle'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const InfoRow = ({
   icon: Icon,
@@ -80,7 +81,7 @@ const ManageSetting = () => {
   useEffect(() => {
     if (settingQuery.isError) {
       showError(
-        (settingQuery.error as Error)?.message || 'Network error. Please try again later.'
+        (settingQuery.error as Error)?.message || 'Something went wrong. Please try again.'
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,7 +93,7 @@ const ManageSetting = () => {
       await updateCurrency.mutateAsync(currency)
       showSuccess('Settings saved successfully')
     } catch (e) {
-      showError((e as Error)?.message || 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

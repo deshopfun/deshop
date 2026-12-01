@@ -2,9 +2,6 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
-import { useUserPresistStore } from '@/lib'
-import { goLogin } from '@/utils/authRoute'
-import { useShallow } from 'zustand/react/shallow'
 import {
   House,
   Info,
@@ -53,11 +50,6 @@ const HomeSidebar = ({
   onMobileOpenChange,
 }: HomeSidebarProps) => {
   const router = useRouter()
-  const { isLogin } = useUserPresistStore(
-    useShallow((state) => ({
-      isLogin: state.isLogin,
-    }))
-  )
 
   const isActive = (href: string) => {
     if (href === '/') return router.pathname === '/'
@@ -93,13 +85,8 @@ const HomeSidebar = ({
               key={item.href}
               href={item.href}
               title={opts.iconOnly ? item.label : undefined}
-              onClick={(e) => {
-                if (item.href === '/chat' && !isLogin) {
-                  e.preventDefault()
-                  goLogin(router, '/chat')
-                  onMobileOpenChange?.(false)
-                  return
-                }
+              onClick={() => {
+                // Guests can open /chat — Index shows AuthRequiredGate in place.
                 onMobileOpenChange?.(false)
               }}
             >

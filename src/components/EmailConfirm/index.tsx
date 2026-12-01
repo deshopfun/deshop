@@ -9,6 +9,7 @@ import { SiteLogo } from '@/components/Logo/SiteLogo'
 import { MailCheck, ShieldCheck, ArrowRight, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const EmailConfirm = () => {
   const router = useRouter()
@@ -33,7 +34,7 @@ const EmailConfirm = () => {
   }
 
   const onClickVerify = async () => {
-    if (!code) return showError('Incorrect code input')
+    if (!code) return showError('Please enter the verification code')
     try {
       await verifyInvitation.mutateAsync(code)
       setShowLogin(true)
@@ -41,7 +42,7 @@ const EmailConfirm = () => {
       setSnackMessage('Registration successful, please proceed to log in')
       setSnackOpen(true)
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
       console.error(e)
     }
   }

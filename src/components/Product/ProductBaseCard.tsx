@@ -86,11 +86,11 @@ export default function ProductBaseCard({
   onUpdateStatus,
 }: Props) {
   return (
-    <Card className="border-0 shadow-sm">
-      <CardContent className="p-6 flex flex-col gap-5">
+    <Card id="edit-basics" className="scroll-mt-4 border-0 shadow-sm transition-shadow">
+      <CardContent className="flex flex-col gap-5 p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-sky-50 flex items-center justify-center">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50">
               <Settings className="h-4 w-4 text-sky-500" />
             </div>
             <h3 className="font-semibold">Base Info</h3>
@@ -116,7 +116,10 @@ export default function ProductBaseCard({
             <Input value={title} onChange={(e) => onTitleChange(e.target.value)} placeholder="Product title" />
           </Field>
           <Field label="Slug" required>
-            <Input value={slug} onChange={(e) => onSlugChange(e.target.value)} placeholder="Product slug" />
+            <Input value={slug} onChange={(e) => onSlugChange(e.target.value)} placeholder="my-product-url" />
+            <p className="text-[11px] text-muted-foreground">
+              Lowercase letters, numbers, and hyphens only
+            </p>
           </Field>
           <Field label="Vendor">
             <Input value={vendor} onChange={(e) => onVendorChange(e.target.value)} placeholder="Vendor name" />
@@ -192,22 +195,23 @@ export default function ProductBaseCard({
         <div className="flex flex-col">
           <SwitchRow
             label="Promote"
-            desc="This product is only for promotion"
+            desc="Promotion listing — checkout is hidden from buyers"
             checked={isPromote}
             onCheckedChange={onPromoteChange}
           />
         </div>
 
-        <div className="border-t border-dashed mb-4" />
+        <div id="edit-plans" className="scroll-mt-4 space-y-4 rounded-xl transition-shadow">
+        <div className="mb-0 border-t border-dashed" />
 
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-orange-50 flex items-center justify-center">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50">
             <ImageIcon className="h-4 w-4 text-orange-500" />
           </div>
           <div>
             <h3 className="font-semibold">Plan Image</h3>
             <p className="text-xs text-muted-foreground">
-              A screenshot of your plans / pricing. Max 1MB · JPG / PNG / GIF / SVG · saved with Base Info
+              A screenshot of your plans / pricing. Max 1MB · JPG / PNG / GIF / WebP · saved with Base Info
             </p>
           </div>
         </div>
@@ -280,6 +284,7 @@ export default function ProductBaseCard({
             </div>
           </>
         )}
+        </div>
       </CardContent>
     </Card>
   )

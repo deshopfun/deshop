@@ -14,7 +14,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/queryClient'
 import type { ApiResponse } from '@/utils/http/types'
 import { useToggleCollect } from '@/hooks/queries/useCollect'
-import { goLogin } from '@/utils/authRoute'
+import { goProtected } from '@/utils/authRoute'
+import { getErrorMessage, toUserMessage } from '@/utils/http/toUserMessage'
+import {
+  splitOptionValues,
+  variantAllowsOversell,
+  variantIsPurchasable,
+  variantMaxQuantity,
+} from '@/utils/productForm'
 
 type ProductDetailResult = {
   product: ProductType
@@ -29,7 +36,7 @@ async function fetchProductDetail(id: string, isLogin: boolean): Promise<Product
   })) as ApiResponse<ProductType & { story?: { body_html?: string } }>
 
   if (!response.result) {
-    throw new Error(response.message || 'Failed to load product')
+    throw new Error(toUserMessage(response.message, 'Failed to load product'))
   }
 
   return {
@@ -113,19 +120,31 @@ export function useProductDetails(id: string, routerReady: boolean) {
 
   useEffect(() => {
     if (productQuery.isError) {
-      showError((productQuery.error as Error)?.message || 'Network error. Please try again later.')
+      showError(getErrorMessage(productQuery.error, 'Something went wrong. Please try again.'))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productQuery.isError, productQuery.error])
 
   const currencyCode = CURRENCYS.find((c) => c.name === product?.currency)?.code ?? ''
 
+  // Default-select first trimmed option values once product options load.
+  useEffect(() => {
+    if (!product?.options?.length) return
+    const o0 = splitOptionValues(product.options[0]?.value ?? '')
+    const o1 = splitOptionValues(product.options[1]?.value ?? '')
+    const o2 = splitOptionValues(product.options[2]?.value ?? '')
+    if (o0[0] && !optionOneValue) setOptionOneValue(o0[0])
+    if (o1[0] && !optionTwoValue) setOptionTwoValue(o1[0])
+    if (o2[0] && !optionThreeValue) setOptionThreeValue(o2[0])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.product_id, product?.options])
+
   useEffect(() => {
     const initOptionValue = async () => {
       if (!product) return
-      const one = optionOneValue
-      const two = optionTwoValue
-      const three = optionThreeValue
+      const one = optionOneValue.trim()
+      const two = optionTwoValue.trim()
+      const three = optionThreeValue.trim()
       let option = ''
       switch (product.options.length) {
         case 3:
@@ -148,19 +167,21 @@ export function useProductDetails(id: string, routerReady: boolean) {
         const response = (await axios.get(Http.product_variant_by_option, {
           params: { product_id: product.product_id, option },
         })) as ApiResponse<ProductVariantType>
-        if (response.result) {
+        if (response.result && response.data) {
           setCurrentProductVariant({
             ...response.data,
             inventory_policy: response.data.inventory_policy,
             taxable: response.data.taxable,
             is_virtual: response.data.is_virtual,
           })
+          const max = variantMaxQuantity(response.data)
+          setQuantity((q) => Math.min(Math.max(q, 1), Math.max(max, 1)))
         } else {
           setCurrentProductVariant(undefined)
           setQuantity(1)
         }
       } catch {
-        showError('Network error. Please try again later.')
+        showError('Something went wrong. Please try again.')
       }
     }
 
@@ -170,16 +191,19 @@ export function useProductDetails(id: string, routerReady: boolean) {
 
   const buildOption = () => {
     if (!product) return null
+    const one = optionOneValue.trim()
+    const two = optionTwoValue.trim()
+    const three = optionThreeValue.trim()
     switch (product.options.length) {
       case 3:
-        if (!optionOneValue || !optionTwoValue || !optionThreeValue) return null
-        return `${optionOneValue},${optionTwoValue},${optionThreeValue}`
+        if (!one || !two || !three) return null
+        return `${one},${two},${three}`
       case 2:
-        if (!optionOneValue || !optionTwoValue) return null
-        return `${optionOneValue},${optionTwoValue}`
+        if (!one || !two) return null
+        return `${one},${two}`
       case 1:
-        if (!optionOneValue) return null
-        return optionOneValue
+        if (!one) return null
+        return one
       default:
         return null
     }
@@ -200,33 +224,46 @@ export function useProductDetails(id: string, routerReady: boolean) {
     })
   }
 
+  const assertCanPurchase = () => {
+    if (!product || !currentProductVariant) {
+      showError('This option is not available for purchase yet.')
+      return false
+    }
+    if (quantity <= 0) {
+      showError('At least one quantity is required.')
+      return false
+    }
+    if (!variantIsPurchasable(currentProductVariant)) {
+      showError('Sorry, this product is sold out.')
+      return false
+    }
+    const max = variantMaxQuantity(currentProductVariant)
+    if (quantity > max && !variantAllowsOversell(currentProductVariant.inventory_policy)) {
+      showError('Not enough stock for the selected quantity.')
+      return false
+    }
+    if (uuid === product.user_uuid) {
+      showError('Cannot buy your own products.')
+      return false
+    }
+    return true
+  }
+
   const onClickAddToCart = () => {
-    if (!product || !currentProductVariant) return showError('Please select a variant.')
-    if (quantity <= 0) return showError('At least one quantity is required.')
-    if (quantity > currentProductVariant.inventory_quantity)
-      return showError('Not enough stock for the selected quantity.')
-    if (uuid === product.user_uuid) return showError('Cannot buy your own products.')
+    if (!assertCanPurchase()) return
     addToCart()
     showSuccess('Added to cart successfully')
   }
 
   const onClickBuyNow = () => {
-    if (!product || !currentProductVariant) return showError('Please select a variant.')
-    if (quantity <= 0) return showError('At least one quantity is required.')
-    if (quantity > currentProductVariant.inventory_quantity)
-      return showError('Not enough stock for the selected quantity.')
-    if (uuid === product.user_uuid) return showError('Cannot buy your own products.')
+    if (!assertCanPurchase() || !product) return
     addToCart()
-    const checkoutPath = `/checkout/${product.user_uuid}`
-    if (!isLogin) {
-      goLogin(router, checkoutPath)
-      return
-    }
-    void router.push(checkoutPath)
+    // Guests land on checkout URL; Index shows AuthRequiredGate in place.
+    goProtected(router, `/checkout/${product.user_uuid}`)
   }
 
   const onClickFavorite = async () => {
-    if (!product?.product_id) return showError('Incorrect product id')
+    if (!product?.product_id) return showError('Invalid product')
     try {
       await toggleCollect.mutateAsync({
         collect_type: COLLECT_TYPE.PRODUCT,
@@ -236,7 +273,7 @@ export function useProductDetails(id: string, routerReady: boolean) {
         queryKey: queryKeys.products.detail(id, isLogin),
       })
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 

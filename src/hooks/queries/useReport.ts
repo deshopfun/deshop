@@ -3,6 +3,7 @@ import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import type { ProductType } from '@/utils/types'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export const reportKeys = {
   product: (id: string) => ['report', 'product', id] as const,
@@ -17,7 +18,7 @@ export function useReportProduct(id: string, enabled = true) {
       const response = (await axios.get(Http.product_by_id, {
         params: isNumericId ? { product_id: id } : { slug: id },
       })) as ApiResponse<ProductType>
-      if (!response.result) throw new Error(response.message || 'Failed to load product')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load product'))
       return response.data
     },
   })
@@ -32,7 +33,7 @@ export function useSubmitReport() {
       detail: string
     }) => {
       const response = (await axios.post(Http.report, payload)) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Failed to submit report')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to submit report'))
       return response
     },
   })

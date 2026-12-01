@@ -27,6 +27,7 @@ export default function ProductOptionsCard({
 }: Props) {
   return (
     <SectionCard
+      id="edit-options"
       icon={Layers}
       tone="purple"
       title="Product Options"

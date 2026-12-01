@@ -3,6 +3,7 @@ import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import type { ProfileType } from '@/utils/types'
+import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export type UserSetting = ProfileType & {
   collects?: unknown[]
@@ -18,7 +19,7 @@ export function useUserSetting(enabled = true) {
     enabled,
     queryFn: async () => {
       const response = (await axios.get(Http.user_setting)) as ApiResponse<UserSetting>
-      if (!response.result) throw new Error(response.message || 'Failed to load user settings')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load user settings'))
       return response.data
     },
   })
@@ -29,7 +30,7 @@ export function useUpdateUserCurrency() {
   return useMutation({
     mutationFn: async (currency: string) => {
       const response = (await axios.put(Http.user_setting, { currency })) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Update failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
       return response
     },
     onSuccess: () => {
@@ -43,7 +44,7 @@ export function useUpdateUserProfile() {
   return useMutation({
     mutationFn: async (payload: Record<string, string | undefined>) => {
       const response = (await axios.put(Http.user_setting, payload)) as ApiResponse<unknown>
-      if (!response.result) throw new Error(response.message || 'Update failed')
+      if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
       return response
     },
     onSuccess: () => {

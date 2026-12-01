@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import ConversationList from './ConversationList'
 import ChatThread from './ChatThread'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const Chat = () => {
   const router = useRouter()
@@ -81,7 +82,7 @@ const Chat = () => {
     const err = conversationsQuery.error || followingsQuery.error || messagesQuery.error
     if (!err) return
     setSnackSeverity('error')
-    setSnackMessage((err as Error)?.message || 'The network error occurred. Please try again later.')
+    setSnackMessage(getErrorMessage(err, 'Something went wrong. Please try again.'))
     setSnackOpen(true)
   }, [
     conversationsQuery.error,
@@ -134,7 +135,7 @@ const Chat = () => {
       setNewChatSearch('')
     } catch (e) {
       setSnackSeverity('error')
-      setSnackMessage((e as Error)?.message || 'The network error occurred. Please try again later.')
+      setSnackMessage(getErrorMessage(e, 'Something went wrong. Please try again.'))
       setSnackOpen(true)
       console.error(e)
     }
@@ -155,7 +156,7 @@ const Chat = () => {
       }
     } catch (e) {
       setSnackSeverity('error')
-      setSnackMessage((e as Error)?.message || 'The network error occurred. Please try again later.')
+      setSnackMessage(getErrorMessage(e, 'Something went wrong. Please try again.'))
       setSnackOpen(true)
       console.error(e)
     }

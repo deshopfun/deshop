@@ -1,4 +1,5 @@
 import type { ApiResponse } from '@/utils/http/types'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 /** Server-only GET against a full Http.* absolute URL (no browser axios / window). */
 export async function serverGetUrl<T>(
@@ -16,9 +17,22 @@ export async function serverGetUrl<T>(
     const res = await fetch(target.toString(), {
       headers: { Accept: 'application/json' },
     })
-    if (!res.ok) return { result: false, message: `HTTP ${res.status}` }
+    if (!res.ok) {
+      return {
+        result: false,
+        message:
+          res.status === 404
+            ? "We couldn't find what you're looking for."
+            : res.status >= 500
+              ? 'Something went wrong on our side. Please try again.'
+              : 'Something went wrong. Please try again.',
+      }
+    }
     return (await res.json()) as ApiResponse<T>
   } catch (e) {
-    return { result: false, message: e instanceof Error ? e.message : 'fetch failed' }
+    return {
+      result: false,
+      message: getErrorMessage(e, "Couldn't reach the server. Check your connection and try again."),
+    }
   }
 }

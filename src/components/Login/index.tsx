@@ -13,6 +13,7 @@ import { Mail, KeyRound, ArrowRight, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
 import ThemeCycleButton from '@/components/Theme/ThemeCycleButton'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const Login = () => {
   const router = useRouter()
@@ -73,7 +74,7 @@ const Login = () => {
         setShowCode(true)
       }
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
       console.error(e)
     }
   }
@@ -206,7 +207,10 @@ const Login = () => {
               variant="outline"
               className="h-11 font-medium"
               onClick={() => {
-                void router.push('/register')
+                void router.push({
+                  pathname: '/register',
+                  query: redirectTarget !== '/' ? { redirect: redirectTarget } : undefined,
+                })
               }}
             >
               Create your account

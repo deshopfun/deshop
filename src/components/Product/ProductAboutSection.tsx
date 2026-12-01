@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import SectionEditButton from './SectionEditButton'
 
 type Props = {
   html: string
@@ -7,6 +8,8 @@ type Props = {
   setShowAbout: (v: boolean | ((prev: boolean) => boolean)) => void
   aboutExpanded: boolean
   setAboutExpanded: (v: boolean | ((prev: boolean) => boolean)) => void
+  /** When true, show the section even without HTML so owners can add content. */
+  forceShow?: boolean
 }
 
 export default function ProductAboutSection({
@@ -15,32 +18,44 @@ export default function ProductAboutSection({
   setShowAbout,
   aboutExpanded,
   setAboutExpanded,
+  forceShow = false,
 }: Props) {
-  if (!html) return null
+  if (!html && !forceShow) return null
 
   return (
     <section
       id="overview"
-      className="scroll-mt-32 rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-sm"
+      className="scroll-mt-32 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
     >
-      <button
-        type="button"
-        aria-expanded={showAbout}
-        onClick={() => setShowAbout((v) => !v)}
-        className="w-full flex items-center justify-between gap-4 text-left group"
-      >
-        <h2 className="text-lg font-semibold tracking-tight text-foreground group-hover:text-sky-500 transition-colors">
-          About this product
-        </h2>
-        <span className="shrink-0 flex items-center gap-1 text-xs font-medium text-sky-500">
-          {showAbout ? 'Hide' : 'Show'}
-          <ChevronDown
-            className={cn('h-4 w-4 transition-transform duration-200', showAbout && 'rotate-180')}
-          />
-        </span>
-      </button>
+      <div className="mb-0 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          aria-expanded={showAbout}
+          onClick={() => setShowAbout((v) => !v)}
+          className="group flex min-w-0 flex-1 items-center justify-between gap-4 text-left"
+        >
+          <h2 className="text-lg font-semibold tracking-tight text-foreground transition-colors group-hover:text-sky-500">
+            About this product
+          </h2>
+          {html ? (
+            <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-sky-500">
+              {showAbout ? 'Hide' : 'Show'}
+              <ChevronDown
+                className={cn('h-4 w-4 transition-transform duration-200', showAbout && 'rotate-180')}
+              />
+            </span>
+          ) : null}
+        </button>
+        <SectionEditButton target="basics" label="Edit" />
+      </div>
 
-      {showAbout && (
+      {!html ? (
+        <div className="mt-5 rounded-xl border border-dashed border-sky-500/30 bg-sky-500/5 px-4 py-8 text-center text-sm text-muted-foreground">
+          No description yet. Click Edit to write the product overview.
+        </div>
+      ) : null}
+
+      {html && showAbout ? (
         <div className="mt-5">
           <div
             className={cn(
@@ -58,11 +73,11 @@ export default function ProductAboutSection({
               )}
               dangerouslySetInnerHTML={{ __html: html }}
             />
-            {!aboutExpanded && html.length > 800 && (
+            {!aboutExpanded && html.length > 800 ? (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-card to-transparent" />
-            )}
+            ) : null}
           </div>
-          {html.length > 800 && (
+          {html.length > 800 ? (
             <button
               type="button"
               onClick={() => setAboutExpanded((v) => !v)}
@@ -76,9 +91,9 @@ export default function ProductAboutSection({
                 )}
               />
             </button>
-          )}
+          ) : null}
         </div>
-      )}
+      ) : null}
     </section>
   )
 }

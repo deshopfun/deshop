@@ -29,6 +29,7 @@ import { useUserSetting } from '@/hooks/queries/useUserSetting'
 import { getSiteOrigin } from '@/utils/seo'
 import { toStoryDate } from '@/utils/storyTime'
 import Link from 'next/link'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const TYPE_ICONS: Record<string, typeof Bell> = {
   version: Sparkles,
@@ -104,7 +105,7 @@ const Notification = () => {
   useEffect(() => {
     if (notificationsQuery.isError) {
       showError(
-        (notificationsQuery.error as Error)?.message || 'Network error. Please try again later.'
+        (notificationsQuery.error as Error)?.message || 'Something went wrong. Please try again.'
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -125,7 +126,7 @@ const Notification = () => {
       await markSeen.mutateAsync({ kind, notification_id: id })
       if (!silent) showSuccess(kind === 'all' ? 'All marked as seen' : 'Marked as seen')
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'Network error. Please try again later.')
+      showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
   }
 
@@ -323,6 +324,14 @@ const Notification = () => {
                     </p>
                   )}
 
+                  {row.content &&
+                    row.content.trim() !== '' &&
+                    row.content.trim() !== (row.description || '').trim() && (
+                      <p className="mt-1.5 line-clamp-3 whitespace-pre-line text-sm text-foreground/75">
+                        {row.content}
+                      </p>
+                    )}
+
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
@@ -363,7 +372,7 @@ const Notification = () => {
           </p>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
             {activeFilter === 'all'
-              ? "You'll see order, payment, and product updates here when something happens."
+              ? "Order updates, payments, reviews, and account alerts will show up here."
               : 'Try another filter, or check back later.'}
           </p>
           {activeFilter !== 'all' ? (

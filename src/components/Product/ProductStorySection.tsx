@@ -5,9 +5,10 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import { cn } from '@/lib/utils'
 import { BookOpen, ChevronDown, ExternalLink } from 'lucide-react'
 import type { ProductType } from '@/utils/types'
+import SectionEditButton from './SectionEditButton'
 
 type Props = {
-  story: NonNullable<ProductType['story']>
+  story?: ProductType['story'] | null
   storyHtml: string
   showStory: boolean
   setShowStory: (v: boolean | ((prev: boolean) => boolean)) => void
@@ -19,10 +20,30 @@ export default function ProductStorySection({
   showStory,
   setShowStory,
 }: Props) {
+  if (!story) {
+    return (
+      <section
+        id="story"
+        className="scroll-mt-32 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
+      >
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-sky-500">
+            <BookOpen className="h-3.5 w-3.5" />
+            Product Story
+          </div>
+          <SectionEditButton target="story" label="Edit story" />
+        </div>
+        <div className="rounded-xl border border-dashed border-sky-500/30 bg-sky-500/5 px-4 py-8 text-center text-sm text-muted-foreground">
+          No story yet. Click Edit story to share the product narrative.
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section
       id="story"
-      className="scroll-mt-32 rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-sm"
+      className="scroll-mt-32 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
     >
       <div className="flex items-start gap-4">
         <button
@@ -59,13 +80,16 @@ export default function ProductStorySection({
             />
           </span>
         </button>
-        <Link
-          href={`/story/${story.slug}`}
-          className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-sky-500/40 hover:text-sky-500"
-        >
-          Full story
-          <ExternalLink className="h-3 w-3" />
-        </Link>
+        <div className="mt-1 flex shrink-0 items-center gap-2">
+          <SectionEditButton target="story" label="Edit" compact />
+          <Link
+            href={`/story/${story.slug}`}
+            className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-sky-500/40 hover:text-sky-500"
+          >
+            Full story
+            <ExternalLink className="h-3 w-3" />
+          </Link>
+        </div>
       </div>
 
       {showStory && (

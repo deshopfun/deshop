@@ -9,8 +9,6 @@ const DocsPrivacyPolicy = () => (
     url={Http.privacy_policy_md}
     emptyHint="The privacy policy could not be loaded."
     icon={ShieldCheck}
-    iconWrapClassName="bg-green-50"
-    iconClassName="text-green-500"
   />
 )
 

@@ -228,7 +228,8 @@ export const routes: RouteType[] = [
     enableSidebar: true,
     enableHomeHeader: true,
     enableHomeFooter: true,
-    needLogin: true,
+    // Public payment link: guests can view/pay; coin switch stays buyer/seller-only in UI.
+    needLogin: false,
   },
   {
     path: '/collect',

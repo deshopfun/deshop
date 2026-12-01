@@ -16,11 +16,8 @@ const Manage = () => {
   const settingQuery = useUserSetting(isLogin)
 
   useEffect(() => {
-    if (!isLogin) {
-      void router.replace({ pathname: '/login', query: { redirect: '/manage' } })
-      return
-    }
-
+    // Guests are handled by Index AuthRequiredGate — only resolve the shop URL when signed in.
+    if (!isLogin) return
     if (settingQuery.isLoading) return
 
     const username = settingQuery.data?.username
