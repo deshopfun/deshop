@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
 import Link from 'next/link'
-import MetaTags from '@/components/Common/MetaTags'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import {
   Loader2,
-  ShoppingBag,
   Bookmark,
   Share2,
   RefreshCw,
@@ -15,17 +13,25 @@ import {
   Clock3,
   CalendarDays,
 } from 'lucide-react'
-import { Http } from '@/utils/http/http'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useSnackPresistStore, useUserPresistStore } from '@/lib'
 import { useShallow } from 'zustand/react/shallow'
 import ImageLightbox from '../Image/ImageLightbox'
-import { safeJsonLd } from '@/utils/seo'
 import { useStoryBySlug } from '@/hooks/queries/useStories'
 import { stripHtml, toStoryDate } from '@/utils/storyTime'
 import { cn } from '@/lib/utils'
 import { goLogin } from '@/utils/authRoute'
+import {
+  StoryAboutSection,
+  StoryCompareSection,
+  StoryFaqSection,
+  StoryFeaturedPeersSection,
+  StoryHighlightsSection,
+  StoryProductCta,
+  StorySpecsSection,
+  StoryTractionSection,
+} from './ProductExtras'
 
 function estimateReadingTime(html: string) {
   const words = stripHtml(html).trim().split(/\s+/).filter(Boolean).length
@@ -163,18 +169,17 @@ const StoryDetails = () => {
     ? GetAbosolutePathByRelative(story.user_avatar_url, 'avatar')
     : ''
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: story.title,
-    description: story.sub_title,
-    image: coverSrc || undefined,
-    datePublished: createdAt?.toISOString(),
-    dateModified: (updatedAt || createdAt)?.toISOString(),
-    author: { '@type': 'Person', name: story.username || 'DESHOP' },
-    publisher: { '@type': 'Organization', name: 'DESHOP', url: Http.baseHttpPath },
-    mainEntityOfPage: `${Http.baseHttpPath}/story/${story.slug}`,
-  }
+  const sectionNav = [
+    { id: 'story', label: 'Story' },
+    story.render_product_body_html ? { id: 'product-about', label: 'Product' } : null,
+    (story.highlights?.length ?? 0) > 0 ? { id: 'highlights', label: 'Highlights' } : null,
+    story.stats ? { id: 'traction', label: 'Traction' } : null,
+    story.featured_compare && story.featured_compare.featured_count > 0
+      ? { id: 'compare', label: 'vs Featured' }
+      : null,
+    (story.specs?.length ?? 0) > 0 ? { id: 'specs', label: 'Specs' } : null,
+    (story.faqs?.length ?? 0) > 0 ? { id: 'faq', label: 'FAQ' } : null,
+  ].filter(Boolean) as { id: string; label: string }[]
 
   const onShare = async () => {
     const url = typeof window !== 'undefined' ? window.location.href : ''
@@ -207,9 +212,6 @@ const StoryDetails = () => {
 
   return (
     <>
-      <MetaTags title={story.title} description={story.sub_title} image={coverSrc} type="article" />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
-
       <article className="mx-auto w-full max-w-3xl">
         <div className="mb-6 sm:mb-8">
           <button
@@ -335,9 +337,32 @@ const StoryDetails = () => {
           </figure>
         )}
 
+        {sectionNav.length > 1 ? (
+          <nav className="sticky top-0 z-20 -mx-4 mt-8 border-b border-border bg-background/90 px-4 py-2.5 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-3">
+            <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {sectionNav.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() =>
+                    document.getElementById(item.id)?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'start',
+                    })
+                  }
+                  className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </nav>
+        ) : null}
+
         <div
+          id="story"
           className={cn(
-            'mt-10 sm:mt-12',
+            'mt-10 scroll-mt-28 sm:mt-12',
             'prose prose-neutral dark:prose-invert max-w-none',
             'prose-headings:scroll-mt-24 prose-headings:font-semibold prose-headings:tracking-tight',
             'prose-h2:mt-10 prose-h2:mb-4 prose-h2:text-2xl',
@@ -353,7 +378,40 @@ const StoryDetails = () => {
           dangerouslySetInnerHTML={{ __html: story.render_body_html || '' }}
         />
 
-        <section className="mt-12 sm:mt-14 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        {hasProduct ? (
+          <div className="mt-12 space-y-12 sm:mt-14 sm:space-y-14">
+            {hasProduct ? (
+              <StoryProductCta
+                href={productHref}
+                title={story.product_title}
+                startingPrice={story.stats?.starting_price}
+                currency={story.stats?.currency || story.currency}
+                isPromote={story.stats?.is_promote}
+              />
+            ) : null}
+
+            <StoryAboutSection
+              html={story.render_product_body_html}
+              productTitle={story.product_title}
+            />
+            <StoryHighlightsSection items={story.highlights} />
+            <StoryTractionSection stats={story.stats} productTitle={story.product_title} />
+            <StoryCompareSection stats={story.stats} compare={story.featured_compare} />
+            <StoryFeaturedPeersSection peers={story.featured_peers} />
+            <StorySpecsSection items={story.specs} />
+            <StoryFaqSection items={story.faqs} />
+
+            <StoryProductCta
+              href={productHref}
+              title={story.product_title}
+              startingPrice={story.stats?.starting_price}
+              currency={story.stats?.currency || story.currency}
+              isPromote={story.stats?.is_promote}
+            />
+          </div>
+        ) : null}
+
+        <section className="mt-12 rounded-2xl border border-border bg-card p-5 sm:mt-14 sm:p-6">
           <div className="flex items-start gap-4">
             <button
               type="button"
@@ -371,7 +429,7 @@ const StoryDetails = () => {
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Written by</p>
               <button
                 type="button"
-                className="mt-1 text-base font-semibold text-foreground hover:text-sky-500 transition-colors"
+                className="mt-1 text-base font-semibold text-foreground transition-colors hover:text-sky-500"
                 onClick={() => void router.push(`/profile/${story.username}`)}
               >
                 {story.username || 'DESHOP'}
@@ -390,28 +448,6 @@ const StoryDetails = () => {
             </div>
           </div>
         </section>
-
-        {hasProduct && (
-          <section className="mt-6 overflow-hidden rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-500/10 via-background to-background p-5 sm:p-6">
-            <p className="text-xs font-medium uppercase tracking-wide text-sky-500">Featured product</p>
-            <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h2 className="text-xl font-semibold tracking-tight text-foreground truncate">
-                  {story.product_title || 'View product on DESHOP'}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Continue from this story to the product listing.
-                </p>
-              </div>
-              <Link href={productHref} className="shrink-0">
-                <Button className="h-11 w-full sm:w-auto gap-2 bg-sky-500 hover:bg-sky-600 text-white">
-                  <ShoppingBag className="h-4 w-4" />
-                  View product
-                </Button>
-              </Link>
-            </div>
-          </section>
-        )}
       </article>
 
       <ImageLightbox

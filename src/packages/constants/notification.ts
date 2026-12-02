@@ -5,24 +5,22 @@ export interface NOTIFICATION {
   description: string
 }
 
+/**
+ * Must stay 1:1 with deshopserver notification types that are actually emitted.
+ * IDs match backend NOTIFICATION_TYPE_* values.
+ */
 export const NOTIFICATIONS: NOTIFICATION[] = [
-  {
-    id: 1,
-    uniqueId: 'version',
-    title: 'Product news',
-    description: 'Hear about new Deshop features and release notes.',
-  },
   {
     id: 2,
     uniqueId: 'account',
     title: 'Account & security',
-    description: 'Get alerts when your profile or security settings change.',
+    description: 'Sign-ins and profile or security changes on your account.',
   },
   {
     id: 3,
     uniqueId: 'product',
     title: 'Store & reviews',
-    description: 'Reviews on your products and other store activity that needs attention.',
+    description: 'New reviews on your products and other store attention items.',
   },
   {
     id: 4,
@@ -35,17 +33,5 @@ export const NOTIFICATIONS: NOTIFICATION[] = [
     uniqueId: 'order',
     title: 'Orders',
     description: 'New orders, confirmations, completions, cancellations, and refunds.',
-  },
-  {
-    id: 6,
-    uniqueId: 'daily',
-    title: 'Daily digest',
-    description: 'A short daily summary of your store activity (when available).',
-  },
-  {
-    id: 7,
-    uniqueId: 'server',
-    title: 'Maintenance',
-    description: 'Planned downtime or important platform notices.',
   },
 ]

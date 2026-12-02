@@ -47,6 +47,7 @@ import { REFUNDED_STATUSES, VOIDED_STATUSES } from '@/utils/paymentStatus'
 import { deriveOrderProgress } from '@/utils/orderProgress'
 import OrderFlowStepper from '@/components/Order/OrderFlowStepper'
 import PaymentCountdown from '@/components/Payment/PaymentCountdown'
+import ContactSellerButton from '@/components/Chat/ContactSellerButton'
 import {
   hasOnChainHash,
   listDetectedPaymentTxs,
@@ -331,19 +332,12 @@ const OrderDetails = () => {
   const isRefunded = REFUNDED_STATUSES.includes(order.financial_status)
   const isClosed = isVoided || isRefunded
 
-  const { paymentDone, receiptDone, orderDone } = deriveOrderProgress(order)
+  const { paymentDone, orderDone } = deriveOrderProgress(order)
 
   const paymentState: StepState = paymentDone ? 'done' : isSeller ? 'active' : 'pending'
-  const shippingState: StepState = receiptDone
-    ? 'done'
-    : !paymentDone
-      ? 'pending'
-      : isBuyer
-        ? 'active'
-        : 'pending'
   const confirmState: StepState = orderDone
     ? 'done'
-    : !receiptDone
+    : !paymentDone
       ? 'pending'
       : isSeller
         ? 'active'
@@ -356,10 +350,10 @@ const OrderDetails = () => {
   const showCountdown = !paymentDone && !isClosed && order.financial_status === 'pending'
 
   const priceRows = [
-    { label: 'Subtotal', value: order.sub_total_price },
-    { label: 'Tax', value: order.total_tax },
-    { label: 'Tip', value: order.total_tip },
-    { label: 'Discounts', value: order.total_discounts },
+    { label: 'Subtotal', value: order.sub_total_price, kind: 'add' as const },
+    { label: 'Tax', value: order.total_tax, kind: 'add' as const },
+    { label: 'Service fee', value: order.total_tip, kind: 'add' as const },
+    { label: 'Discount', value: order.total_discounts, kind: 'discount' as const },
   ].filter(({ value }) => Number(value) > 0)
 
   const createdLabel = formatDateTime(Number(order.create_time))
@@ -456,9 +450,7 @@ const OrderDetails = () => {
           <Clock className="mr-2 h-4 w-4 text-muted-foreground" />
           {!paymentDone
             ? 'Waiting for seller to confirm payment'
-            : !receiptDone
-              ? 'Waiting for buyer to confirm receipt'
-              : 'Waiting for seller to complete the order'}
+            : 'Waiting for seller to complete the order'}
         </Button>
       )
     }
@@ -513,9 +505,6 @@ const OrderDetails = () => {
               <InfoRow label="Payment confirmed by seller">
                 <StatusBadge state={paymentState} />
               </InfoRow>
-              <InfoRow label="Receipt confirmed by buyer">
-                <StatusBadge state={shippingState} />
-              </InfoRow>
               <InfoRow label="Order completed by seller">
                 <StatusBadge state={confirmState} />
               </InfoRow>
@@ -524,9 +513,6 @@ const OrderDetails = () => {
             <>
               <InfoRow label="Payment">
                 <PublicStatusBadge done={paymentDone} />
-              </InfoRow>
-              <InfoRow label="Receipt">
-                <PublicStatusBadge done={receiptDone} />
               </InfoRow>
               <InfoRow label="Order completed">
                 <PublicStatusBadge done={orderDone} />
@@ -572,7 +558,7 @@ const OrderDetails = () => {
                   {order.customer_username?.[0]?.toUpperCase() || '?'}
                 </AvatarFallback>
               </Avatar>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <Link
                   href={`/profile/${order.customer_username}`}
                   className="truncate font-semibold text-sky-500 hover:underline"
@@ -586,6 +572,9 @@ const OrderDetails = () => {
                   </p>
                 ) : null}
               </div>
+              {isSeller ? (
+                <ContactSellerButton peerUuid={order.customer_uuid} label="Message" />
+              ) : null}
             </div>
           </CardContent>
         </Card>
@@ -600,7 +589,7 @@ const OrderDetails = () => {
                   {order.username?.[0]?.toUpperCase() || '?'}
                 </AvatarFallback>
               </Avatar>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <Link
                   href={`/profile/${order.username}`}
                   className="truncate font-semibold text-sky-500 hover:underline"
@@ -614,6 +603,9 @@ const OrderDetails = () => {
                   </p>
                 ) : null}
               </div>
+              {isBuyer ? (
+                <ContactSellerButton peerUuid={order.user_uuid} label="Message" />
+              ) : null}
             </div>
           </CardContent>
         </Card>
@@ -643,9 +635,12 @@ const OrderDetails = () => {
       <Card className="rounded-2xl border-border bg-card">
         <CardContent className="flex flex-col gap-2 p-6">
           <SectionTitle icon={Coins} title="Pricing" />
-          {priceRows.map(({ label, value }) => (
+          {priceRows.map(({ label, value, kind }) => (
             <InfoRow key={label} label={label}>
-              {formatMoney(value, order.currency)}
+              <span className={kind === 'discount' ? 'text-emerald-600' : undefined}>
+                {kind === 'discount' ? '−' : ''}
+                {formatMoney(value, order.currency)}
+              </span>
             </InfoRow>
           ))}
           <div className="mt-1 flex items-center justify-between border-t border-border pt-3">

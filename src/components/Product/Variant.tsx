@@ -1,7 +1,8 @@
 import { useSnackPresistStore } from '@/lib'
-import { CURRENCYS, WEIGHT_UNIT_TYPE } from '@/packages/constants'
+import { CURRENCYS } from '@/packages/constants'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ProductOptionType } from '@/utils/types'
+import { calcLineAmounts, PRICING_COPY, SERVICE_FEE_LABEL } from '@/utils/pricing'
 import { uploadFiles } from '@/utils/upload'
 import {
   useDeleteProductVariant,
@@ -70,7 +71,6 @@ const ProductVariant = (props: Props) => {
   const [barcode, setBarcode] = useState('')
   const [compareAtPrice, setCompareAtPrice] = useState('')
   const [inventoryPolicy, setInventoryPolicy] = useState(false)
-  const [isVirtual, setIsVirtual] = useState(true)
   const [inventoryQuantity, setInventoryQuantity] = useState('')
   const [price, setPrice] = useState('')
   const [position, setPosition] = useState('')
@@ -79,8 +79,6 @@ const ProductVariant = (props: Props) => {
   const [taxable, setTaxable] = useState(false)
   const [discounts, setDiscounts] = useState('')
   const [tip, setTip] = useState('')
-  const [weight, setWeight] = useState('')
-  const [weightUnit, setWeightUnit] = useState(WEIGHT_UNIT_TYPE.KG)
   const [options, setOptions] = useState<ProductOptionType[]>([])
   const [optionOneValue, setOptionOneValue] = useState('')
   const [optionTwoValue, setOptionTwoValue] = useState('')
@@ -168,7 +166,6 @@ const ProductVariant = (props: Props) => {
     setBarcode('')
     setCompareAtPrice('')
     setInventoryPolicy(false)
-    setIsVirtual(true)
     setInventoryQuantity('')
     setPrice('')
     setPosition('')
@@ -177,8 +174,6 @@ const ProductVariant = (props: Props) => {
     setTaxable(false)
     setDiscounts('')
     setTip('')
-    setWeight('')
-    setWeightUnit(WEIGHT_UNIT_TYPE.KG)
   }
 
   const applyVariantToForm = (d: NonNullable<typeof variantQuery.data>) => {
@@ -187,7 +182,6 @@ const ProductVariant = (props: Props) => {
     setBarcode(d.barcode)
     setCompareAtPrice(d.compare_at_price)
     setInventoryPolicy(d.inventory_policy === 'true')
-    setIsVirtual(d.is_virtual === 'true')
     setInventoryQuantity(String(d.inventory_quantity ?? ''))
     setPrice(d.price)
     setPosition(String(d.position ?? ''))
@@ -196,8 +190,6 @@ const ProductVariant = (props: Props) => {
     setTaxable(d.taxable === 'true')
     setDiscounts(d.discounts)
     setTip(d.tip)
-    setWeight(d.weight && d.weight !== '0' ? d.weight : '')
-    setWeightUnit(d.weight_unit || WEIGHT_UNIT_TYPE.KG)
   }
 
   // When the selected combination changes, allow a fresh hydrate (do not keep previous combo's fields).
@@ -271,10 +263,10 @@ const ProductVariant = (props: Props) => {
         return showError('Compare-at price must be greater than or equal to the selling price')
       }
     }
-    if (tip && Number(tip) < 0) return showError('Please enter a valid tip amount')
-    if (discounts && Number(discounts) < 0) return showError('Please enter a valid discount')
+    if (tip && Number(tip) < 0) return showError('Service fee cannot be negative')
+    if (discounts && Number(discounts) < 0) return showError('Discount cannot be negative')
     if (discounts && Number(discounts) > Number(price))
-      return showError('Discounts cannot exceed price')
+      return showError('Discount cannot exceed the selling price')
     if (
       inventoryQuantity === '' ||
       Number.isNaN(Number(inventoryQuantity)) ||
@@ -282,7 +274,6 @@ const ProductVariant = (props: Props) => {
     )
       return showError('Please enter a valid inventory quantity (0 or more)')
     if (taxable && (!tax || Number(tax) <= 0)) return showError('Please enter a tax amount greater than 0')
-    if (!isVirtual && weight && Number(weight) < 0) return showError('Please enter a valid weight')
     if (!selectedOption) return showError('Please select a product option')
 
     try {
@@ -299,12 +290,11 @@ const ProductVariant = (props: Props) => {
         inventory_quantity: parseInt(inventoryQuantity, 10),
         sku: sku.trim(),
         inventory_policy: inventoryPolicy ? 'true' : 'false',
-        is_virtual: isVirtual ? 'true' : 'false',
+        // Digital-only marketplace — virtual cannot be changed.
+        is_virtual: 'true',
         taxable: taxable ? 'true' : 'false',
         tax: taxable ? tax : undefined,
         option: selectedOption,
-        weight: !isVirtual && weight ? weight : undefined,
-        weight_unit: !isVirtual && weight ? weightUnit : undefined,
       })
       // Keep local form; only refresh lists. Do not re-hydrate from server (would fight dirty→saved state).
       hydratedOptionRef.current = selectedOption
@@ -565,11 +555,12 @@ const ProductVariant = (props: Props) => {
               <Label>
                 Position <span className="text-red-500">*</span>
               </Label>
+              <p className="text-xs text-muted-foreground">{PRICING_COPY.position}</p>
               <Input
                 type="number"
                 value={position}
                 onChange={(e) => setPosition(e.target.value)}
-                placeholder="Display order"
+                placeholder="1"
               />
             </div>
           </div>
@@ -577,18 +568,20 @@ const ProductVariant = (props: Props) => {
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
               <Label>SKU</Label>
+              <p className="text-xs text-muted-foreground">{PRICING_COPY.sku}</p>
               <Input
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                placeholder="Stock keeping unit"
+                placeholder="Optional"
               />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>Barcode</Label>
+              <p className="text-xs text-muted-foreground">{PRICING_COPY.barcode}</p>
               <Input
                 value={barcode}
                 onChange={(e) => setBarcode(e.target.value)}
-                placeholder="UPC, ISBN, etc."
+                placeholder="Optional"
               />
             </div>
           </div>
@@ -598,37 +591,78 @@ const ProductVariant = (props: Props) => {
           <h4 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Pricing
           </h4>
+          <p className="text-xs text-muted-foreground">
+            All amounts are fixed per unit (not percentages). Buyer pays:{' '}
+            <span className="font-medium text-foreground">
+              price + tax + {SERVICE_FEE_LABEL.toLowerCase()} − discount
+            </span>
+            .
+          </p>
           <div className="grid grid-cols-2 gap-4">
             <CurrencyInput
               label="Price *"
+              desc={PRICING_COPY.price}
               value={price}
               onChange={setPrice}
               placeholder="0.00"
               currencyCode={currencyCode}
             />
             <CurrencyInput
-              label="Compare at Price"
-              desc="List / original price (must be ≥ selling price)"
+              label="Compare-at price"
+              desc={PRICING_COPY.compareAt}
               value={compareAtPrice}
               onChange={setCompareAtPrice}
               placeholder="0.00"
               currencyCode={currencyCode}
             />
             <CurrencyInput
-              label="Tip"
+              label={`${SERVICE_FEE_LABEL} (optional)`}
+              desc={PRICING_COPY.tip}
               value={tip}
               onChange={setTip}
               placeholder="0.00"
               currencyCode={currencyCode}
             />
             <CurrencyInput
-              label="Discounts"
+              label="Discount (optional)"
+              desc={PRICING_COPY.discounts}
               value={discounts}
               onChange={setDiscounts}
               placeholder="0.00"
               currencyCode={currencyCode}
             />
           </div>
+
+          {(() => {
+            const preview = calcLineAmounts({
+              price,
+              tax,
+              tip,
+              discounts,
+              taxable,
+              quantity: 1,
+            })
+            if (!price || Number(price) <= 0) return null
+            return (
+              <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 px-3.5 py-3 text-xs">
+                <p className="font-semibold text-sky-800 dark:text-sky-300">
+                  Buyer pays per unit: {currencyCode}
+                  {preview.total.toString()}
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  {currencyCode}
+                  {preview.subtotal.toString()}
+                  {preview.tax.gt(0) ? ` + tax ${currencyCode}${preview.tax.toString()}` : ''}
+                  {preview.tip.gt(0)
+                    ? ` + ${SERVICE_FEE_LABEL.toLowerCase()} ${currencyCode}${preview.tip.toString()}`
+                    : ''}
+                  {preview.discount.gt(0)
+                    ? ` − discount ${currencyCode}${preview.discount.toString()}`
+                    : ''}
+                </p>
+              </div>
+            )
+          })()}
 
           <div className="border-t border-dashed" />
 
@@ -637,8 +671,9 @@ const ProductVariant = (props: Props) => {
           </h4>
           <div className="flex flex-col gap-1.5">
             <Label>
-              Inventory Quantity <span className="text-red-500">*</span>
+              Inventory quantity <span className="text-red-500">*</span>
             </Label>
+            <p className="text-xs text-muted-foreground">{PRICING_COPY.inventory}</p>
             <Input
               type="number"
               value={inventoryQuantity}
@@ -652,50 +687,21 @@ const ProductVariant = (props: Props) => {
           <h4 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Settings
           </h4>
+          <div className="rounded-xl border border-border bg-muted/40 px-3.5 py-3 text-xs text-muted-foreground">
+            Digital product — DeShop only supports virtual goods. No shipping or weight settings.
+          </div>
           <div className="flex flex-col">
             <SwitchRow
-              label="Virtual"
-              desc="Digital goods skip physical weight"
-              checked={isVirtual}
-              onCheckedChange={setIsVirtual}
-            />
-            {!isVirtual ? (
-              <div className="grid grid-cols-2 gap-4 py-3">
-                <div className="flex flex-col gap-1.5">
-                  <Label>Weight</Label>
-                  <Input
-                    type="number"
-                    value={weight}
-                    onChange={(e) => setWeight(e.target.value)}
-                    placeholder="0"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label>Weight unit</Label>
-                  <select
-                    className="h-9 rounded-lg border border-border bg-background px-3 text-sm"
-                    value={weightUnit}
-                    onChange={(e) => setWeightUnit(e.target.value)}
-                  >
-                    {Object.values(WEIGHT_UNIT_TYPE).map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            ) : null}
-            <SwitchRow
               label="Taxable"
-              desc="Charge tax when this variant is sold"
+              desc={PRICING_COPY.taxable}
               checked={taxable}
               onCheckedChange={setTaxable}
             />
             {taxable ? (
               <div className="py-3">
                 <CurrencyInput
-                  label="Tax Amount *"
+                  label="Tax amount *"
+                  desc={PRICING_COPY.tax}
                   value={tax}
                   onChange={setTax}
                   placeholder="0.00"
@@ -704,8 +710,8 @@ const ProductVariant = (props: Props) => {
               </div>
             ) : null}
             <SwitchRow
-              label="Allow Overselling"
-              desc="Let buyers order even when out of stock"
+              label="Allow overselling"
+              desc={PRICING_COPY.overselling}
               checked={inventoryPolicy}
               onCheckedChange={setInventoryPolicy}
             />

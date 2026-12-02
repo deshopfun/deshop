@@ -25,7 +25,7 @@ import {
 import {
   Heart,
   MoreHorizontal,
-  Mail,
+  MessageCircle,
   Flag,
   Star,
   Link2,
@@ -39,9 +39,11 @@ import {
   Check,
   ArrowRight,
 } from 'lucide-react'
+import ContactSellerButton from '@/components/Chat/ContactSellerButton'
+import { openChatWithPeer } from '@/utils/chatNavigate'
 import { cn } from '@/lib/utils'
-import Decimal from 'decimal.js'
 import VideoPlayer from '../Video/VideoPlayer'
+import { calcLineAmounts, isFlagTrue, SERVICE_FEE_LABEL } from '@/utils/pricing'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import Recommended from './Recommended'
 import ImageLightbox from '../Image/ImageLightbox'
@@ -142,10 +144,22 @@ const ProductDetails = () => {
     )
   }
 
-  const totalPrice =
+  const lineAmounts =
     currentProductVariant && isSelectOption
-      ? new Decimal(currentProductVariant.price || 0).times(quantity)
+      ? calcLineAmounts({
+          price: currentProductVariant.price,
+          tax: currentProductVariant.tax,
+          tip: currentProductVariant.tip,
+          discounts: currentProductVariant.discounts,
+          taxable: currentProductVariant.taxable,
+          quantity,
+        })
       : null
+  const compareAt = Number(currentProductVariant?.compare_at_price || 0)
+  const showCompareAt =
+    !!currentProductVariant &&
+    compareAt > 0 &&
+    compareAt > Number(currentProductVariant.price || 0)
 
   const variantReady = Boolean(currentProductVariant)
   const canBuy =
@@ -241,6 +255,14 @@ const ProductDetails = () => {
               </button>
 
               <div className="flex items-center gap-1">
+                {!isOwner ? (
+                  <ContactSellerButton
+                    peerUuid={product.user_uuid}
+                    label="Message"
+                    size="sm"
+                    className="h-9"
+                  />
+                ) : null}
                 {isLogin && (
                   <button
                     type="button"
@@ -265,11 +287,15 @@ const ProductDetails = () => {
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
-                    <DropdownMenuItem asChild>
-                      <a href={`mailto:${product.user_email}`}>
-                        <Mail className="mr-2 h-4 w-4" /> Contact seller
-                      </a>
-                    </DropdownMenuItem>
+                    {!isOwner ? (
+                      <DropdownMenuItem
+                        onClick={() =>
+                          openChatWithPeer(router, product.user_uuid, { isLogin })
+                        }
+                      >
+                        <MessageCircle className="mr-2 h-4 w-4" /> Contact seller
+                      </DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuItem
                       className="text-red-500 focus:text-red-500"
                       onClick={() => {
@@ -390,63 +416,79 @@ const ProductDetails = () => {
 
             {product.is_promote === 'false' && (
               <>
-                <div className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2.5 text-xs text-sky-500">
+                <div className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2.5 text-xs text-sky-700 dark:text-sky-300">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
                   <p>
-                    Pay with crypto. Order completes after on-chain confirmation and mutual
-                    confirmation by buyer and seller.
+                    Digital goods with crypto checkout. After on-chain payment, the seller confirms
+                    and completes the order — no shipping step.
                   </p>
                 </div>
 
                 <div className="flex flex-col gap-5">
-                  {currentProductVariant && isSelectOption ? (
+                  {currentProductVariant && isSelectOption && lineAmounts ? (
                     <Card className="rounded-2xl border border-border bg-muted/30 shadow-none">
-                      <CardContent className="space-y-4 p-5">
-                        <div className="flex items-baseline gap-2">
+                      <CardContent className="space-y-3 p-5">
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                           <span className="text-3xl font-bold tracking-tight text-foreground">
                             {currencyCode}
                             {currentProductVariant.price}
                           </span>
-                          {quantity > 1 && totalPrice ? (
-                            <span className="text-sm text-muted-foreground">
-                              Total {currencyCode}
-                              {totalPrice.toString()}
+                          {showCompareAt ? (
+                            <span className="text-base tabular-nums text-muted-foreground line-through">
+                              {currencyCode}
+                              {currentProductVariant.compare_at_price}
                             </span>
                           ) : null}
+                          <span className="text-xs text-muted-foreground">per unit</span>
                         </div>
-                        <div className="divide-y divide-dashed divide-border">
+
+                        <div className="divide-y divide-dashed divide-border rounded-xl border border-border/70 bg-card/60 px-3.5">
+                          <PriceRow
+                            icon={Coins}
+                            label={quantity > 1 ? `Subtotal ×${quantity}` : 'Subtotal'}
+                            value={`${currencyCode}${lineAmounts.subtotal.toString()}`}
+                          />
                           <PriceRow
                             icon={Receipt}
                             label="Tax"
-                            value={
-                              currentProductVariant.taxable
-                                ? `${currencyCode}${new Decimal(currentProductVariant.tax || 0)
-                                    .times(quantity)
-                                    .toString()}`
-                                : 'Tax free'
+                            hint={
+                              isFlagTrue(currentProductVariant.taxable)
+                                ? 'Fixed amount per unit'
+                                : undefined
                             }
+                            value={
+                              lineAmounts.tax.gt(0)
+                                ? `${currencyCode}${lineAmounts.tax.toString()}`
+                                : 'Not taxable'
+                            }
+                            tone={lineAmounts.tax.gt(0) ? 'default' : 'muted'}
                           />
                           <PriceRow
                             icon={Coins}
-                            label="Tip"
+                            label={SERVICE_FEE_LABEL}
+                            hint="Seller-set add-on per unit"
                             value={
-                              Number(currentProductVariant.tip) > 0
-                                ? `${currencyCode}${new Decimal(currentProductVariant.tip || 0)
-                                    .times(quantity)
-                                    .toString()}`
-                                : 'No tip'
+                              lineAmounts.tip.gt(0)
+                                ? `${currencyCode}${lineAmounts.tip.toString()}`
+                                : 'None'
                             }
+                            tone={lineAmounts.tip.gt(0) ? 'default' : 'muted'}
                           />
                           <PriceRow
                             icon={Tag}
-                            label="Discounts"
+                            label="Discount"
+                            hint="Subtracted per unit at checkout"
                             value={
-                              Number(currentProductVariant.discounts) > 0
-                                ? `${currencyCode}${new Decimal(currentProductVariant.discounts || 0)
-                                    .times(quantity)
-                                    .toString()}`
-                                : 'No discounts'
+                              lineAmounts.discount.gt(0)
+                                ? `−${currencyCode}${lineAmounts.discount.toString()}`
+                                : 'None'
                             }
+                            tone={lineAmounts.discount.gt(0) ? 'discount' : 'muted'}
+                          />
+                          <PriceRow
+                            label={quantity > 1 ? `You pay ×${quantity}` : 'You pay'}
+                            value={`${currencyCode}${lineAmounts.total.toString()}`}
+                            tone="total"
                           />
                         </div>
                       </CardContent>
@@ -493,13 +535,21 @@ const ProductDetails = () => {
               >
                 <Link2 className="h-4 w-4" /> More from {product.username}
               </Button>
+              {!isOwner ? (
+                <ContactSellerButton
+                  peerUuid={product.user_uuid}
+                  label="Contact seller"
+                  size="default"
+                  className="h-10 flex-1"
+                />
+              ) : null}
               {product.is_promote === 'false' && (
                 <Button
                   variant="outline"
-                  className="h-10 flex-1 gap-2 rounded-xl"
+                  className="h-10 flex-1 gap-2 rounded-xl border-border text-muted-foreground hover:border-sky-500/40 hover:bg-sky-500/5 hover:text-sky-700"
                   onClick={() => setOpenRefundPolicy(true)}
                 >
-                  <RefreshCcw className="h-4 w-4" /> Refund Policy
+                  <RefreshCcw className="h-4 w-4" /> Refund policy
                 </Button>
               )}
             </div>

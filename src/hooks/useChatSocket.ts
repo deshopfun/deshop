@@ -39,7 +39,12 @@ export type ClientEnvelope =
     }
   | {
       type: 'message'
-      payload: { conversation_id: number; client_message_id: string; content: string }
+      payload: {
+        conversation_id: number
+        client_message_id: string
+        content: string
+        content_type?: string
+      }
     }
   | { type: 'typing'; payload: { conversation_id: number } }
   | { type: 'read'; payload: { conversation_id: number; last_read_message_id: number } }

@@ -2,16 +2,16 @@ import type { OrderType } from '@/utils/types'
 
 export type OrderProgress = {
   paymentDone: boolean
+  /** Kept for API compatibility; digital orders auto-confirm after payment. */
   receiptDone: boolean
   orderDone: boolean
-  /** 0 payment → 1 receipt → 2 seller confirm → 3 complete */
+  /** 0 payment → 1 seller confirm → 2 complete (digital-only, no shipping step) */
   activeStep: number
 }
 
 /**
- * Progressive order milestones: Payment → Receipt → Order completed.
- * Later steps cannot appear complete until earlier ones are done
- * (guards against virtual orders that pre-set shipping_confirmed).
+ * Digital-only milestones: Payment → Seller completes order.
+ * shipping_confirmed is auto-set after payment on the server.
  */
 export function deriveOrderProgress(
   order: Pick<OrderType, 'payment_confirmed' | 'shipping_confirmed' | 'confirmed'>
@@ -22,8 +22,7 @@ export function deriveOrderProgress(
 
   let activeStep = 0
   if (paymentDone) activeStep = 1
-  if (receiptDone) activeStep = 2
-  if (orderDone) activeStep = 3
+  if (orderDone) activeStep = 2
 
   return { paymentDone, receiptDone, orderDone, activeStep }
 }

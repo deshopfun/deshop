@@ -138,6 +138,12 @@ export const MANAGE_TAB_DATAS: TAB_DATA[] = [
   },
   {
     id: 5,
+    title: 'Rates',
+    tabId: 'rates',
+    description: 'Fiat and crypto exchange rates',
+  },
+  {
+    id: 6,
     title: 'Settings',
     tabId: 'settings',
     description: 'Profile and preferences',

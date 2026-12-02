@@ -32,7 +32,8 @@ export function useToggleFollow() {
       return response
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['follow'] })
+      void queryClient.invalidateQueries({ queryKey: ['follow'] })
+      void queryClient.invalidateQueries({ queryKey: ['chat'] })
     },
   })
 }

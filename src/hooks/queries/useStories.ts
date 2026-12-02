@@ -7,7 +7,10 @@ import type { ProductStoryType } from '@/utils/types'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
 import { toUserMessage } from '@/utils/http/toUserMessage'
 
-export type StoryWithHtml = ProductStoryType & { render_body_html?: string }
+export type StoryWithHtml = ProductStoryType & {
+  render_body_html?: string
+  render_product_body_html?: string
+}
 
 export const storyKeys = {
   list: (limit: number) => ['stories', 'list', limit] as const,
@@ -41,6 +44,9 @@ export function useStoryBySlug(slug: string, enabled = true) {
       return {
         ...response.data,
         render_body_html: sanitizeHtml(await marked(response.data.body_html || '')),
+        render_product_body_html: sanitizeHtml(
+          await marked(response.data.product_body_html || '')
+        ),
       }
     },
   })

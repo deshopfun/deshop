@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import type { OrderItemType, OrderType } from '@/utils/types'
+import { SERVICE_FEE_LABEL } from '@/utils/pricing'
 
 type Props = {
   order: OrderType
@@ -86,10 +87,19 @@ export default function PaymentOrderSummary({ order, currencyCode }: Props) {
           )}
           {Number(order.total_tip) > 0 && (
             <div className="flex justify-between text-muted-foreground">
-              <span>Tip</span>
+              <span>{SERVICE_FEE_LABEL}</span>
               <span className="text-foreground">
                 {currencyCode}
                 {order.total_tip}
+              </span>
+            </div>
+          )}
+          {Number(order.total_discounts) > 0 && (
+            <div className="flex justify-between text-emerald-600">
+              <span>Discount</span>
+              <span>
+                −{currencyCode}
+                {order.total_discounts}
               </span>
             </div>
           )}

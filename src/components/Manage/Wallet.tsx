@@ -56,14 +56,18 @@ const ManageWallet = () => {
 
   const isCoinEnabled = (chainId: CHAINIDS, coinName: string) => {
     const wallet = getWallet(chainId)
-    if (!wallet) return true
+    if (!wallet?.address) return false
     return !wallet.disable_coin.split(',').filter(Boolean).includes(coinName)
   }
 
   const onChangeCoin = async (chain: CHAINIDS, coin: COINS) => {
     try {
       const wallet = getWallet(chain)
-      const disableArray = wallet?.disable_coin.split(',').filter(Boolean) ?? []
+      if (!wallet?.address) {
+        showError('Bind a payout address for this chain before enabling coins')
+        return
+      }
+      const disableArray = wallet.disable_coin.split(',').filter(Boolean)
       const newDisableCoin = disableArray.includes(coin)
         ? disableArray.filter((c) => c !== coin).join(',')
         : [...disableArray, coin].join(',')
@@ -79,8 +83,9 @@ const ManageWallet = () => {
   }
 
   const handleCloseDialog = async () => {
-    await queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
     setOpenEditAddressDialog(false)
+    setSelectAddress(undefined)
+    await queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
   }
 
   return (
@@ -157,7 +162,7 @@ const ManageWallet = () => {
                     )}
                     onClick={() => {
                       setSelectChain(item.chainId)
-                      setSelectAddress(wallet?.address ?? '')
+                      setSelectAddress(wallet?.address || undefined)
                       setOpenEditAddressDialog(true)
                     }}
                   >
@@ -174,7 +179,7 @@ const ManageWallet = () => {
                         key={ci}
                         className={cn(
                           'flex items-center justify-between px-5 py-3 transition-colors',
-                          !enabled && 'opacity-50'
+                          (!hasAddress || !enabled) && 'opacity-50'
                         )}
                       >
                         <div className="flex items-center gap-3">
@@ -195,12 +200,17 @@ const ManageWallet = () => {
                                 enabled ? 'text-emerald-600' : 'text-muted-foreground'
                               )}
                             >
-                              {enabled ? 'Accepted' : 'Disabled'}
+                              {!hasAddress
+                                ? 'Bind address first'
+                                : enabled
+                                  ? 'Accepted'
+                                  : 'Disabled'}
                             </p>
                           </div>
                         </div>
                         <Switch
                           checked={enabled}
+                          disabled={!hasAddress || updateCoin.isPending}
                           onCheckedChange={() => onChangeCoin(item.chainId, coinItem.name)}
                         />
                       </div>

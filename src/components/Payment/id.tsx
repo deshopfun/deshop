@@ -2,10 +2,7 @@ import { useCallback, useState } from 'react'
 import { CURRENCYS, CHAINIDS, COINS } from '@/packages/constants'
 import { useRouter } from 'next/router'
 import { useSnackPresistStore, useUserPresistStore } from '@/lib'
-import {
-  FindChainNamesByChainids,
-  FindTokenByChainIdsAndSymbol,
-} from '@/utils/web3'
+import { FindChainNamesByChainids, FindTokenByChainIdsAndSymbol } from '@/utils/web3'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -37,6 +34,7 @@ import PaymentOrderSummary from './PaymentOrderSummary'
 import PaymentMethodPicker from './PaymentMethodPicker'
 import PaymentPendingPanel from './PaymentPendingPanel'
 import PaymentCountdown from './PaymentCountdown'
+import ChangeMethodDialog from './ChangeMethodDialog'
 import {
   PaymentClosedPanel,
   PaymentConfirmingPanel,
@@ -55,6 +53,12 @@ const PaymentDetails = () => {
   const [pasteTxId, setPasteTxId] = useState(false)
   const [txid, setTxid] = useState('')
   const [changingMethod, setChangingMethod] = useState(false)
+  const [changeMethodOpen, setChangeMethodOpen] = useState(false)
+  const [pendingSwitch, setPendingSwitch] = useState<{
+    chainId: number
+    coin: string
+    label: string
+  } | null>(null)
   const [manualRefreshing, setManualRefreshing] = useState(false)
   const [expired, setExpired] = useState(false)
 
@@ -99,20 +103,48 @@ const PaymentDetails = () => {
     setManualRefreshing(false)
   }
 
-  const onClickBlockchain = async (chainId: number, coin: string) => {
+  const applyPaymentMethod = async (chainId: number, coin: string) => {
     if (!order) return
     try {
+      setChangingMethod(true)
       await selectMethod.mutateAsync({
         order_id: order.order_id,
         chain_id: chainId,
         coin,
       })
       setUiActiveStep(null)
+      setPendingSwitch(null)
+      setChangeMethodOpen(false)
     } catch (e) {
       setSnackSeverity('error')
       setSnackMessage(getErrorMessage(e, 'Failed to select payment method'))
       setSnackOpen(true)
+    } finally {
+      setChangingMethod(false)
     }
+  }
+
+  const onClickBlockchain = async (chainId: number, coin: string) => {
+    if (!order) return
+    const nextLabel = `${coin} on ${FindChainNamesByChainids(chainId) || `chain ${chainId}`}`
+    const current = pickPendingPaymentSession(order.transactions)
+    const sameMethod =
+      current?.blockchain &&
+      current.blockchain.chain_id === chainId &&
+      current.blockchain.token === coin
+
+    if (sameMethod) {
+      setUiActiveStep(null)
+      return
+    }
+
+    if (current?.blockchain?.address) {
+      setPendingSwitch({ chainId, coin, label: nextLabel })
+      setChangeMethodOpen(true)
+      return
+    }
+
+    await applyPaymentMethod(chainId, coin)
   }
 
   const submitTxid = async (rawTxid: string, opts?: { softGuestFail?: boolean }) => {
@@ -152,14 +184,19 @@ const PaymentDetails = () => {
     await submitTxid(hash, { softGuestFail: true })
   }
 
-  const onClickChangeMethod = async () => {
-    setChangingMethod(true)
-    try {
-      setExpandedChain(null)
-      setUiActiveStep(0)
-    } finally {
-      setChangingMethod(false)
+  const onClickChangeMethod = () => {
+    setPendingSwitch(null)
+    setChangeMethodOpen(true)
+  }
+
+  const confirmChangeMethod = async () => {
+    if (pendingSwitch) {
+      await applyPaymentMethod(pendingSwitch.chainId, pendingSwitch.coin)
+      return
     }
+    setChangeMethodOpen(false)
+    setExpandedChain(null)
+    setUiActiveStep(0)
   }
 
   const copyToClipboard = async (text: string, successMessage = 'Copied successfully') => {
@@ -246,6 +283,18 @@ const PaymentDetails = () => {
   const showCountdown = !orderClosed && order.financial_status === 'pending'
   const paymentExpired =
     expired || (showCountdown && getPaymentExpireAt(order) <= Date.now())
+  const hasDetectedPayment = detectedTxs.length > 0
+  const currentMethodLabel = pendingTx?.blockchain
+    ? `${pendingTx.blockchain.token} on ${
+        FindChainNamesByChainids(pendingTx.blockchain.chain_id) ||
+        `chain ${pendingTx.blockchain.chain_id}`
+      }`
+    : activeTx?.blockchain
+      ? `${activeTx.blockchain.token} on ${
+          FindChainNamesByChainids(activeTx.blockchain.chain_id) ||
+          `chain ${activeTx.blockchain.chain_id}`
+        }`
+      : undefined
 
   const chainName = displayTx?.blockchain
     ? FindChainNamesByChainids(displayTx.blockchain.chain_id)
@@ -351,9 +400,32 @@ const PaymentDetails = () => {
       {activeStep === 0 && !paymentExpired && canChangeMethod && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-8">
-            <p className="mb-3 text-sm text-muted-foreground">
-              Select a network, then pick the asset you want to pay with.
-            </p>
+            {pendingTx?.blockchain?.address ? (
+              <div className="mb-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+                <p className="font-semibold">
+                  Current method: {currentMethodLabel}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed opacity-90">
+                  Choosing another coin recalculates the locked rate and deposit address. Confirm
+                  before switching
+                  {hasDetectedPayment
+                    ? ' — a matched on-chain payment already exists for this order.'
+                    : '.'}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 rounded-xl border-amber-500/30 bg-background/60"
+                  onClick={() => setUiActiveStep(null)}
+                >
+                  Keep current method
+                </Button>
+              </div>
+            ) : (
+              <p className="mb-3 text-sm text-muted-foreground">
+                Select a network, then pick the asset you want to pay with.
+              </p>
+            )}
             <PaymentMethodPicker
               blockchains={blockchains}
               expandedChain={expandedChain}
@@ -492,10 +564,28 @@ const PaymentDetails = () => {
       {activeStep === 3 && (
         <PaymentSuccessPanel
           tx={displayTx}
-          chainName={chainName}
+          chainName={
+            displayTx?.blockchain
+              ? FindChainNamesByChainids(displayTx.blockchain.chain_id)
+              : chainName
+          }
+          detectedTxs={detectedTxs}
           onShare={() => void onShare()}
         />
       )}
+
+      <ChangeMethodDialog
+        open={changeMethodOpen}
+        onOpenChange={(open) => {
+          setChangeMethodOpen(open)
+          if (!open) setPendingSwitch(null)
+        }}
+        currentLabel={currentMethodLabel}
+        nextLabel={pendingSwitch?.label}
+        hasDetectedPayment={hasDetectedPayment}
+        confirming={changingMethod}
+        onConfirm={() => void confirmChangeMethod()}
+      />
     </div>
   )
 }

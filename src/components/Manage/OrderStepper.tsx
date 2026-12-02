@@ -1,12 +1,7 @@
 import { cn } from '@/lib/utils'
 import { CheckCircle2 } from 'lucide-react'
 
-const steps = [
-  'Waiting for payment',
-  'Waiting for receipt confirm',
-  'Waiting for order confirm',
-  'Order complete',
-]
+const steps = ['Waiting for payment', 'Waiting for order confirm', 'Order complete']
 
 export default function OrderStepper({ activeStep }: { activeStep: number }) {
   return (

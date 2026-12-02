@@ -13,8 +13,20 @@ import ProfileFollower from './Follower'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Coins, Edit, Mail, Share2, User } from 'lucide-react'
-import { ProfileType } from '@/utils/types'
+import {
+  CheckCircle2,
+  Coins,
+  Edit,
+  Mail,
+  Package,
+  Share2,
+  ShoppingBag,
+  Star,
+  TrendingUp,
+  User,
+} from 'lucide-react'
+import ContactSellerButton from '@/components/Chat/ContactSellerButton'
+import { ProfileStatsType, ProfileType } from '@/utils/types'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import { cn } from '@/lib/utils'
 import WhoToFollow from './WhoToFollow'
@@ -88,7 +100,7 @@ const StatCell = ({
   label,
   onClick,
 }: {
-  value: number
+  value: number | string
   label: string
   onClick?: () => void
 }) => {
@@ -105,6 +117,84 @@ const StatCell = ({
       <p className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{label}</p>
     </Comp>
+  )
+}
+
+function formatMoney(currency: string | undefined, amount?: string) {
+  const value = (amount || '').trim()
+  if (!value) return '—'
+  const code = (currency || 'USD').toUpperCase()
+  return `${code} ${value}`
+}
+
+function MarketplaceStats({ stats }: { stats?: ProfileStatsType }) {
+  if (!stats) return null
+
+  const items = [
+    {
+      icon: CheckCircle2,
+      label: 'Completed orders',
+      value: String(stats.completed_order_count ?? 0),
+      hint: `${stats.paid_order_count ?? 0} paid`,
+    },
+    {
+      icon: TrendingUp,
+      label: 'Completed volume',
+      value: formatMoney(stats.currency, stats.completed_volume),
+      hint: `Paid volume ${formatMoney(stats.currency, stats.trading_volume)}`,
+    },
+    {
+      icon: ShoppingBag,
+      label: 'Orders',
+      value: String(stats.order_count ?? 0),
+      hint: 'Excludes voided / refunded',
+    },
+    {
+      icon: Package,
+      label: 'Units sold',
+      value: String(stats.units_sold ?? 0),
+      hint: 'From paid orders',
+    },
+    {
+      icon: Star,
+      label: 'Rating',
+      value:
+        Number(stats.rating_count) > 0 ? String(stats.rating_average || '0') : '—',
+      hint: `${stats.rating_count ?? 0} reviews`,
+    },
+  ]
+
+  return (
+    <div className="mt-5 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold tracking-tight text-foreground">Marketplace</h2>
+        <p className="text-xs text-muted-foreground">Public seller performance</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {items.map((item) => {
+          const Icon = item.icon
+          return (
+            <div
+              key={item.label}
+              className="rounded-xl border border-border bg-muted/30 px-3.5 py-3.5"
+            >
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600">
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-[11px] font-medium uppercase tracking-wide">
+                  {item.label}
+                </span>
+              </div>
+              <p className="mt-2.5 truncate text-xl font-semibold tracking-tight text-foreground">
+                {item.value}
+              </p>
+              <p className="mt-1 truncate text-xs text-muted-foreground">{item.hint}</p>
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
@@ -237,6 +327,13 @@ const ProfileDetails = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {!isOwnProfile ? (
+                    <ContactSellerButton
+                      peerUuid={user?.profile?.uuid}
+                      label="Message"
+                      size="default"
+                    />
+                  ) : null}
                   {canTip && (
                     <Button
                       onClick={() => setOpenTipDialog(true)}
@@ -281,11 +378,13 @@ const ProfileDetails = () => {
                 />
                 <StatCell value={user?.followings?.length || 0} label="Following" />
                 <StatCell
-                  value={user?.products?.length || 0}
+                  value={user?.stats?.product_count ?? user?.products?.length ?? 0}
                   label="Products"
                   onClick={() => handleTabChange('products')}
                 />
               </div>
+
+              <MarketplaceStats stats={user?.stats} />
             </div>
           </section>
 

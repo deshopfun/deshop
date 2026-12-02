@@ -30,6 +30,7 @@ export class Http {
   static order_by_id = this.httpPath + '/client/order/order-by-id'
   static home_stat = this.httpPath + '/client/home-stat'
   static report = this.httpPath + '/client/report'
+  static support = this.httpPath + '/client/support'
   static blockchainOrder = this.httpPath + '/client/blockchain-order'
 
   // upload
@@ -82,6 +83,9 @@ export class Http {
   // follow
   static follow = this.httpPath + '/client/follow/follow'
   static recommend_to_follow = this.httpPath + '/client/follow/recommend-to-follow'
+
+  // block
+  static block = this.httpPath + '/client/block/block'
 
   // chat
   static chat = this.httpPath + '/client/chat/chat'

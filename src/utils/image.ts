@@ -7,6 +7,9 @@ export function GetAbosolutePathByRelative(
 ): string {
   if (!src || src == '')
     return type == 'image' ? '/images/default_image.png' : '/images/default_avatar.png'
+  if (/^https?:\/\//i.test(src) || src.startsWith('blob:') || src.startsWith('data:')) {
+    return src
+  }
   return Http.baseHttpPath + src
 }
 

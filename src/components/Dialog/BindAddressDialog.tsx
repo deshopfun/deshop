@@ -52,18 +52,29 @@ export default function BindAddressDialog({
     setSnackOpen(true)
   }
 
+  // Reset whenever the dialog opens for a chain/address so prior edits never leak.
   useEffect(() => {
-    setAddress(propsAddress || '')
-  }, [propsAddress])
-
-  const handleClose = () => {
+    if (openDialog) {
+      setAddress((propsAddress || '').trim())
+      return
+    }
     setAddress('')
-    handleCloseDialog()
+  }, [openDialog, propsAddress, chain])
+
+  const handleClose = async () => {
+    setAddress('')
+    await handleCloseDialog()
   }
 
   const onClickSave = async () => {
+    const trimmed = address.trim()
+    if (!trimmed) {
+      showError('Please enter a wallet address')
+      return
+    }
     try {
-      await bindWallet.mutateAsync({ chain_id: chain, address })
+      await bindWallet.mutateAsync({ chain_id: chain, address: trimmed })
+      setAddress('')
       await handleCloseDialog()
       showSuccess('Address bound successfully')
     } catch (e) {
@@ -72,9 +83,15 @@ export default function BindAddressDialog({
   }
 
   const chainName = FindChainNamesByChainids(chain)
+  const canSave = address.trim().length > 0 && !loading
 
   return (
-    <Dialog open={openDialog} onOpenChange={handleClose}>
+    <Dialog
+      open={openDialog}
+      onOpenChange={(open) => {
+        if (!open) void handleClose()
+      }}
+    >
       <DialogContent className="max-w-md rounded-2xl p-0 gap-0 overflow-hidden">
         <div className="bg-gradient-to-br from-blue-600 to-sky-400 px-6 py-6 flex flex-col items-center gap-2 text-white text-center">
           <div className="h-14 w-14 rounded-full bg-white/20 flex items-center justify-center">
@@ -89,9 +106,9 @@ export default function BindAddressDialog({
         </div>
 
         <div className="px-6 py-5 flex flex-col gap-4">
-          <div className="flex items-center gap-2 px-4 py-2.5 bg-sky-50 rounded-xl">
+          <div className="flex items-center gap-2 px-4 py-2.5 bg-sky-500/10 rounded-xl">
             <Link2 className="h-4 w-4 text-sky-500 shrink-0" />
-            <span className="text-sm text-sky-700">
+            <span className="text-sm text-sky-700 dark:text-sky-300">
               Network: <span className="font-semibold">{chainName}</span>
             </span>
           </div>
@@ -107,21 +124,29 @@ export default function BindAddressDialog({
               placeholder={`Enter your ${chainName} address`}
               className="font-mono text-sm"
               autoFocus
+              autoComplete="off"
+              spellCheck={false}
             />
             <p className="text-xs text-muted-foreground">
-              Make sure this address is correct. Payments will be sent directly to it.
+              Make sure this address is correct. Payments will be sent directly to it, and the
+              address will be registered for payment scanning.
             </p>
           </div>
         </div>
 
         <DialogFooter className="px-6 pb-6 flex flex-col gap-2">
-          <Button variant="ghost" className="h-10 text-muted-foreground" onClick={handleClose}>
+          <Button
+            variant="ghost"
+            className="h-10 text-muted-foreground"
+            onClick={() => void handleClose()}
+            disabled={loading}
+          >
             Cancel
           </Button>
           <Button
             className="h-11 bg-sky-500 hover:bg-sky-600 text-white font-semibold gap-2"
-            onClick={onClickSave}
-            disabled={loading}
+            onClick={() => void onClickSave()}
+            disabled={!canSave}
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />

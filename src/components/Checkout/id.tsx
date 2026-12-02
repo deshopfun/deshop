@@ -3,8 +3,9 @@ import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { CURRENCYS } from '@/packages/constants/currency'
-import Decimal from 'decimal.js'
 import { AlertCircle, Loader2, Package, ShoppingBag, ShieldCheck, ArrowLeft } from 'lucide-react'
+import { calcLineAmounts, SERVICE_FEE_LABEL, sumLineAmounts } from '@/utils/pricing'
+import { variantAllowsOversell } from '@/utils/productForm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -55,7 +56,10 @@ const CheckoutDetails = () => {
     return group.variant.map((v) => {
       const sku = map[`${v.productId}|${v.option}`]
       const isUnavailable = !sku || sku.product_status !== 'active'
-      const exceedsStock = !!sku && v.quantity > sku.inventory_quantity
+      const exceedsStock =
+        !!sku &&
+        v.quantity > sku.inventory_quantity &&
+        !variantAllowsOversell(sku.inventory_policy)
       return { ...v, sku, isUnavailable, exceedsStock }
     })
   }
@@ -75,30 +79,23 @@ const CheckoutDetails = () => {
   const currencyCode = CURRENCYS.find((c) => c.name === currency)?.code ?? ''
   const fmt = (val: string | number) => `${currencyCode}${val}`
 
-  const subTotal = lines.reduce((sum, l) => {
-    if (!l.sku || l.isUnavailable) return sum
-    return sum.plus(new Decimal(l.sku.price).times(l.quantity))
-  }, new Decimal(0))
-
-  const tax = lines.reduce((sum, l) => {
-    if (!l.sku || l.isUnavailable || !l.sku.taxable) return sum
-    return sum.plus(new Decimal(l.sku.tax).times(l.quantity))
-  }, new Decimal(0))
-
-  const tip = lines.reduce((sum, l) => {
-    if (!l.sku || l.isUnavailable) return sum
-    return sum.plus(new Decimal(l.sku.tip || '0').times(l.quantity))
-  }, new Decimal(0))
-
-  const discount = lines.reduce((sum, l) => {
-    if (!l.sku || l.isUnavailable) return sum
-    return sum.plus(new Decimal(l.sku.discounts || '0').times(l.quantity))
-  }, new Decimal(0))
-
-  const total = subTotal.plus(tax).plus(tip).minus(discount)
+  const amounts = sumLineAmounts(
+    lines
+      .filter((l) => l.sku && !l.isUnavailable)
+      .map((l) => ({
+        price: l.sku!.price,
+        tax: l.sku!.tax,
+        tip: l.sku!.tip,
+        discounts: l.sku!.discounts,
+        taxable: l.sku!.taxable,
+        quantity: l.quantity,
+      }))
+  )
+  const { subtotal: subTotal, tax, tip, discount, total } = amounts
 
   const hasBlockingIssues = lines.some((l) => l.isUnavailable || l.exceedsStock)
-  const isVirtualOrder = lines.every((l) => l.sku?.is_virtual)
+  // Digital-only marketplace — treat all checkouts as virtual.
+  const isVirtualOrder = true
   const itemCount = lines.reduce((sum, l) => sum + l.quantity, 0)
 
   const onClickPayNow = async () => {
@@ -239,7 +236,14 @@ const CheckoutDetails = () => {
                 {lines.map((line) => {
                   const lineTotal =
                     line.sku && !line.isUnavailable
-                      ? new Decimal(line.sku.price).times(line.quantity).toString()
+                      ? calcLineAmounts({
+                          price: line.sku.price,
+                          tax: line.sku.tax,
+                          tip: line.sku.tip,
+                          discounts: line.sku.discounts,
+                          taxable: line.sku.taxable,
+                          quantity: line.quantity,
+                        }).total.toString()
                       : null
 
                   return (
@@ -293,7 +297,7 @@ const CheckoutDetails = () => {
                               Only {line.sku?.inventory_quantity} left
                             </Badge>
                           )}
-                          {line.sku?.is_virtual && !line.isUnavailable && (
+                          {!line.isUnavailable && (
                             <Badge variant="secondary" className="h-5 text-[10px] px-1.5">
                               Digital
                             </Badge>
@@ -334,7 +338,7 @@ const CheckoutDetails = () => {
 
               {tip.gt(0) && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Tip</span>
+                  <span className="text-muted-foreground">{SERVICE_FEE_LABEL}</span>
                   <span className="tabular-nums">{fmt(tip.toString())}</span>
                 </div>
               )}

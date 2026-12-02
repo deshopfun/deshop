@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import { ProductType } from '@/utils/types'
@@ -34,6 +34,23 @@ async function fetchProductPage(
   })) as ApiResponse<ProductType[]>
   if (!response.result) return []
   return response.data || []
+}
+
+/** Featured shelf: prefer promoted listings, fall back to newest. */
+export function useHomeShowcase(limit = 8) {
+  return useQuery({
+    queryKey: ['products', 'home-showcase', limit] as const,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const page = await fetchProductPage({ pageSize: Math.max(40, limit * 5) }, 1)
+      const featured = page.filter((p) => p.is_promote === 'true')
+      const source = featured.length > 0 ? featured : page
+      return {
+        items: source.slice(0, limit),
+        mode: (featured.length > 0 ? 'featured' : 'latest') as 'featured' | 'latest',
+      }
+    },
+  })
 }
 
 export function useProductListInfinite(productType: string) {

@@ -7,7 +7,8 @@ import ManageWallet from './Wallet'
 import ManageNotification from './Notification'
 import ManageSetting from './Setting'
 import ManageProduct from './Product'
-import { Loader2, ShieldAlert, LayoutDashboard, Package, ShoppingBag, ArrowLeftRight, Wallet, Bell, Settings } from 'lucide-react'
+import ManageRates from './Rates'
+import { Loader2, ShieldAlert, LayoutDashboard, Package, ShoppingBag, ArrowLeftRight, Wallet, Bell, Settings, LineChart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useShallow } from 'zustand/react/shallow'
@@ -23,6 +24,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   transactions: ArrowLeftRight,
   wallets: Wallet,
   notifications: Bell,
+  rates: LineChart,
   settings: Settings,
 }
 
@@ -32,7 +34,8 @@ const TAB_COMPONENTS: Record<string, React.ReactNode> = {
   '2': <ManageTransaction />,
   '3': <ManageWallet />,
   '4': <ManageNotification />,
-  '5': <ManageSetting />,
+  '5': <ManageRates />,
+  '6': <ManageSetting />,
 }
 
 const ManageDetails = () => {

@@ -91,9 +91,11 @@ const Index = () => {
     )
   }
 
-  // Product/Story pages already emit SSR Head + JSON-LD; skip shell MetaTags so we don't overwrite them.
+  // Product / Story / Profile already emit SSR Head + JSON-LD; skip shell MetaTags.
   const skipShellMeta =
-    currentRoute.path === '/products/[id]' || currentRoute.path === '/story/[id]'
+    currentRoute.path === '/products/[id]' ||
+    currentRoute.path === '/story/[id]' ||
+    currentRoute.path === '/profile/[id]'
 
   const mainContent = showAuthGate ? (
     <AuthRequiredGate redirectPath={router.asPath} />
@@ -103,7 +105,13 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      {!skipShellMeta && <MetaTags title={currentRoute.title} />}
+      {!skipShellMeta && (
+        <MetaTags
+          title={currentRoute.title}
+          description={currentRoute.description}
+          noIndex={!!currentRoute.noIndex}
+        />
+      )}
 
       {currentRoute.enableSidebar ? (
         <div className="flex min-h-screen">

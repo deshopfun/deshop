@@ -199,10 +199,18 @@ export function PaymentFailedPanel({
 type SuccessProps = {
   tx?: TransactionType
   chainName: string
+  detectedTxs?: TransactionType[]
   onShare?: () => void
 }
 
-export function PaymentSuccessPanel({ tx, chainName, onShare }: SuccessProps) {
+export function PaymentSuccessPanel({ tx, chainName, detectedTxs = [], onShare }: SuccessProps) {
+  const settledTx =
+    tx?.blockchain?.hash
+      ? tx
+      : detectedTxs.find((t) => t.select === 'true' && t.blockchain?.hash) ||
+        detectedTxs.find((t) => t.blockchain?.hash) ||
+        tx
+
   return (
     <div className="mx-auto max-w-xl py-6 text-center sm:py-10">
       <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
@@ -211,70 +219,59 @@ export function PaymentSuccessPanel({ tx, chainName, onShare }: SuccessProps) {
       <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
         Payment successful
       </h2>
-      <p className="mt-2 text-sm text-muted-foreground">Thank you for your purchase.</p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Thank you for your purchase. Settlement details are below.
+      </p>
 
-      {tx && (
-        <Card className="mt-8 rounded-2xl border-border bg-card text-left">
-          <CardContent className="space-y-4 p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-muted-foreground">Status</span>
-              <Badge className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600">
-                Settled
-              </Badge>
-            </div>
-            {tx.blockchain?.crypto_amount && (
-              <div className="flex justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">Paid</span>
-                <span className="font-medium text-foreground">
-                  {tx.blockchain.crypto_amount} {tx.blockchain.token}
+      {settledTx ? (
+        <div className="mt-8">
+          <TxDetailCard
+            tx={settledTx}
+            chainName={
+              settledTx.blockchain
+                ? chainName || String(settledTx.blockchain.chain_id)
+                : chainName
+            }
+          />
+          <div className="mt-3 flex justify-center">
+            <Badge className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600">
+              {settledTx.select === 'true' ? 'Confirmed by seller' : 'Settled'}
+            </Badge>
+          </div>
+        </div>
+      ) : null}
+
+      {detectedTxs.length > 1 ? (
+        <Card className="mt-4 rounded-2xl border-border bg-card text-left">
+          <CardContent className="space-y-2 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              All matched transfers
+            </p>
+            {detectedTxs.map((d) => (
+              <div
+                key={d.transaction_id}
+                className="flex items-center justify-between gap-2 text-sm"
+              >
+                <span className="truncate font-medium">
+                  {d.blockchain?.crypto_amount} {d.blockchain?.token}
+                  {d.select === 'true' ? ' · used' : ''}
                 </span>
+                {d.blockchain?.hash ? (
+                  <a
+                    href={GetBlockchainTxUrlByChainIds(d.blockchain.chain_id, d.blockchain.hash)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 text-sky-600 hover:underline"
+                  >
+                    {OmitMiddleString(d.blockchain.hash)}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : null}
               </div>
-            )}
-            {tx.amount && (
-              <div className="flex justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">Fiat</span>
-                <span className="font-medium text-foreground">
-                  {tx.amount} {String(tx.currency || '')}
-                </span>
-              </div>
-            )}
-            {tx.blockchain?.rate && (
-              <div className="flex justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">Rate</span>
-                <span className="font-medium text-foreground">
-                  1 {tx.blockchain.token} ≈ {tx.blockchain.rate} {String(tx.currency || 'USD')}
-                </span>
-              </div>
-            )}
-            <div className="flex justify-between gap-3 text-sm">
-              <span className="text-muted-foreground">Blockchain</span>
-              <span className="font-medium text-foreground">{chainName}</span>
-            </div>
-            {tx.transaction_model && (
-              <div className="flex justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">Detection</span>
-                <span className="font-medium capitalize text-foreground">
-                  {tx.transaction_model}
-                </span>
-              </div>
-            )}
-            {tx.blockchain?.hash && (
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="shrink-0 text-muted-foreground">Transaction</span>
-                <a
-                  href={GetBlockchainTxUrlByChainIds(tx.blockchain.chain_id, tx.blockchain.hash)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-sky-600 hover:underline"
-                >
-                  {OmitMiddleString(tx.blockchain.hash)}
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-            )}
+            ))}
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         {onShare && (

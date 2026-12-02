@@ -147,13 +147,8 @@ export function OrderStatusText(
       : 'Please confirm you received payment'
   }
 
-  if (!shippingConfirm) {
-    return alignment === 'buy'
-      ? 'Please confirm you received the goods'
-      : 'Waiting for buyer to confirm receipt'
-  }
-
-  if (!confirm) {
+  // Digital-only: shipping/receipt is auto-confirmed after payment.
+  if (!shippingConfirm || !confirm) {
     return alignment === 'buy'
       ? 'Waiting for seller to complete the order'
       : 'Please confirm to complete the order'

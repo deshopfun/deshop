@@ -47,7 +47,7 @@ const BrandMark = ({
 }) => (
   <span
     className={cn(
-      'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white',
+      'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-background dark:bg-white/90',
       className
     )}
     style={{ width: size, height: size }}
@@ -100,15 +100,15 @@ const Blockchain = () => {
   )
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 flex flex-col gap-6 sm:gap-8">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:gap-8">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-sky-50 flex items-center justify-center shrink-0">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10">
             <Radius className="h-5 w-5 text-sky-500" />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Blockchain</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Blockchain</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
               Browse recent on-chain orders and network sync status
             </p>
           </div>
@@ -117,7 +117,7 @@ const Blockchain = () => {
           type="button"
           variant="outline"
           size="sm"
-          className="h-9 gap-1.5 shrink-0"
+          className="h-9 shrink-0 gap-1.5"
           onClick={() => void ordersQuery.refetch()}
           disabled={loading}
         >
@@ -126,11 +126,10 @@ const Blockchain = () => {
         </Button>
       </div>
 
-      {/* Chain selector — horizontal scroll on mobile */}
       <div
         role="group"
         aria-label="Select blockchain"
-        className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
+        className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
       >
         {BLOCKCHAINNAMES.map((item) => {
           const active = item.chainId === selectBlockchain.chainId
@@ -141,10 +140,10 @@ const Blockchain = () => {
               aria-pressed={active}
               onClick={() => setSelectBlockchain(item)}
               className={cn(
-                'shrink-0 flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition-colors',
+                'flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition-colors',
                 active
-                  ? 'bg-sky-500 text-white border-sky-500 shadow-sm'
-                  : 'bg-white text-gray-600 border-gray-200 hover:border-sky-300 hover:text-sky-600'
+                  ? 'border-sky-500 bg-sky-500 text-white shadow-sm'
+                  : 'border-border bg-card text-muted-foreground hover:border-sky-500/40 hover:text-sky-600 dark:hover:text-sky-300'
               )}
             >
               <BrandMark src={item.icon || '/images/default_image.png'} size={20} />
@@ -154,10 +153,9 @@ const Blockchain = () => {
         })}
       </div>
 
-      {/* Sync status */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {blockStats.map((stat) => (
-          <Card key={stat.label} className="border-0 shadow-sm">
+          <Card key={stat.label} className="border-border/60 shadow-sm">
             <CardContent className="p-4 sm:p-5">
               <p className="text-xs text-muted-foreground">{stat.label}</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{stat.value}</p>
@@ -166,11 +164,10 @@ const Blockchain = () => {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
-        {/* Latest orders */}
-        <section className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
+        <section className="flex flex-col gap-4 lg:col-span-7 xl:col-span-8">
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-sky-50 flex items-center justify-center">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10">
               <Boxes className="h-4 w-4 text-sky-500" />
             </div>
             <div>
@@ -184,7 +181,7 @@ const Blockchain = () => {
           {loading && orders.length === 0 ? (
             <div className="flex flex-col gap-3" aria-busy>
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-24 rounded-xl bg-gray-100 animate-pulse" />
+                <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
               ))}
             </div>
           ) : orders.length > 0 ? (
@@ -208,26 +205,26 @@ const Blockchain = () => {
                         navigateTo(router, item.order_status_url)
                       }
                     }}
-                    className="border-0 shadow-sm overflow-hidden cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                    className="cursor-pointer overflow-hidden border-border/60 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                   >
-                    <CardContent className="p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
+                    <CardContent className="flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
                       <Avatar className="h-11 w-11 shrink-0">
                         <AvatarImage
                           src={GetAbosolutePathByRelative(item.customer_avatar_url, 'avatar')}
                         />
-                        <AvatarFallback className="bg-sky-50 text-sky-500">
+                        <AvatarFallback className="bg-sky-500/10 text-sky-500">
                           <User className="h-5 w-5" />
                         </AvatarFallback>
                       </Avatar>
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="font-semibold truncate">
+                          <p className="truncate font-semibold">
                             {item.customer_username || 'Customer'}
                           </p>
                           <span
                             className={cn(
-                              'inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full border shrink-0',
+                              'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold',
                               status.className
                             )}
                           >
@@ -236,7 +233,7 @@ const Blockchain = () => {
                           </span>
                         </div>
 
-                        <p className="text-sm text-muted-foreground mt-0.5 truncate">
+                        <p className="mt-0.5 truncate text-sm text-muted-foreground">
                           {tx?.blockchain?.token ? `${tx.blockchain.token} · ` : ''}
                           {symbol}
                           {item.total_price} {item.currency}
@@ -254,7 +251,7 @@ const Blockchain = () => {
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 font-mono text-sky-600 hover:underline"
+                              className="inline-flex items-center gap-1 font-mono text-sky-600 hover:underline dark:text-sky-400"
                             >
                               {OmitMiddleString(hash)}
                               <ExternalLink className="h-3 w-3" />
@@ -265,20 +262,20 @@ const Blockchain = () => {
                         </div>
                       </div>
 
-                      <ChevronRight className="hidden sm:block h-4 w-4 shrink-0 text-gray-300" />
+                      <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground/50 sm:block" />
                     </CardContent>
                   </Card>
                 )
               })}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center py-16 gap-3 text-center rounded-2xl border border-dashed border-gray-200 bg-gray-50/60">
-              <div className="h-14 w-14 rounded-full bg-white border flex items-center justify-center">
-                <Inbox className="h-7 w-7 text-gray-300" />
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-muted/40 py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-border bg-card">
+                <Inbox className="h-7 w-7 text-muted-foreground/50" />
               </div>
               <div>
-                <p className="font-semibold text-gray-700">No orders found</p>
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="font-semibold text-foreground">No orders found</p>
+                <p className="mt-1 text-sm text-muted-foreground">
                   Recent orders on {selectBlockchain.name} will show up here.
                 </p>
               </div>
@@ -286,13 +283,12 @@ const Blockchain = () => {
           )}
         </section>
 
-        {/* Chain details */}
         <aside className="lg:col-span-5 xl:col-span-4">
-          <Card className="border-0 shadow-sm overflow-hidden lg:sticky lg:top-8">
+          <Card className="overflow-hidden border-border/60 shadow-sm lg:sticky lg:top-8">
             <CardContent className="p-0">
-              <div className="px-5 py-4 border-b bg-gradient-to-br from-sky-50 to-white">
+              <div className="border-b border-border bg-gradient-to-br from-sky-500/10 to-card px-5 py-4">
                 <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 rounded-2xl bg-white border shadow-sm flex items-center justify-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
                     <BrandMark
                       src={selectBlockchain.icon || '/images/default_image.png'}
                       alt={selectBlockchain.name}
@@ -300,7 +296,7 @@ const Blockchain = () => {
                     />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="font-semibold truncate">{selectBlockchain.name}</h2>
+                    <h2 className="truncate font-semibold">{selectBlockchain.name}</h2>
                     <p className="text-xs text-muted-foreground">
                       Chain ID {selectBlockchain.chainId}
                     </p>
@@ -308,14 +304,14 @@ const Blockchain = () => {
                 </div>
               </div>
 
-              <div className="px-5 py-4 flex flex-col gap-5">
+              <div className="flex flex-col gap-5 px-5 py-4">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-1.5">About</p>
-                  <p className="text-sm text-gray-700 leading-relaxed">{selectBlockchain.desc}</p>
+                  <p className="mb-1.5 text-xs font-medium text-muted-foreground">About</p>
+                  <p className="text-sm leading-relaxed text-foreground/80">{selectBlockchain.desc}</p>
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                     <Coins className="h-3.5 w-3.5" />
                     Supported coins
                   </p>
@@ -323,7 +319,7 @@ const Blockchain = () => {
                     {selectBlockchain.coins.map((coin) => (
                       <div
                         key={`${coin.chainId}-${coin.name}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-xs font-medium text-gray-700"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground/80"
                         title={coin.name}
                       >
                         <BrandMark src={coin.icon} alt={coin.name} size={16} />
@@ -339,7 +335,7 @@ const Blockchain = () => {
                       href={selectBlockchain.websiteUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-sm text-sky-600 hover:underline break-all"
+                      className="inline-flex items-center gap-2 break-all text-sm text-sky-600 hover:underline dark:text-sky-400"
                     >
                       <Globe className="h-4 w-4 shrink-0" />
                       Website
@@ -351,7 +347,7 @@ const Blockchain = () => {
                       href={selectBlockchain.explorerUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-sm text-sky-600 hover:underline break-all"
+                      className="inline-flex items-center gap-2 break-all text-sm text-sky-600 hover:underline dark:text-sky-400"
                     >
                       <ScanSearch className="h-4 w-4 shrink-0" />
                       Explorer
@@ -361,11 +357,11 @@ const Blockchain = () => {
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-2">RPC endpoints</p>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">RPC endpoints</p>
                   {selectBlockchain.rpc && selectBlockchain.rpc.length > 0 ? (
-                    <div className="rounded-xl bg-muted/70 p-3 space-y-1.5 max-h-40 overflow-y-auto">
+                    <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl bg-muted/70 p-3">
                       {selectBlockchain.rpc.map((rpc) => (
-                        <p key={rpc} className="text-xs font-mono text-gray-700 break-all">
+                        <p key={rpc} className="break-all font-mono text-xs text-foreground/80">
                           {rpc}
                         </p>
                       ))}

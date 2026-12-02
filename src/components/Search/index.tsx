@@ -9,7 +9,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import { useSnackPresistStore } from '@/lib'
+import { useSnackPresistStore, useUserPresistStore } from '@/lib'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
@@ -17,6 +17,7 @@ import { useSearchTyped } from '@/hooks/queries/useSearch'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
+import ContactSellerButton from '@/components/Chat/ContactSellerButton'
 
 type Tab = 'products' | 'profiles'
 
@@ -38,6 +39,7 @@ const Search = () => {
       setSnackOpen: state.setSnackOpen,
     }))
   )
+  const { uuid: myUuid } = useUserPresistStore(useShallow((s) => ({ uuid: s.uuid })))
 
   const [inputValue, setInputValue] = useState(q)
   const [tab, setTab] = useState<Tab>(initialTab)
@@ -264,36 +266,44 @@ const Search = () => {
       {!loading && tab === 'profiles' && profiles.length > 0 && (
         <div>
           {profiles.map((p) => (
-            <button
+            <div
               key={p.uuid}
-              type="button"
-              onClick={() => void router.push(`/profile/${p.username}`)}
-              className="-mx-2 flex w-full items-center gap-4 rounded-xl border-b border-border px-2 py-4 text-left transition-colors hover:bg-muted/50"
+              className="-mx-2 flex w-full items-center gap-3 rounded-xl border-b border-border px-2 py-4 transition-colors hover:bg-muted/50"
             >
-              {p.avatar_url ? (
-                <RemoteImage
-                  src={GetAbosolutePathByRelative(p.avatar_url, 'avatar')}
-                  alt=""
-                  width={56}
-                  height={56}
-                  className="h-14 w-14 shrink-0 rounded-full border border-border object-cover"
-                />
-              ) : (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-muted">
-                  <UserRound className="h-5 w-5 text-muted-foreground" />
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => void router.push(`/profile/${p.username}`)}
+                className="flex min-w-0 flex-1 items-center gap-4 text-left"
+              >
+                {p.avatar_url ? (
+                  <RemoteImage
+                    src={GetAbosolutePathByRelative(p.avatar_url, 'avatar')}
+                    alt=""
+                    width={56}
+                    height={56}
+                    className="h-14 w-14 shrink-0 rounded-full border border-border object-cover"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-muted">
+                    <UserRound className="h-5 w-5 text-muted-foreground" />
+                  </div>
+                )}
 
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-medium text-foreground">{p.username}</p>
-                <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
-                  <span>@{p.username}</span>
-                  {p.bio && <span className="truncate">{p.bio}</span>}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-base font-medium text-foreground">{p.username}</p>
+                  <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
+                    <span>@{p.username}</span>
+                    {p.bio && <span className="truncate">{p.bio}</span>}
+                  </div>
                 </div>
-              </div>
 
-              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-            </button>
+                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+              </button>
+
+              {p.uuid !== myUuid ? (
+                <ContactSellerButton peerUuid={p.uuid} label="Message" className="shrink-0" />
+              ) : null}
+            </div>
           ))}
         </div>
       )}

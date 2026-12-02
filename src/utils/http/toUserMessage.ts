@@ -40,9 +40,9 @@ const EXACT: Record<string, string> = {
   'transaction not successful': "That transaction isn't confirmed on-chain yet.",
   'order state has changed, please refresh and try again':
     'This order changed. Refresh the page and try again.',
-  'shipping already confirmed': 'Receipt was already confirmed.',
+  'shipping already confirmed': 'This step was already completed.',
   'payment not confirmed yet': 'Payment still needs to be confirmed first.',
-  'shipping not confirmed yet': 'Receipt still needs to be confirmed first.',
+  'shipping not confirmed yet': 'Payment confirmation is still processing. Please try again.',
   'order already confirmed': 'This order is already complete.',
   'not support the coin': "This cryptocurrency isn't supported here.",
   'not support the address': "That wallet address isn't valid for this network.",
@@ -71,6 +71,10 @@ const EXACT: Record<string, string> = {
   'username already exists': 'That username is already taken.',
   'invalid story status': 'Invalid story status.',
   'invalid product status': 'Invalid product status.',
+  'invalid support category': 'Please choose a valid support category.',
+  'message is too short': 'Please add a bit more detail to your message.',
+  'only virtual products are supported':
+    'DeShop only supports digital products. Physical goods are not available.',
   'invalid inventory policy type': 'Invalid inventory setting.',
   'invalid value type': 'Invalid value.',
   'field is required': 'Please fill in all required fields.',
@@ -90,7 +94,11 @@ const EXACT: Record<string, string> = {
   'each option needs both a name and comma-separated values':
     'Each option needs both a name and comma-separated values.',
   'each option needs at least one value': 'Each option needs at least one value.',
-  'discounts cannot exceed price': 'Discounts cannot exceed price.',
+  'discounts cannot exceed price': 'Discount cannot exceed the selling price.',
+  'discounts cannot be negative': 'Discount cannot be negative.',
+  'discounts is invalid': 'Please enter a valid discount amount.',
+  'tip cannot be negative': 'Service fee cannot be negative.',
+  'tip is invalid': 'Please enter a valid service fee.',
   'tax amount must be greater than 0': 'Tax amount must be greater than 0.',
   'compare-at price is invalid': 'Compare-at price is invalid.',
 

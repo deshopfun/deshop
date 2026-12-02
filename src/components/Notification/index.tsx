@@ -15,30 +15,23 @@ import {
   Eye,
   Loader2,
   Package,
-  Server,
   Settings,
   ShoppingBag,
-  Sparkles,
   UserRound,
-  CalendarDays,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
 import { useMarkNotificationSeen, useNotifications } from '@/hooks/queries/useNotifications'
 import { useUserSetting } from '@/hooks/queries/useUserSetting'
-import { getSiteOrigin } from '@/utils/seo'
 import { toStoryDate } from '@/utils/storyTime'
 import Link from 'next/link'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const TYPE_ICONS: Record<string, typeof Bell> = {
-  version: Sparkles,
   account: UserRound,
   product: Package,
   payment: CreditCard,
   order: ShoppingBag,
-  daily: CalendarDays,
-  server: Server,
 }
 
 function formatRelativeTime(timestamp: number): string {
@@ -111,15 +104,12 @@ const Notification = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notificationsQuery.isError])
 
-  const notifications: NotificationType[] = useMemo(() => {
-    const origin = getSiteOrigin()
-    return (
-      notificationsQuery.data?.map((item: NotificationType) => ({
-        ...item,
-        url: item.url?.startsWith('http') ? item.url : origin + (item.url || ''),
-      })) || []
-    )
-  }, [notificationsQuery.data])
+  // Keep API-relative paths (e.g. /order/123) so local/dev does not jump to production.
+  // Absolute http(s) URLs from the API are left as-is for navigateTo.
+  const notifications: NotificationType[] = useMemo(
+    () => notificationsQuery.data ?? [],
+    [notificationsQuery.data]
+  )
 
   const onClickSeen = async (kind: string, id?: number, silent = false) => {
     try {

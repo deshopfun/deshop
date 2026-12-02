@@ -28,7 +28,8 @@ export function useSubmitReport() {
   return useMutation({
     mutationFn: async (payload: {
       report_type: string
-      bind_id: number
+      bind_id?: number
+      uuid?: string
       select: string
       detail: string
     }) => {

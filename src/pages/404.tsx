@@ -6,7 +6,7 @@ import { SiteLogo } from '@/components/Logo/SiteLogo';
 const Custom404 = () => {
   return (
     <>
-      <MetaTags title="Not found" />
+      <MetaTags title="Not found" noIndex />
       <div className="container mx-auto mt-20">
         <SiteLogo />
 

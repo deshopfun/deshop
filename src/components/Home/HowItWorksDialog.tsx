@@ -6,9 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  PackageCheck,
   Search,
   ShoppingBag,
-  Store,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -17,32 +17,32 @@ const HOW_IT_WORKS_STEPS = [
     id: 1,
     title: '1. Discover products',
     description:
-      'Browse trending items or search by category. Find digital goods, opensource tools, and more from creators worldwide.',
+      'Browse the market or search by name and type. Open any listing to compare options, pricing, and stock — no wallet needed to look around.',
     icon: Search,
     accent: 'bg-sky-500',
   },
   {
     id: 2,
-    title: '2. Choose & add to cart',
+    title: '2. Choose & check out',
     description:
-      'Select options like color or size, set the quantity, then add to cart or buy instantly. Stock updates in real time.',
+      'Pick the variant you want, set quantity, then add to cart or buy now. Sign in with email at checkout — funds never pass through DeShop.',
     icon: ShoppingBag,
     accent: 'bg-emerald-500',
   },
   {
     id: 3,
-    title: '3. Pay with crypto',
+    title: '3. Pay on-chain',
     description:
-      'Checkout securely using cryptocurrency. Your payment is recorded on-chain so every transfer is transparent and verifiable.',
+      'Choose a chain and coin the seller accepts, then send crypto to their payout address within the payment window. You can paste a tx id if needed.',
     icon: CreditCard,
     accent: 'bg-violet-500',
   },
   {
     id: 4,
-    title: '4. Confirm & complete',
+    title: '4. Order completed',
     description:
-      'The order is only marked complete after the on-chain transaction is confirmed and both buyer and seller mutually confirm. This protects both sides.',
-    icon: Store,
+      'Digital goods need no shipping. After the seller confirms payment, they complete the order — you can rate the listing when it is done.',
+    icon: PackageCheck,
     accent: 'bg-amber-500',
   },
 ]

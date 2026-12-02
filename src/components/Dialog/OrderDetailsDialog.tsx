@@ -220,14 +220,14 @@ export default function OrderDetailsDialog({
               ) : null}
               {money(order.total_tip, order.currency) ? (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Tip</span>
+                  <span className="text-muted-foreground">Service fee</span>
                   <span>{money(order.total_tip, order.currency)}</span>
                 </div>
               ) : null}
               {money(order.total_discounts, order.currency) ? (
                 <div className="flex justify-between text-emerald-600">
-                  <span>Discounts</span>
-                  <span>-{money(order.total_discounts, order.currency)}</span>
+                  <span>Discount</span>
+                  <span>−{money(order.total_discounts, order.currency)}</span>
                 </div>
               ) : null}
               <div className="flex justify-between border-t border-dashed border-border pt-2 text-base font-semibold">
@@ -244,11 +244,6 @@ export default function OrderDetailsDialog({
               label="Payment"
               done={progress.paymentDone}
               text={progress.paymentDone ? 'Confirmed' : paymentExpired ? 'Expired' : 'Pending'}
-            />
-            <StatusChip
-              label="Receipt"
-              done={progress.receiptDone}
-              text={progress.receiptDone ? 'Confirmed' : 'Pending'}
             />
             <StatusChip
               label="Order"

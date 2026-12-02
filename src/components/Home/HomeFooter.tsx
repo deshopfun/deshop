@@ -120,7 +120,7 @@ const HomeFooter = () => {
                 </span>
               </Link>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-                Decentralized marketplace for open source products — list, sell, and get paid
+                Marketplace for digital products with crypto checkout — list, sell, and settle
                 wallet to wallet.
               </p>
             </div>
@@ -260,9 +260,10 @@ const HomeFooter = () => {
           </div>
 
           <p className="mt-5 max-w-4xl text-[11px] leading-relaxed text-muted-foreground/90">
-            DESHOP is a marketplace for digital and physical products with crypto checkout.
-            Transactions may require on-chain confirmation and mutual confirmation between buyer and
-            seller before an order is marked complete. Trading and payments involve risk. See our{' '}
+            DESHOP is a marketplace for digital products with crypto checkout. Orders typically
+            require on-chain payment, seller payment confirmation, and seller completion before
+            they are marked done — no physical shipping. Trading and payments involve risk. See
+            our{' '}
             <Link
               href="/docs/terms-and-conditions"
               className="underline underline-offset-2 hover:text-foreground"

@@ -22,8 +22,9 @@ import {
   Compass,
   PackageOpen,
 } from 'lucide-react'
-import Decimal from 'decimal.js'
 import { GetAbosolutePathByRelative } from '@/utils/image'
+import { calcLineAmounts, sumLineAmounts } from '@/utils/pricing'
+import { variantAllowsOversell, variantMaxQuantity } from '@/utils/productForm'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { CartSkuInfo } from '@/utils/types'
 import { useShallow } from 'zustand/react/shallow'
@@ -74,7 +75,10 @@ const Cart = () => {
       const lines: MergedLine[] = c.variant.map((v) => {
         const sku = skuMap[`${v.productId}|${v.option}`]
         const isUnavailable = !sku || sku.product_status !== 'active'
-        const exceedsStock = !!sku && v.quantity > sku.inventory_quantity
+        const exceedsStock =
+          !!sku &&
+          v.quantity > sku.inventory_quantity &&
+          !variantAllowsOversell(sku.inventory_policy)
         return { ...v, sku, isUnavailable, exceedsStock }
       })
       const firstSku = lines.find((l) => l.sku)?.sku
@@ -93,12 +97,19 @@ const Cart = () => {
     [cart]
   )
 
-  const countGroupTotal = (group: MergedGroup): Decimal => {
-    return group.lines.reduce((sum, line) => {
-      if (!line.sku || line.isUnavailable) return sum
-      const price = new Decimal(line.sku.price || '0')
-      return sum.plus(price.times(line.quantity))
-    }, new Decimal(0))
+  const countGroupTotal = (group: MergedGroup) => {
+    return sumLineAmounts(
+      group.lines
+        .filter((line) => line.sku && !line.isUnavailable)
+        .map((line) => ({
+          price: line.sku!.price,
+          tax: line.sku!.tax,
+          tip: line.sku!.tip,
+          discounts: line.sku!.discounts,
+          taxable: line.sku!.taxable,
+          quantity: line.quantity,
+        }))
+    ).total
   }
 
   const hasIssues = (group: MergedGroup) =>
@@ -108,12 +119,12 @@ const Cart = () => {
     const digits = raw.replace(/\D/g, '')
     if (digits === '') return
     const num = Number(digits)
-    const max = line.sku?.inventory_quantity ?? num
+    const max = variantMaxQuantity(line.sku)
     updateQuantity(uuid, line.productId, line.option, Math.min(max, num))
   }
 
   const handleQuantityBlur = (uuid: string, line: MergedLine) => {
-    const max = line.sku?.inventory_quantity ?? line.quantity
+    const max = variantMaxQuantity(line.sku)
     if (!line.quantity || line.quantity < 1) {
       updateQuantity(uuid, line.productId, line.option, 1)
     } else if (line.quantity > max) {
@@ -241,12 +252,31 @@ const Cart = () => {
                               {line.sku?.title ?? line.snapshotTitle ?? 'Unknown product'}
                             </p>
                           </button>
-                          {line.sku && !line.isUnavailable && (
-                            <p className="shrink-0 text-base font-bold text-foreground">
-                              {CURRENCYS.find((c) => c.name === line.sku!.currency)?.code}
-                              {line.sku.price}
-                            </p>
-                          )}
+                          {line.sku && !line.isUnavailable && (() => {
+                            const code = CURRENCYS.find((c) => c.name === line.sku!.currency)?.code
+                            const lineTotal = calcLineAmounts({
+                              price: line.sku!.price,
+                              tax: line.sku!.tax,
+                              tip: line.sku!.tip,
+                              discounts: line.sku!.discounts,
+                              taxable: line.sku!.taxable,
+                              quantity: line.quantity,
+                            }).total
+                            return (
+                              <div className="shrink-0 text-right">
+                                <p className="text-base font-bold text-foreground">
+                                  {code}
+                                  {lineTotal.toString()}
+                                </p>
+                                {line.quantity > 1 ? (
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {code}
+                                    {line.sku!.price} each
+                                  </p>
+                                ) : null}
+                              </div>
+                            )
+                          })()}
                         </div>
 
                         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -255,6 +285,11 @@ const Cart = () => {
                               {opt.trim()}
                             </Badge>
                           ))}
+                          {line.sku && !line.isUnavailable ? (
+                            <Badge variant="secondary" className="border-border">
+                              Digital
+                            </Badge>
+                          ) : null}
                         </div>
 
                         {line.isUnavailable && (
@@ -305,17 +340,14 @@ const Cart = () => {
                               className="h-9 w-9 rounded-xl"
                               disabled={
                                 line.isUnavailable ||
-                                (!!line.sku && line.quantity >= line.sku.inventory_quantity)
+                                (!!line.sku && line.quantity >= variantMaxQuantity(line.sku))
                               }
                               onClick={() =>
                                 updateQuantity(
                                   group.uuid,
                                   line.productId,
                                   line.option,
-                                  Math.min(
-                                    line.sku?.inventory_quantity ?? line.quantity + 1,
-                                    line.quantity + 1
-                                  )
+                                  Math.min(variantMaxQuantity(line.sku), line.quantity + 1)
                                 )
                               }
                             >
@@ -386,8 +418,8 @@ const Cart = () => {
                 ))}
                 <Separator />
                 <p className="text-center text-xs leading-relaxed text-muted-foreground">
-                  Each seller is checked out separately. Shipping, tax, tip and discounts are
-                  finalized at checkout.
+                  Totals include tax, service fee, and discount when set. Each seller is checked out
+                  separately.
                 </p>
               </CardContent>
             </Card>

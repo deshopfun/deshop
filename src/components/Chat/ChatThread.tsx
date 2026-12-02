@@ -1,16 +1,44 @@
+import { useRef, useState } from 'react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import type { Conversation, ConversationMessage } from '@/utils/types'
+import { isFlagOnline } from '@/utils/chatNavigate'
+import MessageContent from './MessageContent'
+import ReportUserDialog from './ReportUserDialog'
 import {
   AlertCircle,
   ArrowLeft,
+  Ban,
   Check,
   CheckCheck,
+  Flag,
+  ImagePlus,
+  Loader2,
   MessageCircle,
+  MoreVertical,
   Send,
   SquarePen,
+  UserPlus,
+  UserMinus,
 } from 'lucide-react'
 import { RefObject } from 'react'
 import { cn } from '@/lib/utils'
@@ -24,10 +52,17 @@ type Props = {
   onDraftChange: (value: string) => void
   onKeyDown: (e: React.KeyboardEvent) => void
   onSend: () => void
+  onSendImage: (file: File) => void
   onRetryMessage: (message: ConversationMessage) => void
   onBackToList: () => void
   onOpenProfile: (username: string) => void
   onOpenNewChat: () => void
+  onToggleFollow: () => void
+  onToggleBlock: () => void
+  followPending?: boolean
+  blockPending?: boolean
+  imageUploading?: boolean
+  peerTyping?: boolean
   scrollRef: RefObject<HTMLDivElement | null>
   loading?: boolean
 }
@@ -40,26 +75,37 @@ export default function ChatThread({
   onDraftChange,
   onKeyDown,
   onSend,
+  onSendImage,
   onRetryMessage,
   onBackToList,
   onOpenProfile,
   onOpenNewChat,
+  onToggleFollow,
+  onToggleBlock,
+  followPending = false,
+  blockPending = false,
+  imageUploading = false,
+  peerTyping = false,
   scrollRef,
   loading = false,
 }: Props) {
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [blockConfirmOpen, setBlockConfirmOpen] = useState(false)
+
   if (!selected) {
     return (
-      <div className="flex-1 flex items-center justify-center text-center p-12">
+      <div className="flex flex-1 items-center justify-center p-12 text-center">
         <div className="max-w-xs">
-          <div className="mx-auto w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
-            <MessageCircle className="w-8 h-8 text-muted-foreground" />
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <MessageCircle className="h-8 w-8 text-muted-foreground" />
           </div>
-          <p className="font-medium mb-1">Select a conversation</p>
-          <p className="text-sm text-muted-foreground mb-4">
-            Choose someone from the list, or start a new chat with someone you follow
+          <p className="mb-1 font-medium">Select a conversation</p>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Choose someone from the list, search people, or message a seller from a product page.
           </p>
           <Button size="sm" variant="outline" onClick={onOpenNewChat} className="gap-1.5">
-            <SquarePen className="w-3.5 h-3.5" />
+            <SquarePen className="h-3.5 w-3.5" />
             New chat
           </Button>
         </div>
@@ -67,22 +113,29 @@ export default function ChatThread({
     )
   }
 
+  const online = isFlagOnline(selected.peer_online)
+  const following = isFlagOnline(selected.peer_following)
+
   return (
     <>
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0 bg-card">
+      <div className="flex shrink-0 items-center gap-3 border-b border-border bg-card px-4 py-3">
         <Button variant="ghost" size="icon" className="md:hidden" onClick={onBackToList}>
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div className="relative shrink-0">
-          <Avatar className="w-9 h-9">
+        <button
+          type="button"
+          className="relative shrink-0"
+          onClick={() => onOpenProfile(selected.peer_username)}
+        >
+          <Avatar className="h-9 w-9">
             <AvatarImage src={GetAbosolutePathByRelative(selected.peer_avatar_url, 'avatar')} />
             <AvatarFallback>{selected.peer_username.slice(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
-          {selected.peer_online && (
-            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-background rounded-full" />
-          )}
-        </div>
-        <div className="min-w-0">
+          {online ? (
+            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-500" />
+          ) : null}
+        </button>
+        <div className="min-w-0 flex-1">
           <button
             type="button"
             onClick={() => onOpenProfile(selected.peer_username)}
@@ -91,14 +144,60 @@ export default function ChatThread({
             {selected.peer_username}
           </button>
           <p className="text-xs text-muted-foreground">
-            {selected.peer_online ? 'Online' : 'Offline'}
+            {peerTyping ? 'Typing…' : online ? 'Online' : 'Offline'}
           </p>
         </div>
+
+        <Button
+          size="sm"
+          variant={following ? 'outline' : 'default'}
+          className="hidden h-8 gap-1.5 rounded-xl sm:inline-flex"
+          disabled={followPending}
+          onClick={onToggleFollow}
+        >
+          {following ? <UserMinus className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
+          {following ? 'Following' : 'Follow'}
+        </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Chat actions">
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem className="sm:hidden" onClick={onToggleFollow} disabled={followPending}>
+              {following ? (
+                <>
+                  <UserMinus className="mr-2 h-4 w-4" /> Unfollow
+                </>
+              ) : (
+                <>
+                  <UserPlus className="mr-2 h-4 w-4" /> Follow
+                </>
+              )}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onOpenProfile(selected.peer_username)}>
+              View profile
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setReportOpen(true)}>
+              <Flag className="mr-2 h-4 w-4" /> Report
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onClick={() => setBlockConfirmOpen(true)}
+              disabled={blockPending}
+            >
+              <Ban className="mr-2 h-4 w-4" /> Block user
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {loading && messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center gap-3 px-4">
+          <div className="flex h-full flex-col items-center justify-center gap-3 px-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
@@ -110,15 +209,15 @@ export default function ChatThread({
             ))}
           </div>
         ) : messages.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-center">
+          <div className="flex h-full items-center justify-center text-center">
             <div className="max-w-xs">
-              <Avatar className="w-16 h-16 mx-auto mb-4">
+              <Avatar className="mx-auto mb-4 h-16 w-16">
                 <AvatarImage src={GetAbosolutePathByRelative(selected.peer_avatar_url, 'avatar')} />
                 <AvatarFallback>{selected.peer_username.slice(0, 2).toUpperCase()}</AvatarFallback>
               </Avatar>
-              <p className="font-medium mb-1">{selected.peer_username}</p>
+              <p className="mb-1 font-medium">{selected.peer_username}</p>
               <p className="text-sm text-muted-foreground">
-                This is the start of your conversation. Say hi 👋
+                This is the start of your conversation. Say hi.
               </p>
             </div>
           </div>
@@ -128,25 +227,40 @@ export default function ChatThread({
               const isMe = m.sender_uuid === uuid
               const prevSameSender = idx > 0 && messages[idx - 1].sender_uuid === m.sender_uuid
               const isFailed = isMe && m.message_status === 'failed'
+              const isImage = m.content_type === 'image'
 
               return (
-                <div key={idx} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[70%] ${prevSameSender ? 'mt-1' : 'mt-2'}`}>
+                <div key={`${m.message_id}-${m.client_message_id}-${idx}`} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[75%] ${prevSameSender ? 'mt-1' : 'mt-2'}`}>
                     <div
-                      className={`px-4 py-2 rounded-2xl text-sm ${
+                      className={cn(
+                        'text-sm',
+                        isImage
+                          ? 'overflow-hidden rounded-2xl'
+                          : 'rounded-2xl px-4 py-2',
                         isFailed
                           ? 'bg-destructive/10 text-destructive rounded-br-md'
                           : isMe
-                            ? 'bg-primary text-primary-foreground rounded-br-md'
-                            : 'bg-muted rounded-bl-md'
-                      }`}
+                            ? isImage
+                              ? ''
+                              : 'rounded-br-md bg-sky-500 text-white'
+                            : isImage
+                              ? ''
+                              : 'rounded-bl-md bg-muted'
+                      )}
                     >
-                      {m.content}
+                      <MessageContent
+                        content={m.content}
+                        contentType={m.content_type}
+                        inverse={isMe && !isImage && !isFailed}
+                      />
                     </div>
                     <div
-                      className={`flex items-center gap-1 mt-1 text-xs ${
-                        isFailed ? 'text-destructive' : 'text-muted-foreground'
-                      } ${isMe ? 'justify-end' : 'justify-start'}`}
+                      className={cn(
+                        'mt-1 flex items-center gap-1 text-xs',
+                        isFailed ? 'text-destructive' : 'text-muted-foreground',
+                        isMe ? 'justify-end' : 'justify-start'
+                      )}
                     >
                       {isFailed ? (
                         <button
@@ -154,22 +268,24 @@ export default function ChatThread({
                           onClick={() => onRetryMessage(m)}
                           className="flex items-center gap-1 hover:underline"
                         >
-                          <AlertCircle className="w-3 h-3" />
-                          Failed to send · Tap to retry
+                          <AlertCircle className="h-3 w-3" />
+                          Failed · Tap to retry
                         </button>
                       ) : (
                         <>
                           <span>{formatTime(m.create_time)}</span>
-                          {isMe &&
-                            (m.message_status === 'sending' ? (
-                              <Check className="w-3 h-3" />
+                          {isMe ? (
+                            m.message_status === 'sending' ? (
+                              <Check className="h-3 w-3" />
                             ) : (
                               <CheckCheck
-                                className={`w-3 h-3 ${
-                                  m.message_status === 'read' ? 'text-primary' : ''
-                                }`}
+                                className={cn(
+                                  'h-3 w-3',
+                                  m.message_status === 'read' ? 'text-sky-500' : ''
+                                )}
                               />
-                            ))}
+                            )
+                          ) : null}
                         </>
                       )}
                     </div>
@@ -177,29 +293,91 @@ export default function ChatThread({
                 </div>
               )
             })}
+            {peerTyping ? (
+              <p className="pl-1 text-xs text-muted-foreground">
+                {selected.peer_username} is typing…
+              </p>
+            ) : null}
           </div>
         )}
       </div>
 
-      <div className="p-3 border-t border-border shrink-0 bg-card">
+      <div className="shrink-0 border-t border-border bg-card p-3">
         <div className="flex items-end gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) onSendImage(file)
+            }}
+          />
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-10 w-10 shrink-0 rounded-full"
+            disabled={imageUploading}
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Send image"
+          >
+            {imageUploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ImagePlus className="h-4 w-4" />
+            )}
+          </Button>
           <Input
             value={draft}
             onChange={(e) => onDraftChange(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Type a message"
-            className="flex-1 rounded-full h-10 px-4 bg-background"
+            className="h-10 flex-1 rounded-full bg-background px-4"
           />
           <Button
             size="icon"
-            className="rounded-full h-10 w-10 shrink-0 bg-sky-500 hover:bg-sky-600 text-white"
+            className="h-10 w-10 shrink-0 rounded-full bg-sky-500 text-white hover:bg-sky-600"
             onClick={onSend}
-            disabled={!draft.trim()}
+            disabled={!draft.trim() || imageUploading}
           >
-            <Send className="w-4 h-4" />
+            <Send className="h-4 w-4" />
           </Button>
         </div>
       </div>
+
+      <ReportUserDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        peerUuid={selected.peer_uuid}
+        peerUsername={selected.peer_username}
+      />
+
+      <AlertDialog open={blockConfirmOpen} onOpenChange={setBlockConfirmOpen}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Block @{selected.peer_username}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You won&apos;t be able to message each other. You can unblock them later from New
+              message → Blocked.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl bg-destructive hover:bg-destructive/90"
+              onClick={() => {
+                onToggleBlock()
+                setBlockConfirmOpen(false)
+              }}
+            >
+              Block
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

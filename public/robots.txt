@@ -4,7 +4,16 @@ Allow: /
 Disallow: /cart
 Disallow: /checkout
 Disallow: /login
+Disallow: /register
+Disallow: /confirm
+Disallow: /forgot-password
 Disallow: /manage
 Disallow: /notification
+Disallow: /chat
+Disallow: /create
+Disallow: /collect
+Disallow: /order
+Disallow: /payment
+Disallow: /report
 
 Sitemap: https://deshop.space/sitemap.xml

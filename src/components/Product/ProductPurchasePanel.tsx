@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { ProductOptionType, ProductVariantType } from '@/utils/types'
-import { splitOptionValues, variantMaxQuantity } from '@/utils/productForm'
+import { splitOptionValues, variantAllowsOversell, variantMaxQuantity } from '@/utils/productForm'
 import { useOwnerEdit } from './OwnerEditContext'
 import { Layers, Minus, PackageX, Plus, ShoppingCart, Zap } from 'lucide-react'
 
@@ -109,7 +109,7 @@ export default function ProductPurchasePanel({
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-semibold text-foreground">Quantity</span>
                 <span className="text-xs text-muted-foreground">
-                  {currentProductVariant?.inventory_policy === 'true' && stock <= 0
+                  {variantAllowsOversell(currentProductVariant?.inventory_policy) && stock <= 0
                     ? 'Overselling allowed'
                     : `${stock.toLocaleString()} in stock`}
                 </span>

@@ -4,7 +4,6 @@ import BlockchainDialog from '@/components/Dialog/BlockchainDialog'
 import ConfirmOrderDialog from '@/components/Dialog/ConfirmOrderDialog'
 import ConfirmPaymentDialog from '@/components/Dialog/ConfirmPaymentDialog'
 import ConfirmRefundDialog from '@/components/Dialog/ConfirmRefundDialog'
-import ConfirmShippingDialog from '@/components/Dialog/ConfirmShippingDialog'
 import DeleteOrderDialog from '@/components/Dialog/DeleteOrderDialog'
 import OrderDetailsDialog from '@/components/Dialog/OrderDetailsDialog'
 import OrderRatingDialog from '@/components/Dialog/OrderRatingDialog'
@@ -35,7 +34,6 @@ import {
   Trash2,
   ShoppingCart,
   CheckCircle2,
-  Package,
   Search,
   Clock3,
   Hash,
@@ -110,7 +108,6 @@ const ManageOrder = () => {
 
   const [openBlockchainDialog, setOpenBlockchainDialog] = useState(false)
   const [openConfirmPaymentDialog, setOpenConfirmPaymentDialog] = useState(false)
-  const [openConfirmShippingDialog, setOpenConfirmShippingDialog] = useState(false)
   const [openConfirmDialog, setOpenConfirmDialog] = useState(false)
   const [openOrderDetailsDialog, setOpenOrderDetailsDialog] = useState(false)
   const [openPostOrderRateDialog, setPostOpenOrderRateDialog] = useState(false)
@@ -475,19 +472,28 @@ const ManageOrder = () => {
                     <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-[1.2fr_0.8fr]">
                       <div className="flex flex-col gap-1">
                         {[
-                          { label: 'Subtotal', value: item.sub_total_price },
-                          { label: 'Tax', value: item.total_tax },
-                          { label: 'Tip', value: item.total_tip },
-                          { label: 'Discounts', value: item.total_discounts },
+                          { label: 'Subtotal', value: item.sub_total_price, kind: 'add' as const },
+                          { label: 'Tax', value: item.total_tax, kind: 'add' as const },
+                          { label: 'Service fee', value: item.total_tip, kind: 'add' as const },
+                          {
+                            label: 'Discount',
+                            value: item.total_discounts,
+                            kind: 'discount' as const,
+                          },
                         ]
                           .filter(({ value }) => Number(value) > 0)
-                          .map(({ label, value }) => (
+                          .map(({ label, value, kind }) => (
                             <div
                               key={label}
-                              className="flex justify-between text-sm text-muted-foreground"
+                              className={
+                                kind === 'discount'
+                                  ? 'flex justify-between text-sm text-emerald-600'
+                                  : 'flex justify-between text-sm text-muted-foreground'
+                              }
                             >
                               <span>{label}</span>
                               <span>
+                                {kind === 'discount' ? '−' : ''}
                                 {value} {item.currency}
                               </span>
                             </div>
@@ -576,24 +582,6 @@ const ManageOrder = () => {
                               }
                             >
                               <CreditCard className="h-3.5 w-3.5" /> Go to pay
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="h-8 justify-start gap-1.5 bg-sky-500 text-xs text-white hover:bg-sky-600 disabled:opacity-40"
-                              disabled={!progress.paymentDone || progress.receiptDone || isClosed}
-                              onClick={() =>
-                                runAction(
-                                  progress.paymentDone && !progress.receiptDone && !isClosed,
-                                  !progress.paymentDone
-                                    ? 'Confirm payment first'
-                                    : progress.receiptDone
-                                      ? 'Receipt already confirmed'
-                                      : 'Order is closed',
-                                  () => openDialog(item, setOpenConfirmShippingDialog)
-                                )
-                              }
-                            >
-                              <Package className="h-3.5 w-3.5" /> Confirm receipt
                             </Button>
                           </>
                         ) : (
@@ -751,7 +739,7 @@ const ManageOrder = () => {
                                 !progress.paymentDone
                                   ? 'Confirm payment first'
                                   : !progress.receiptDone
-                                    ? 'Buyer has not confirmed receipt yet'
+                                    ? 'Payment confirmation is still processing'
                                     : progress.orderDone
                                       ? 'Order already completed'
                                       : 'Order is closed',
@@ -820,13 +808,6 @@ const ManageOrder = () => {
             )}
             openDialog={openConfirmPaymentDialog}
             handleCloseDialog={refreshAndClose(setOpenConfirmPaymentDialog)}
-          />
-          <ConfirmShippingDialog
-            orderId={currentOrder.order_id}
-            confirmNumber={currentOrder.shipping_confirmed_number}
-            openDialog={openConfirmShippingDialog}
-            shipping={currentOrder.shipping}
-            handleCloseDialog={refreshAndClose(setOpenConfirmShippingDialog)}
           />
           <ConfirmOrderDialog
             orderId={currentOrder.order_id}

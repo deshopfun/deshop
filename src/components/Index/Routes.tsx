@@ -53,6 +53,8 @@ export const routes: RouteType[] = [
     path: '/',
     name: 'Home',
     title: 'Home',
+    description:
+      'List, promote, and sell crypto-native products on Deshop — Featured shelf, product stories, and wallet-to-wallet checkout.',
     Component: Home,
     enableSidebar: true,
     enableHomeHeader: true,
@@ -63,6 +65,7 @@ export const routes: RouteType[] = [
     path: '/welcome',
     name: 'Welcome',
     title: 'Welcome',
+    description: 'Get started on Deshop — create your storefront and list crypto-native products.',
     Component: Welcome,
     enableSidebar: false,
     enableHomeHeader: true,
@@ -78,6 +81,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: false,
     enableHomeFooter: false,
     needLogin: false,
+    noIndex: true,
   },
   {
     path: '/register',
@@ -88,6 +92,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: false,
     enableHomeFooter: false,
     needLogin: false,
+    noIndex: true,
   },
   {
     path: '/confirm',
@@ -98,6 +103,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: false,
     enableHomeFooter: false,
     needLogin: false,
+    noIndex: true,
   },
   {
     path: '/forgot-password',
@@ -108,11 +114,13 @@ export const routes: RouteType[] = [
     enableHomeHeader: false,
     enableHomeFooter: false,
     needLogin: false,
+    noIndex: true,
   },
   {
     path: '/explore',
     name: 'Explore',
     title: 'Explore',
+    description: 'Browse featured and trending products across the Deshop marketplace.',
     Component: Explore,
     enableSidebar: true,
     enableHomeHeader: true,
@@ -123,6 +131,7 @@ export const routes: RouteType[] = [
     path: '/live',
     name: 'Live',
     title: 'Live',
+    description: 'Follow live marketplace activity and recent trades on Deshop.',
     Component: Live,
     enableSidebar: true,
     enableHomeHeader: true,
@@ -138,6 +147,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: true,
+    noIndex: true,
   },
   {
     path: '/chat',
@@ -148,11 +158,13 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: true,
+    noIndex: true,
   },
   {
     path: '/profile/[id]',
     name: 'Profile',
     title: 'Profile',
+    description: 'Seller profile, products, and marketplace stats on Deshop.',
     Component: ProfileDetails,
     enableSidebar: true,
     enableHomeHeader: true,
@@ -162,7 +174,8 @@ export const routes: RouteType[] = [
   {
     path: '/support',
     name: 'Support',
-    title: 'Support',
+    title: 'Help Center',
+    description: 'Get help with orders, payments, wallets, and selling on Deshop.',
     Component: Support,
     enableSidebar: true,
     enableHomeHeader: true,
@@ -178,6 +191,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: true,
+    noIndex: true,
   },
   {
     path: '/products/[id]',
@@ -199,6 +213,7 @@ export const routes: RouteType[] = [
     enableHomeFooter: true,
     // Local cart is guest-friendly; require login at /checkout instead.
     needLogin: false,
+    noIndex: true,
   },
   {
     path: '/checkout',
@@ -209,6 +224,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: true,
+    noIndex: true,
   },
   {
     path: '/checkout/[id]',
@@ -219,6 +235,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: true,
+    noIndex: true,
   },
   {
     path: '/payment/[id]',
@@ -230,6 +247,7 @@ export const routes: RouteType[] = [
     enableHomeFooter: true,
     // Public payment link: guests can view/pay; coin switch stays buyer/seller-only in UI.
     needLogin: false,
+    noIndex: true,
   },
   {
     path: '/collect',
@@ -240,6 +258,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: true,
+    noIndex: true,
   },
   {
     path: '/order/[id]',
@@ -250,6 +269,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: false,
+    noIndex: true,
   },
   {
     path: '/manage',
@@ -260,6 +280,7 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: true,
+    noIndex: true,
   },
   {
     path: '/manage/[id]',
@@ -270,11 +291,13 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: true,
+    noIndex: true,
   },
   {
     path: '/docs/fees',
     name: 'Fees',
     title: 'Fees',
+    description: 'Deshop marketplace fees and pricing details.',
     Component: DocsFees,
     enableSidebar: true,
     enableHomeHeader: true,
@@ -285,6 +308,7 @@ export const routes: RouteType[] = [
     path: '/docs/privacy-policy',
     name: 'Privacy policy',
     title: 'Privacy policy',
+    description: 'How Deshop collects, uses, and protects your data.',
     Component: DocsPrivacyPolicy,
     enableSidebar: true,
     enableHomeHeader: true,
@@ -295,6 +319,7 @@ export const routes: RouteType[] = [
     path: '/docs/terms-and-conditions',
     name: 'Terms and conditions',
     title: 'Terms and conditions',
+    description: 'Terms of use for buying and selling on Deshop.',
     Component: DocsTermsAndConditions,
     enableSidebar: true,
     enableHomeHeader: true,
@@ -310,11 +335,13 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: true,
+    noIndex: true,
   },
   {
     path: '/blockchain',
     name: 'Blockchain',
     title: 'Blockchain',
+    description: 'Track recent on-chain orders and network sync status across supported chains.',
     Component: Blockchain,
     enableSidebar: true,
     enableHomeHeader: true,
@@ -325,6 +352,7 @@ export const routes: RouteType[] = [
     path: '/search',
     name: 'Search',
     title: 'Search',
+    description: 'Search products and sellers on the Deshop marketplace.',
     Component: Search,
     enableSidebar: true,
     enableHomeHeader: true,

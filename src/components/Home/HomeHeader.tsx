@@ -3,6 +3,7 @@ import HomeSearch from '@/components/Home/HomeSearch'
 import HowItWorksDialog from '@/components/Home/HowItWorksDialog'
 import { useCartPresistStore, useUserPresistStore } from '@/lib'
 import { useEffect, useState } from 'react'
+import { useChatUnreadTotal } from '@/hooks/queries/useChat'
 import { OmitMiddleString } from '@/utils/strings'
 import { useUserSetting } from '@/hooks/queries/useUserSetting'
 import { Button } from '@/components/ui/button'
@@ -31,6 +32,10 @@ import {
   Diamond,
   X,
   Menu,
+  MessageCircleMore,
+  Bell,
+  ArrowLeftRight,
+  LayoutDashboard,
 } from 'lucide-react'
 import { SiteLogo } from '@/components/Logo/SiteLogo'
 import {
@@ -84,6 +89,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
   const avatarUrl = userSettingQuery.data?.avatar_url
   const username = userSettingQuery.data?.username
   const collectNumber = userSettingQuery.data?.collects?.length ?? 0
+  const { unreadTotal: chatUnreadTotal } = useChatUnreadTotal(isLogin)
 
   const onClickLogout = async () => {
     resetUser()
@@ -113,11 +119,18 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn(ICON_BTN, 'lg:hidden')}
-                aria-label="Open menu"
+                className={cn(ICON_BTN, 'relative lg:hidden')}
+                aria-label={
+                  chatUnreadTotal > 0
+                    ? `Open menu, ${chatUnreadTotal > 99 ? '99+' : chatUnreadTotal} unread chat messages`
+                    : 'Open menu'
+                }
                 onClick={onMenuClick}
               >
                 <Menu className={ICON} />
+                {chatUnreadTotal > 0 ? (
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-background" />
+                ) : null}
               </Button>
             )}
             <div className="lg:hidden">
@@ -239,7 +252,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
 
                   <DropdownMenuGroup>
                     <DropdownMenuLabel className="text-xs text-muted-foreground">
-                      Manage
+                      Account
                     </DropdownMenuLabel>
 
                     <DropdownMenuItem asChild className="py-2.5 lg:hidden">
@@ -267,6 +280,12 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
+                      <Link href={`/manage/${username}`} className="flex w-full items-center">
+                        <LayoutDashboard className="mr-2 h-4 w-4" />
+                        Manage
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
                       <Link
                         href={`/manage/${username}?tab=products`}
                         className="flex w-full items-center"
@@ -282,6 +301,15 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                       >
                         <FilePenLine className="mr-2 h-4 w-4" />
                         Orders
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link
+                        href={`/manage/${username}?tab=transactions`}
+                        className="flex w-full items-center"
+                      >
+                        <ArrowLeftRight className="mr-2 h-4 w-4" />
+                        Transactions
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
@@ -307,37 +335,42 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                   <DropdownMenuSeparator />
 
                   <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">
+                      Activity
+                    </DropdownMenuLabel>
                     <DropdownMenuItem asChild>
-                      <Link href={`/support`} className="flex w-full items-center">
-                        Support
+                      <Link href="/chat" className="flex w-full items-center">
+                        <MessageCircleMore className="mr-2 h-4 w-4" />
+                        Chat
+                        {chatUnreadTotal > 0 ? (
+                          <Badge className="ml-auto h-5 min-w-5 justify-center bg-red-500 px-1.5 text-[10px] hover:bg-red-500">
+                            {chatUnreadTotal > 99 ? '99+' : chatUnreadTotal}
+                          </Badge>
+                        ) : null}
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link
-                        href={`https://deshop.instatus.com`}
-                        className="flex w-full items-center"
-                      >
-                        Status
+                      <Link href="/notification" className="flex w-full items-center">
+                        <Bell className="mr-2 h-4 w-4" />
+                        Notifications
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href={`https://docs.deshop.space`} className="flex w-full items-center">
-                        Documentation
+                      <Link href="/collect" className="flex w-full items-center">
+                        <Heart className="mr-2 h-4 w-4" />
+                        Favorites
+                        {collectNumber > 0 ? (
+                          <Badge className="ml-auto h-5 min-w-5 justify-center bg-sky-500 px-1.5 text-[10px] hover:bg-sky-500">
+                            {collectNumber > 99 ? '99+' : collectNumber}
+                          </Badge>
+                        ) : null}
                       </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href={`/support`} className="flex w-full items-center">
-                        Help Center
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link
-                        href={`/docs/terms-and-conditions`}
-                        className="flex w-full items-center"
-                      >
-                        Terms of Use
-                      </Link>
-                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+
+                  <DropdownMenuSeparator />
+
+                  <DropdownMenuGroup>
                     <LanguageSubmenu />
                     <ThemeSubmenu />
                   </DropdownMenuGroup>

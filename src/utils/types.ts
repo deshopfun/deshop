@@ -5,11 +5,14 @@ export interface RouteType {
   path: string
   name: string
   title: string
+  description?: string
   Component: ComponentType
   enableSidebar: boolean
   enableHomeHeader: boolean
   enableHomeFooter: boolean
   needLogin: boolean
+  /** Private / transactional pages should not be indexed. */
+  noIndex?: boolean
 }
 
 export interface SearchType {
@@ -19,12 +22,26 @@ export interface SearchType {
   total_profile: number
 }
 
+export interface ProfileStatsType {
+  order_count: number
+  paid_order_count: number
+  completed_order_count: number
+  units_sold: number
+  trading_volume: string
+  completed_volume: string
+  currency: string
+  rating_count: number
+  rating_average: string
+  product_count: number
+}
+
 export interface UserType {
   profile: ProfileType
   products: ProductType[]
   followers: ProfileType[]
   followings: ProfileType[]
   wallets: WalletType[]
+  stats?: ProfileStatsType
 }
 
 export interface ProfileType {
@@ -79,6 +96,41 @@ export interface ProductType {
   story: ProductStoryType
 }
 
+export interface ProductStoryStatsType {
+  is_promote: string
+  order_count: number
+  paid_order_count: number
+  units_sold: number
+  trading_volume: string
+  currency: string
+  rating_count: number
+  rating_average: string
+  collect_count: number
+  starting_price: string
+  review_count: number
+}
+
+export interface ProductStoryCompareType {
+  featured_count: number
+  featured_avg_orders: string
+  featured_avg_rating: string
+  featured_avg_price: string
+  featured_avg_collects: string
+}
+
+export interface ProductStoryPeerType {
+  product_id: number
+  title: string
+  slug: string
+  image: string
+  starting_price: string
+  currency: string
+  order_count: number
+  rating_average: string
+  rating_count: number
+  is_promote: string
+}
+
 export interface ProductStoryType {
   user_uuid: string
   user_email: string
@@ -90,6 +142,13 @@ export interface ProductStoryType {
   product_title: string
   product_slug: string
   product_tags: string
+  product_type?: string
+  product_vendor?: string
+  product_website?: string
+  product_body_html?: string
+  product_plan_image?: string
+  product_plan_image_caption?: string
+  product_plan_image_website?: string
   title: string
   sub_title: string
   body_html: string
@@ -101,6 +160,13 @@ export interface ProductStoryType {
   create_time: number
   update_time: number
   variants: ProductVariantType[]
+  images?: ProductImageType[]
+  highlights?: ProductHighlightType[]
+  faqs?: ProductFaqType[]
+  specs?: ProductSpecType[]
+  stats?: ProductStoryStatsType
+  featured_compare?: ProductStoryCompareType
+  featured_peers?: ProductStoryPeerType[]
 }
 
 export interface ProductImageType {
@@ -168,6 +234,7 @@ export interface CartSkuInfo {
   title: string
   image: string
   price: string
+  compare_at_price?: string
   discounts: string
   taxable: string
   tax: string
@@ -176,6 +243,7 @@ export interface CartSkuInfo {
   weight_unit: string
   is_virtual: string
   inventory_quantity: number
+  inventory_policy?: string
   product_status: string
 }
 
@@ -379,6 +447,7 @@ export interface Conversation {
   peer_username: string
   peer_avatar_url: string
   peer_online: string
+  peer_following?: string
   last_message: string
   last_message_time: number
   unread_count: number
@@ -390,6 +459,7 @@ export interface ConversationMessage {
   client_message_id: string
   sender_uuid: string
   content: string
+  content_type?: string
   create_time: number
   message_status: string
   // message_status: 'sending' | 'sent' | 'read' | 'unread' | 'delete' | 'failed'

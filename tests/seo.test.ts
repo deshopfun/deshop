@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { safeJsonLd, stripUndefined, toAbsoluteUrl } from '@/utils/seo'
+import {
+  assetUrl,
+  plainTextFromHtml,
+  resolveSiteOrigin,
+  safeJsonLd,
+  stripUndefined,
+  toAbsoluteUrl,
+} from '@/utils/seo'
 
 describe('safeJsonLd', () => {
   it('escapes < to prevent script breakout', () => {
@@ -29,5 +36,32 @@ describe('toAbsoluteUrl', () => {
     expect(toAbsoluteUrl('/products/1', 'https://deshop.space')).toBe(
       'https://deshop.space/products/1'
     )
+  })
+})
+
+describe('plainTextFromHtml', () => {
+  it('strips tags and truncates', () => {
+    expect(plainTextFromHtml('<p>Hello <b>world</b></p>', 5)).toBe('Hello')
+  })
+})
+
+describe('assetUrl', () => {
+  it('prefixes relative asset paths', () => {
+    expect(assetUrl('/uploads/a.png', 'https://api.deshop.space', 'fallback')).toBe(
+      'https://api.deshop.space/uploads/a.png'
+    )
+  })
+})
+
+describe('resolveSiteOrigin', () => {
+  it('prefers request host when env is unset', () => {
+    const prev = process.env.NEXT_PUBLIC_SITE_URL
+    delete process.env.NEXT_PUBLIC_SITE_URL
+    expect(
+      resolveSiteOrigin({
+        headers: { 'x-forwarded-proto': 'https', host: 'deshop.space' },
+      })
+    ).toBe('https://deshop.space')
+    if (prev !== undefined) process.env.NEXT_PUBLIC_SITE_URL = prev
   })
 })

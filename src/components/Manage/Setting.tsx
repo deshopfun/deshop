@@ -1,8 +1,10 @@
 import { useSnackPresistStore } from '@/lib'
 import { CURRENCYS } from '@/packages/constants/currency'
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/router'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import {
   Select,
@@ -22,10 +24,15 @@ import {
   Save,
   Loader2,
   Moon,
+  LineChart,
 } from 'lucide-react'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import { useShallow } from 'zustand/react/shallow'
 import { useUpdateUserCurrency, useUserSetting } from '@/hooks/queries/useUserSetting'
+import {
+  formatPriceProvider,
+  useCryptoPriceMeta,
+} from '@/hooks/queries/useCryptoPriceMeta'
 import type { LucideIcon } from 'lucide-react'
 import ThemeToggle from '@/components/Theme/ThemeToggle'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
@@ -49,9 +56,11 @@ const InfoRow = ({
 )
 
 const ManageSetting = () => {
+  const router = useRouter()
   const [currency, setCurrency] = useState('')
   const settingQuery = useUserSetting()
   const updateCurrency = useUpdateUserCurrency()
+  const priceMetaQuery = useCryptoPriceMeta()
   const user = settingQuery.data
   const pageLoading = settingQuery.isLoading
 
@@ -99,6 +108,15 @@ const ManageSetting = () => {
 
   const currencyCode = CURRENCYS.find((c) => c.name === currency)?.code
   const saving = updateCurrency.isPending
+  const providerLabel = formatPriceProvider(priceMetaQuery.data?.source)
+  const updatedAt = Number(priceMetaQuery.data?.updated_at || 0)
+  const updatedLabel =
+    updatedAt > 0
+      ? new Date(updatedAt).toLocaleString(undefined, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        })
+      : null
 
   if (pageLoading) {
     return (
@@ -216,19 +234,61 @@ const ManageSetting = () => {
             )}
           </div>
 
-          <Button
-            className="h-11 gap-2 rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-600"
-            onClick={onSave}
-            disabled={saving}
-          >
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <>
-                <Save className="h-4 w-4" /> Save Settings
-              </>
-            )}
-          </Button>
+          <div className="rounded-xl border border-border bg-muted/40 px-3.5 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <LineChart className="h-4 w-4 text-sky-600" />
+              <span className="text-sm font-medium text-foreground">Exchange rate provider</span>
+              {priceMetaQuery.isLoading ? (
+                <Badge variant="secondary" className="border-border">
+                  Loading…
+                </Badge>
+              ) : priceMetaQuery.isError ? (
+                <Badge variant="secondary" className="border-border text-muted-foreground">
+                  Unavailable
+                </Badge>
+              ) : (
+                <Badge className="border-sky-500/20 bg-sky-500/10 text-sky-700 hover:bg-sky-500/10">
+                  {providerLabel}
+                </Badge>
+              )}
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              Checkout crypto amounts use live FX from this provider
+              {currency ? ` and are shown against ${currency}` : ''}.
+              Fallback order: CoinGecko → Binance → CoinCap.
+              {updatedLabel ? ` Last refreshed ${updatedLabel}.` : ''}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              className="h-11 flex-1 gap-2 rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-600"
+              onClick={onSave}
+              disabled={saving}
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  <Save className="h-4 w-4" /> Save Settings
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 gap-2 rounded-xl"
+              onClick={() =>
+                void router.replace({
+                  pathname: router.pathname,
+                  query: { ...router.query, tab: 'rates' },
+                })
+              }
+            >
+              <LineChart className="h-4 w-4" />
+              View rates
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

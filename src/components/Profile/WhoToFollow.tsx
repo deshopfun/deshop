@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
 import { useRecommendToFollow, useToggleFollow } from '@/hooks/queries/useFollow'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
+import ContactSellerButton from '@/components/Chat/ContactSellerButton'
 
 const SKELETON_ROWS = 3
 
@@ -121,15 +122,17 @@ const WhoToFollow = () => {
                       ) : null}
                     </div>
                   </Link>
-                  <Button
-                    size="sm"
-                    variant={isFollowing ? 'outline' : 'default'}
-                    onClick={() => onToggleFollow(u.uuid)}
-                    disabled={toggleFollow.isPending && toggleFollow.variables === u.uuid}
-                    className="shrink-0"
-                  >
-                    {isFollowing ? 'Following' : 'Follow'}
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <ContactSellerButton peerUuid={u.uuid} label="Message" size="sm" />
+                    <Button
+                      size="sm"
+                      variant={isFollowing ? 'outline' : 'default'}
+                      onClick={() => onToggleFollow(u.uuid)}
+                      disabled={toggleFollow.isPending && toggleFollow.variables === u.uuid}
+                    >
+                      {isFollowing ? 'Following' : 'Follow'}
+                    </Button>
+                  </div>
                 </div>
               )
             })}
