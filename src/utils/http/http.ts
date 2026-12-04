@@ -87,6 +87,9 @@ export class Http {
   // block
   static block = this.httpPath + '/client/block/block'
 
+  // blockchain monitoring
+  static sweep_status = this.httpPath + '/client/sweep-status'
+
   // chat
   static chat = this.httpPath + '/client/chat/chat'
   static chat_conversation = this.httpPath + '/client/chat/chat-conversation'

@@ -28,33 +28,74 @@ export {
   VOIDED_STATUSES,
 } from '@/utils/paymentStatus'
 
+export type SweepStatusInfo = {
+  openSweepBlock: boolean
+  sweepMainnet: boolean
+  enabledChainIds: number[]
+  enabled: boolean
+  message: string
+}
+
 export type OrderPaymentData = {
   order: OrderType
   blockchains: BLOCKCHAIN[]
+  /** Chains the seller supports but monitoring is currently off. */
+  unmonitoredBlockchains: BLOCKCHAIN[]
   orderClosed: boolean
   activeStep: number
+  sweep: SweepStatusInfo | null
+}
+
+async function fetchSweepStatus(): Promise<SweepStatusInfo | null> {
+  try {
+    const response = (await axios.get(Http.sweep_status)) as ApiResponse<any>
+    if (!response.result || !response.data) return null
+    const data = response.data
+    return {
+      openSweepBlock: Boolean(data.open_sweep_block ?? data.openSweepBlock),
+      sweepMainnet: Boolean(data.sweep_mainnet ?? data.sweepMainnet),
+      enabledChainIds: Array.isArray(data.enabled_chain_ids)
+        ? data.enabled_chain_ids.map((id: any) => Number(id)).filter((id: number) => id > 0)
+        : Array.isArray(data.enabledChainIds)
+          ? data.enabledChainIds.map((id: any) => Number(id)).filter((id: number) => id > 0)
+          : [],
+      enabled: Boolean(data.enabled),
+      message: String(data.message || ''),
+    }
+  } catch {
+    return null
+  }
 }
 
 export async function fetchOrderPayment(orderId: string): Promise<OrderPaymentData> {
-  const response = (await axios.get(Http.order_by_id, {
-    params: { order_id: Number(orderId) },
-  })) as ApiResponse<OrderType>
+  const [response, sweep] = await Promise.all([
+    axios.get(Http.order_by_id, {
+      params: { order_id: Number(orderId) },
+    }) as Promise<ApiResponse<OrderType>>,
+    fetchSweepStatus(),
+  ])
 
   if (!response.result) {
     throw new Error(toUserMessage(response.message, 'Failed to load order'))
   }
 
-  const newBlockchains: BLOCKCHAIN[] = BLOCKCHAINNAMES.reduce((acc: BLOCKCHAIN[], chain) => {
+  const enabledSet = new Set(sweep?.enabledChainIds ?? [])
+  const monitored: BLOCKCHAIN[] = []
+  const unmonitored: BLOCKCHAIN[] = []
+
+  for (const chain of BLOCKCHAINNAMES) {
     const wallet = response.data.wallets?.find((w) => w.chain_id === chain.chainId)
-    if (wallet?.address) {
-      const disabled = new Set(wallet.disable_coin.split(',').filter(Boolean))
-      const coins = chain.coins.filter((coin) => !disabled.has(coin.name))
-      if (coins.length > 0) {
-        acc.push({ ...chain, coins })
-      }
+    if (!wallet?.address) continue
+    const disabled = new Set(wallet.disable_coin.split(',').filter(Boolean))
+    const coins = chain.coins.filter((coin) => !disabled.has(coin.name))
+    if (coins.length === 0) continue
+    const entry = { ...chain, coins }
+    if (sweep?.openSweepBlock && enabledSet.has(chain.chainId)) {
+      monitored.push(entry)
+    } else {
+      unmonitored.push(entry)
     }
-    return acc
-  }, [])
+  }
 
   const closed =
     VOIDED_STATUSES.includes(response.data.financial_status) ||
@@ -67,9 +108,11 @@ export async function fetchOrderPayment(orderId: string): Promise<OrderPaymentDa
 
   return {
     order: response.data,
-    blockchains: newBlockchains,
+    blockchains: monitored,
+    unmonitoredBlockchains: unmonitored,
     orderClosed: closed,
     activeStep,
+    sweep,
   }
 }
 

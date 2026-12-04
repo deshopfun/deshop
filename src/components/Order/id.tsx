@@ -348,6 +348,16 @@ const OrderDetails = () => {
   const detectedTxs = listDetectedPaymentTxs(order.transactions)
   const showPaymentDetails = !!(pendingTx || activeTx || detectedTxs.length > 0)
   const showCountdown = !paymentDone && !isClosed && order.financial_status === 'pending'
+  // Only show the wallet for the chain chosen on the payment page.
+  const selectedChainId = Number(
+    (pendingTx || activeTx)?.blockchain?.chain_id ?? NaN
+  )
+  const sellerWallets = (order.wallets ?? []).filter(
+    (w) =>
+      !!w.address &&
+      Number.isFinite(selectedChainId) &&
+      Number(w.chain_id) === selectedChainId
+  )
 
   const priceRows = [
     { label: 'Subtotal', value: order.sub_total_price, kind: 'add' as const },
@@ -611,23 +621,21 @@ const OrderDetails = () => {
         </Card>
       </div>
 
-      {isParticipant && order.wallets?.some((w) => w.address) && (
+      {isParticipant && sellerWallets.length > 0 && (
         <Card className="rounded-2xl border-border bg-card">
           <CardContent className="flex flex-col gap-2 p-6">
             <SectionTitle icon={Wallet} title="Seller wallets" />
-            {order.wallets
-              .filter((w) => w.address)
-              .map((w, i) => (
-                <InfoRow key={i} label={w.chain_name || `Chain ${w.chain_id}`}>
-                  <ChainLink
-                    href={GetBlockchainAddressUrlByChainIds(
-                      w.chain_id as CHAINIDS,
-                      w.address
-                    )}
-                    label={OmitMiddleString(w.address)}
-                  />
-                </InfoRow>
-              ))}
+            {sellerWallets.map((w, i) => (
+              <InfoRow key={i} label={w.chain_name || `Chain ${w.chain_id}`}>
+                <ChainLink
+                  href={GetBlockchainAddressUrlByChainIds(
+                    w.chain_id as CHAINIDS,
+                    w.address
+                  )}
+                  label={OmitMiddleString(w.address)}
+                />
+              </InfoRow>
+            ))}
           </CardContent>
         </Card>
       )}

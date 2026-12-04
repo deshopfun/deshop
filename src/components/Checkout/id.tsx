@@ -3,7 +3,10 @@ import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { CURRENCYS } from '@/packages/constants/currency'
-import { AlertCircle, Loader2, Package, ShoppingBag, ShieldCheck, ArrowLeft } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Loader2, Package, ShoppingBag, ShieldCheck, ArrowLeft } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import axios from '@/utils/http/axios'
+import { Http } from '@/utils/http/http'
 import { calcLineAmounts, SERVICE_FEE_LABEL, sumLineAmounts } from '@/utils/pricing'
 import { variantAllowsOversell } from '@/utils/productForm'
 import { Button } from '@/components/ui/button'
@@ -33,6 +36,8 @@ const CheckoutDetails = () => {
   const [lines, setLines] = useState<MergedLine[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [sweepEnabled, setSweepEnabled] = useState<boolean | null>(null)
+  const [sweepMessage, setSweepMessage] = useState('')
   const createOrder = useCreateOrder()
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore((s) => s)
@@ -98,9 +103,43 @@ const CheckoutDetails = () => {
   const isVirtualOrder = true
   const itemCount = lines.reduce((sum, l) => sum + l.quantity, 0)
 
+  useEffect(() => {
+    let cancelled = false
+    const loadSweep = async () => {
+      try {
+        const response: any = await axios.get(Http.sweep_status)
+        if (cancelled) return
+        if (response.result && response.data) {
+          setSweepEnabled(Boolean(response.data.enabled))
+          setSweepMessage(String(response.data.message || ''))
+        } else {
+          setSweepEnabled(false)
+          setSweepMessage(
+            response.message ||
+              'Blockchain payment monitoring is unavailable. Checkout is blocked until monitoring can be confirmed.'
+          )
+        }
+      } catch {
+        if (cancelled) return
+        setSweepEnabled(false)
+        setSweepMessage('Could not verify blockchain payment monitoring status.')
+      }
+    }
+    void loadSweep()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   const onClickPayNow = async () => {
     if (!getIsLogin?.()) return showError('Please sign in to continue')
     if (lines.length === 0) return showError('Cart is empty')
+    if (sweepEnabled === false) {
+      return showError(
+        sweepMessage ||
+          'Blockchain payment monitoring is not enabled. Incoming payments cannot be detected, so checkout is blocked.'
+      )
+    }
 
     try {
       const fresh = await fetchAndMerge()
@@ -368,11 +407,21 @@ const CheckoutDetails = () => {
           </Card>
 
           <div className="space-y-3">
+            {sweepEnabled === false && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Payment monitoring unavailable</AlertTitle>
+                <AlertDescription>
+                  {sweepMessage ||
+                    'Block scanning is not enabled. Incoming on-chain payments cannot be detected, so orders cannot be created until monitoring is turned on.'}
+                </AlertDescription>
+              </Alert>
+            )}
             <Button
               size="lg"
               className="h-12 w-full rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-base shadow-md shadow-sky-500/20 transition-all"
               onClick={onClickPayNow}
-              disabled={createOrder.isPending || hasBlockingIssues}
+              disabled={createOrder.isPending || hasBlockingIssues || sweepEnabled === false}
             >
               {createOrder.isPending ? (
                 <>

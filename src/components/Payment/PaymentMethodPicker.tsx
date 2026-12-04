@@ -1,12 +1,15 @@
 import Image from 'next/image'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react'
 import type { BLOCKCHAIN } from '@/packages/constants'
 import { cn } from '@/lib/utils'
 
 type Props = {
   blockchains: BLOCKCHAIN[]
+  unmonitoredBlockchains?: BLOCKCHAIN[]
+  monitoringMessage?: string
   expandedChain: string | null
   onToggleChain: (name: string | null) => void
   onSelectCoin: (chainId: number, coin: string) => void
@@ -14,17 +17,36 @@ type Props = {
 
 export default function PaymentMethodPicker({
   blockchains,
+  unmonitoredBlockchains = [],
+  monitoringMessage,
   expandedChain,
   onToggleChain,
   onSelectCoin,
 }: Props) {
   if (!blockchains.length) {
     return (
-      <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
-        <p className="text-sm font-medium text-foreground">No payment methods available</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          The seller has not enabled any crypto checkout options for this order.
-        </p>
+      <div className="space-y-3">
+        <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+          <p className="text-sm font-medium text-foreground">No payment methods available</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {unmonitoredBlockchains.length > 0
+              ? 'Blockchain payment monitoring is not enabled for the seller’s available chains, so checkout cannot start.'
+              : 'The seller has not enabled any crypto checkout options for this order.'}
+          </p>
+        </div>
+        {unmonitoredBlockchains.length > 0 && (
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Payment monitoring unavailable</AlertTitle>
+            <AlertDescription>
+              {monitoringMessage ||
+                'Block scanning is not enabled for these networks. Incoming payments cannot be detected until monitoring is turned on.'}
+              <span className="mt-2 block text-xs">
+                Unavailable: {unmonitoredBlockchains.map((c) => c.name).join(', ')}
+              </span>
+            </AlertDescription>
+          </Alert>
+        )}
       </div>
     )
   }
@@ -87,6 +109,20 @@ export default function PaymentMethodPicker({
           </Card>
         )
       })}
+
+      {unmonitoredBlockchains.length > 0 && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Some chains are not monitored</AlertTitle>
+          <AlertDescription>
+            {monitoringMessage ||
+              'These networks are not currently scanned for payments, so they cannot be used for checkout.'}
+            <span className="mt-2 block text-xs">
+              Unavailable: {unmonitoredBlockchains.map((c) => c.name).join(', ')}
+            </span>
+          </AlertDescription>
+        </Alert>
+      )}
     </div>
   )
 }

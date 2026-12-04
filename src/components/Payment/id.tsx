@@ -82,6 +82,8 @@ const PaymentDetails = () => {
   const pasteTx = usePastePaymentTxId(id)
   const order = orderQuery.data?.order
   const blockchains = orderQuery.data?.blockchains ?? []
+  const unmonitoredBlockchains = orderQuery.data?.unmonitoredBlockchains ?? []
+  const sweep = orderQuery.data?.sweep
   const orderClosed = orderQuery.data?.orderClosed ?? false
   const loadError = orderQuery.isError
 
@@ -428,6 +430,8 @@ const PaymentDetails = () => {
             )}
             <PaymentMethodPicker
               blockchains={blockchains}
+              unmonitoredBlockchains={unmonitoredBlockchains}
+              monitoringMessage={sweep?.message}
               expandedChain={expandedChain}
               onToggleChain={setExpandedChain}
               onSelectCoin={onClickBlockchain}

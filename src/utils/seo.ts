@@ -29,6 +29,11 @@ export function getSiteOrigin(): string {
   return SITE_URL || 'https://deshop.space'
 }
 
+function headerValue(value: string | string[] | undefined): string | undefined {
+  if (Array.isArray(value)) return value[0]
+  return value
+}
+
 /** SSR origin from env, then request host headers, then production default. */
 export function resolveSiteOrigin(req?: {
   headers?: Record<string, string | string[] | undefined>
@@ -38,14 +43,10 @@ export function resolveSiteOrigin(req?: {
 
   const headers = req?.headers
   if (headers) {
-    const forwardedProto = headers['x-forwarded-proto']
-    const proto = (Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto)
+    const proto = headerValue(headers['x-forwarded-proto'])?.split(',')[0]?.trim()
+    const host = headerValue(headers['x-forwarded-host'] || headers.host)
       ?.split(',')[0]
       ?.trim()
-    const forwardedHost = headers['x-forwarded-host']
-    const hostHeader =
-      (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || headers.host
-    const host = hostHeader?.split(',')[0]?.trim()
     if (host) return `${proto || 'https'}://${host}`
   }
 
