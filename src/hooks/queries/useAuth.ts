@@ -18,16 +18,38 @@ export function useRequestLoginCode() {
   })
 }
 
+export type LoginByCodeResult = {
+  auth?: string
+  uuid?: string
+  email?: string
+  requires_2fa?: boolean
+  pending_token?: string
+}
+
 export function useLoginByCode() {
   return useMutation({
     mutationFn: async (payload: { email: string; code: string }) => {
-      const response = (await axios.post(Http.login_by_code, payload)) as ApiResponse<{
-        auth: string
-        uuid: string
-      }>
+      const response = (await axios.post(Http.login_by_code, payload)) as ApiResponse<LoginByCodeResult>
       if (!response.result || !response.data) {
         throw new Error(
           toUserMessage(response.message, "Couldn't sign in. Please check your code.")
+        )
+      }
+      return response.data
+    },
+  })
+}
+
+export function useLogin2FA() {
+  return useMutation({
+    mutationFn: async (payload: { pending_token: string; code: string }) => {
+      const response = (await axios.post(Http.login_2fa, payload)) as ApiResponse<{
+        auth: string
+        uuid: string
+      }>
+      if (!response.result || !response.data?.auth || !response.data?.uuid) {
+        throw new Error(
+          toUserMessage(response.message, "Couldn't verify authenticator code.")
         )
       }
       return response.data

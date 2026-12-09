@@ -2,7 +2,7 @@ import { PRODUCT_TYPE } from '@/packages/constants'
 import { useMemo, useRef, useState } from 'react'
 import { GetAbosolutePathByRelative, GetImgSrcByProductType } from '@/utils/image'
 import { useRouter } from 'next/router'
-import { CURRENCYS } from '@/packages/constants/currency'
+import DisplayMoney from '@/components/Currency/DisplayMoney'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -16,6 +16,7 @@ import {
   ImageOff,
   Loader2,
   PackageOpen,
+  Star,
 } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -347,6 +348,16 @@ const Explore = () => {
                           {item.title}
                         </p>
 
+                        {Number(item.rating_count) > 0 ? (
+                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                            <span className="font-semibold tabular-nums text-foreground">
+                              {item.rating_average || '0.0'}
+                            </span>
+                            <span>({item.rating_count})</span>
+                          </div>
+                        ) : null}
+
                         {item.is_promote === 'true' ? (
                           plainBody ? (
                             <p className="line-clamp-3 text-sm text-muted-foreground">{plainBody}</p>
@@ -360,8 +371,10 @@ const Explore = () => {
                               </p>
                               <div className="mt-1 flex items-center justify-between">
                                 <p className="text-base font-bold text-red-500">
-                                  {CURRENCYS.find((c) => c.name === item.currency)?.code}
-                                  {item.variants[0].price}
+                                  <DisplayMoney
+                                    amount={item.variants[0].price}
+                                    fromCurrency={item.currency}
+                                  />
                                 </p>
                                 <p className="text-xs text-muted-foreground">
                                   {item.variants[0].inventory_quantity} in stock

@@ -26,6 +26,9 @@ export interface ProfileStatsType {
   order_count: number
   paid_order_count: number
   completed_order_count: number
+  refunded_order_count?: number
+  fulfillment_rate?: string
+  refund_rate?: string
   units_sold: number
   trading_volume: string
   completed_volume: string
@@ -60,6 +63,7 @@ export interface ProfileType {
   linkedin: string
   website: string
   create_time: number
+  has_authenticator?: boolean
 }
 
 export interface ProductType {
@@ -81,6 +85,9 @@ export interface ProductType {
   plan_image: string
   plan_image_caption: string
   plan_image_website: string
+  delivery_mode?: string
+  delivery_type?: string
+  delivery_config?: string
   currency: string
   product_status: string
   collect_status: string
@@ -93,6 +100,9 @@ export interface ProductType {
   options: ProductOptionType[]
   variants: ProductVariantType[]
   ratings: RatingType[]
+  rating_average?: string
+  rating_count?: number
+  rating_histogram?: number[]
   story: ProductStoryType
 }
 
@@ -247,6 +257,14 @@ export interface CartSkuInfo {
   product_status: string
 }
 
+export interface OrderEventType {
+  event_type: string
+  actor_role: 'buyer' | 'seller' | 'system' | string
+  message: string
+  meta: string
+  create_time: number
+}
+
 export interface OrderType {
   order_id: number
   customer_uuid: string
@@ -283,12 +301,36 @@ export interface OrderType {
   payment_timeout_ms?: number
   /** Buyer submitted a refund request (non-custodial notice). */
   refund_requested?: string
+  delivered_at?: number
+  delivery_type?: string
+  delivery_note?: string
+  delivery_url?: string
+  delivery_codes?: string[]
+  delivery_file?: {
+    file_id: number
+    file_name: string
+    file_size: number
+    download_count: number
+    max_downloads: number
+  }
+  buyer_received_at?: number
+  refund_status?: '' | 'requested' | 'refunded' | 'declined'
+  refund_reason_type?: string
+  refund_tx_hash?: string
+  refund_note?: string
+  refund_requested_at?: number
+  refund_resolved_at?: number
+  events?: OrderEventType[]
   items: OrderItemType[]
   ratings: RatingType[]
   wallets: WalletType[]
   transactions: TransactionType[]
   shipping: AddressType
   detect_transaction: string
+  paid_crypto_amount?: string
+  remaining_crypto_amount?: string
+  /** Seller has an enabled Lightning backend (BTC_LN). */
+  lightning_enabled?: string
 }
 
 export interface OrderItemType {
@@ -301,11 +343,19 @@ export interface OrderItemType {
   image: string
 }
 
+export interface WalletAddressType {
+  address_id: number
+  address: string
+  label: string
+  is_default: string
+}
+
 export interface WalletType {
   chain_id: number
   chain_name: string
   address: string
   disable_coin: string
+  addresses?: WalletAddressType[]
 }
 
 export interface TransactionType {
@@ -333,6 +383,22 @@ export interface BlockchainType {
   block_timestamp: number
   confirmations?: number
   required_confirmations?: number
+  /** BOLT11 invoice for BTC_LN pending payments. */
+  payment_request?: string
+  payment_hash?: string
+  expire_time?: number
+}
+
+export interface WalletLightningType {
+  kind: string
+  server: string
+  enabled: string
+  has_macaroon: string
+  has_cert: string
+  has_access_token: string
+  has_rune?: string
+  wallet_id_hint?: string
+  configured: string
 }
 
 export interface BlockchainOrderType {
@@ -392,6 +458,16 @@ export interface CollectType {
   title: string
   description: string
   image_srcs: string[]
+}
+
+export interface BrowseHistoryType {
+  product_id: number
+  slug: string
+  title: string
+  description: string
+  image_srcs: string[]
+  view_count: number
+  viewed_at: number
 }
 
 export interface RatingType {

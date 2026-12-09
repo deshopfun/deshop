@@ -8,6 +8,7 @@ import type {
   ProductType,
   TransactionType,
   UserType,
+  WalletLightningType,
   WalletType,
 } from '@/utils/types'
 import type { CHAINIDS } from '@/packages/constants'
@@ -16,6 +17,7 @@ import { toUserMessage } from '@/utils/http/toUserMessage'
 export const manageKeys = {
   products: ['manage', 'products'] as const,
   wallets: ['manage', 'wallets'] as const,
+  lightning: ['manage', 'lightning'] as const,
   orders: (kind: string) => ['manage', 'orders', kind] as const,
   addresses: (kind: string) => ['manage', 'addresses', kind] as const,
   transactions: ['manage', 'transactions'] as const,
@@ -42,6 +44,72 @@ export function useManageWallets(enabled = true) {
       const response = (await axios.get(Http.wallet)) as ApiResponse<WalletType[]>
       if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load wallets'))
       return response.data ?? []
+    },
+  })
+}
+
+export function useManageLightning(enabled = true) {
+  return useQuery({
+    queryKey: manageKeys.lightning,
+    enabled,
+    queryFn: async () => {
+      const response = (await axios.get(Http.wallet_lightning)) as ApiResponse<WalletLightningType>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Failed to load lightning wallet'))
+      }
+      return (
+        response.data ?? {
+          kind: '',
+          server: '',
+          enabled: 'false',
+          has_macaroon: 'false',
+          has_cert: 'false',
+          has_access_token: 'false',
+          configured: 'false',
+        }
+      )
+    },
+  })
+}
+
+export function useUpsertLightning() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      kind: string
+      server: string
+      macaroon?: string
+      cert_thumbprint?: string
+      access_token?: string
+      rune?: string
+      wallet_id?: string
+      enabled?: boolean
+      test_only?: boolean
+    }) => {
+      const response = (await axios.put(Http.wallet_lightning, payload)) as ApiResponse<WalletLightningType>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Failed to save lightning wallet'))
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: manageKeys.lightning })
+    },
+  })
+}
+
+export function useSetLightningEnabled() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const response = (await axios.put(Http.wallet_lightning_enabled, { enabled })) as ApiResponse<unknown>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Failed to update lightning status'))
+      }
+      return response
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: manageKeys.lightning })
     },
   })
 }
@@ -121,12 +189,74 @@ export function useUpdateWalletCoin() {
 export function useBindWalletAddress() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: { chain_id: CHAINIDS; address: string }) => {
+    mutationFn: async (payload: { chain_id: CHAINIDS; address: string; label?: string }) => {
       const response = (await axios.put(Http.wallet, {
         handle: 'true',
         ...payload,
       })) as ApiResponse<unknown>
       if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to bind address'))
+      return response
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+    },
+  })
+}
+
+export function useCreateWalletAddress() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      chain_id: CHAINIDS
+      address: string
+      label?: string
+      is_default?: string
+    }) => {
+      const response = (await axios.post(Http.wallet_address, payload)) as ApiResponse<{
+        address_id: number
+      }>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Failed to add receive address'))
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+    },
+  })
+}
+
+export function useUpdateWalletAddress() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      address_id: number
+      address?: string
+      label?: string
+      is_default?: string
+    }) => {
+      const response = (await axios.put(Http.wallet_address, payload)) as ApiResponse<unknown>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Failed to update receive address'))
+      }
+      return response
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+    },
+  })
+}
+
+export function useDeleteWalletAddress() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { address_id: number }) => {
+      const response = (await axios.delete(Http.wallet_address, {
+        data: payload,
+      })) as ApiResponse<unknown>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Failed to delete receive address'))
+      }
       return response
     },
     onSuccess: () => {

@@ -1,4 +1,4 @@
-import { useSnackPresistStore } from '@/lib'
+import { useSnackPresistStore, useUserPresistStore } from '@/lib'
 import { CURRENCYS } from '@/packages/constants/currency'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
@@ -35,6 +35,7 @@ import {
 } from '@/hooks/queries/useCryptoPriceMeta'
 import type { LucideIcon } from 'lucide-react'
 import ThemeToggle from '@/components/Theme/ThemeToggle'
+import AuthenticatorCard from '@/components/Manage/AuthenticatorCard'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const InfoRow = ({
@@ -60,6 +61,7 @@ const ManageSetting = () => {
   const [currency, setCurrency] = useState('')
   const settingQuery = useUserSetting()
   const updateCurrency = useUpdateUserCurrency()
+  const setStoreDisplayCurrency = useUserPresistStore((s) => s.setDisplayCurrency)
   const priceMetaQuery = useCryptoPriceMeta()
   const user = settingQuery.data
   const pageLoading = settingQuery.isLoading
@@ -100,6 +102,7 @@ const ManageSetting = () => {
     if (!currency) return showError('Please select a currency')
     try {
       await updateCurrency.mutateAsync(currency)
+      setStoreDisplayCurrency(currency)
       showSuccess('Settings saved successfully')
     } catch (e) {
       showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
@@ -179,6 +182,8 @@ const ManageSetting = () => {
         </CardContent>
       </Card>
 
+      <AuthenticatorCard enabled={Boolean(user?.has_authenticator)} />
+
       <Card className="rounded-2xl border-border shadow-sm">
         <CardContent className="flex flex-col gap-4 p-6">
           <div className="flex items-center gap-2.5">
@@ -204,7 +209,10 @@ const ManageSetting = () => {
             </div>
             <div>
               <h4 className="text-sm font-semibold text-foreground">Currency Preference</h4>
-              <p className="text-xs text-muted-foreground">Set your preferred display currency</p>
+              <p className="text-xs text-muted-foreground">
+                Preferred fiat for browsing (display only). Each product&apos;s listing currency is
+                set in the Variants editor; checkout settles in that listing currency.
+              </p>
             </div>
           </div>
 

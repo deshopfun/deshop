@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge'
 import {
   ShoppingCart,
   Heart,
+  History,
   Plus,
   User,
   Settings,
@@ -364,6 +365,12 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                             {collectNumber > 99 ? '99+' : collectNumber}
                           </Badge>
                         ) : null}
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/history" className="flex w-full items-center">
+                        <History className="mr-2 h-4 w-4" />
+                        History
                       </Link>
                     </DropdownMenuItem>
                   </DropdownMenuGroup>

@@ -81,8 +81,31 @@ export default function PostOrderRateDialog({
   const onClickPost = async () => {
     if (!orderId || ratings.length === 0) return
 
+    const incomplete = ratings.find(
+      (item) =>
+        !item.rating_number ||
+        item.rating_number < 1 ||
+        item.rating_number > 5 ||
+        !String(item.rating_body || '').trim() ||
+        !String(item.option || '').trim()
+    )
+    if (incomplete) {
+      setSnackSeverity('error')
+      setSnackMessage('Please rate every item with stars and a short review text')
+      setSnackOpen(true)
+      return
+    }
+
     try {
-      await submitRating.mutateAsync({ order_id: orderId, ratings })
+      await submitRating.mutateAsync({
+        order_id: orderId,
+        ratings: ratings.map((item) => ({
+          option: String(item.option).trim(),
+          rating_number: Number(item.rating_number),
+          rating_body: String(item.rating_body || '').trim(),
+          rating_image: item.rating_image || undefined,
+        })),
+      })
       setSnackSeverity('success')
       setSnackMessage('Rating posted successfully')
       setSnackOpen(true)
@@ -100,7 +123,13 @@ export default function PostOrderRateDialog({
   }, [orderItems])
 
   useEffect(() => {
-    const count = ratings.filter((item) => item.rating_number && item.rating_number > 0).length
+    const count = ratings.filter(
+      (item) =>
+        item.rating_number &&
+        item.rating_number >= 1 &&
+        item.rating_number <= 5 &&
+        String(item.rating_body || '').trim()
+    ).length
     setCountRating(count)
   }, [ratings])
 
@@ -205,7 +234,9 @@ export default function PostOrderRateDialog({
                 </div>
 
                 <div>
-                  <p className="text-sm font-medium mb-2">Write a Review</p>
+                  <p className="text-sm font-medium mb-2">
+                    Write a Review <span className="text-destructive">*</span>
+                  </p>
                   <Textarea
                     rows={4}
                     placeholder="What did you like or dislike? Help others make better decisions..."
@@ -228,8 +259,11 @@ export default function PostOrderRateDialog({
           <Button variant="outline" onClick={handleCloseDialog}>
             Cancel
           </Button>
-          <Button onClick={onClickPost} disabled={countRating === 0}>
-            Post Ratings
+          <Button
+            onClick={onClickPost}
+            disabled={countRating === 0 || countRating < ratings.length || submitRating.isPending}
+          >
+            {submitRating.isPending ? 'Posting…' : 'Post Ratings'}
           </Button>
         </DialogFooter>
       </DialogContent>

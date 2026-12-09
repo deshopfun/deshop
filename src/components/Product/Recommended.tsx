@@ -1,7 +1,7 @@
 import { useRouter } from 'next/router'
 import { useEffect, useMemo } from 'react'
 import { useSnackPresistStore } from '@/lib'
-import { CURRENCYS } from '@/packages/constants/currency'
+import DisplayMoney from '@/components/Currency/DisplayMoney'
 import { PRODUCT_TYPE } from '@/packages/constants'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -117,8 +117,10 @@ const Recommended = ({ productType, excludeId, pageSize = PAGE_SIZE_DEFAULT }: P
                       <p className="text-xs text-muted-foreground">{item.variants[0].option}</p>
                       <div className="flex items-center justify-between mt-1">
                         <p className="font-bold text-red-500 text-base">
-                          {CURRENCYS.find((c) => c.name === item.currency)?.code}
-                          {item.variants[0].price}
+                          <DisplayMoney
+                            amount={item.variants[0].price}
+                            fromCurrency={item.currency}
+                          />
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {item.variants[0].inventory_quantity} in stock

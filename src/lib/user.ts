@@ -8,6 +8,8 @@ interface UserPersistState {
   isLogin: boolean
   userTheme: 'auto' | 'light' | 'dark'
   userLanguage: string
+  /** Preferred fiat for price display (also synced to account settings when logged in). */
+  displayCurrency: string
   showProgress: boolean
   sidebarCollapsed: boolean
 }
@@ -23,6 +25,8 @@ interface UserPersistAction {
   getUserTheme: () => string
   setUserLanguage: (userLanguage: string) => void
   getUserLanguage: () => string
+  setDisplayCurrency: (displayCurrency: string) => void
+  getDisplayCurrency: () => string
   setShowProgress: (showProgress: boolean) => void
   getShowProgress: () => boolean
   setSidebarCollapsed: (sidebarCollapsed: boolean) => void
@@ -37,6 +41,7 @@ const initialUserState: UserPersistState = {
   isLogin: false,
   userTheme: 'auto',
   userLanguage: 'en',
+  displayCurrency: 'USD',
   showProgress: false,
   sidebarCollapsed: false,
 }
@@ -56,6 +61,9 @@ export const useUserPresistStore = create(
       getUserTheme: () => get().userTheme,
       setUserLanguage: (value) => set(() => ({ userLanguage: value })),
       getUserLanguage: () => get().userLanguage,
+      setDisplayCurrency: (value) =>
+        set(() => ({ displayCurrency: String(value || 'USD').toUpperCase() || 'USD' })),
+      getDisplayCurrency: () => get().displayCurrency || 'USD',
       setShowProgress: (value) => set(() => ({ showProgress: value })),
       getShowProgress: () => get().showProgress,
       setSidebarCollapsed: (value) => set(() => ({ sidebarCollapsed: value })),

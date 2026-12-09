@@ -2,18 +2,18 @@ import { useRouter } from 'next/router'
 import { useCartPresistStore, useSnackPresistStore, useUserPresistStore } from '@/lib'
 import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { COLLECT_TYPE } from '@/packages/constants'
 import { marked } from 'marked'
 import { ProductType, ProductVariantType } from '@/utils/types'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
-import { CURRENCYS } from '@/packages/constants/currency'
 import Decimal from 'decimal.js'
 import { useShallow } from 'zustand/react/shallow'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/queryClient'
 import type { ApiResponse } from '@/utils/http/types'
 import { useToggleCollect } from '@/hooks/queries/useCollect'
+import { useRecordBrowseHistory } from '@/hooks/queries/useBrowseHistory'
 import { goProtected } from '@/utils/authRoute'
 import { getErrorMessage, toUserMessage } from '@/utils/http/toUserMessage'
 import {
@@ -54,6 +54,7 @@ export function useProductDetails(id: string, routerReady: boolean) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const toggleCollect = useToggleCollect()
+  const recordBrowseHistory = useRecordBrowseHistory()
 
   const [openRatingsDialog, setOpenRatingsDialog] = useState(false)
   const [openRefundPolicy, setOpenRefundPolicy] = useState(false)
@@ -125,7 +126,19 @@ export function useProductDetails(id: string, routerReady: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productQuery.isError, productQuery.error])
 
-  const currencyCode = CURRENCYS.find((c) => c.name === product?.currency)?.code ?? ''
+  // Silently record product views for signed-in users (browsing history).
+  const recordedProductIdRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (!isLogin || !product?.product_id) return
+    const pid = Number(product.product_id)
+    if (!pid || recordedProductIdRef.current === pid) return
+    recordedProductIdRef.current = pid
+    void recordBrowseHistory.mutateAsync(pid).catch(() => {
+      // non-blocking — allow retry on next mount if this failed
+      if (recordedProductIdRef.current === pid) recordedProductIdRef.current = null
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLogin, product?.product_id])
 
   // Default-select first trimmed option values once product options load.
   useEffect(() => {
@@ -277,12 +290,15 @@ export function useProductDetails(id: string, routerReady: boolean) {
     }
   }
 
-  const avgRating = product?.ratings?.length
-    ? product.ratings
-        .reduce((s, r) => s.plus(new Decimal(r.number ?? 0)), new Decimal(0))
-        .dividedBy(product.ratings.length)
-        .toFixed(1)
-    : '0.0'
+  const avgRating =
+    product?.rating_average && String(product.rating_average).trim() !== ''
+      ? String(product.rating_average)
+      : product?.ratings?.length
+        ? product.ratings
+            .reduce((s, r) => s.plus(new Decimal(r.number ?? 0)), new Decimal(0))
+            .dividedBy(product.ratings.length)
+            .toFixed(1)
+        : '0.0'
 
   const highlights = (
     product?.highlights?.length
@@ -331,7 +347,6 @@ export function useProductDetails(id: string, routerReady: boolean) {
     setLightboxImages,
     uuid,
     isLogin,
-    currencyCode,
     avgRating,
     highlights,
     onClickAddToCart,

@@ -2,7 +2,7 @@ import { useSnackPresistStore } from '@/lib'
 import { CHAINIDS } from '@/packages/constants'
 import { useEffect, useState } from 'react'
 import { FindChainNamesByChainids } from '@/utils/web3'
-import { useBindWalletAddress } from '@/hooks/queries/useManage'
+import { useCreateWalletAddress, useUpdateWalletAddress } from '@/hooks/queries/useManage'
 import {
   Dialog,
   DialogContent,
@@ -13,26 +13,39 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Link2, Loader2, Wallet } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface DialogType {
   chain: CHAINIDS
+  addressId?: number
   address?: string
+  label?: string
+  isDefault?: boolean
+  /** When true, create a new address instead of replacing the default via legacy bind. */
+  mode?: 'create' | 'edit'
   openDialog: boolean
   handleCloseDialog: () => Promise<void>
 }
 
 export default function BindAddressDialog({
   chain,
+  addressId,
   address: propsAddress,
+  label: propsLabel,
+  isDefault: propsIsDefault,
+  mode = 'create',
   openDialog,
   handleCloseDialog,
 }: DialogType) {
   const [address, setAddress] = useState('')
-  const bindWallet = useBindWalletAddress()
-  const loading = bindWallet.isPending
+  const [label, setLabel] = useState('')
+  const [asDefault, setAsDefault] = useState(true)
+  const createAddress = useCreateWalletAddress()
+  const updateAddress = useUpdateWalletAddress()
+  const loading = createAddress.isPending || updateAddress.isPending
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
     useShallow((state) => ({
@@ -52,17 +65,21 @@ export default function BindAddressDialog({
     setSnackOpen(true)
   }
 
-  // Reset whenever the dialog opens for a chain/address so prior edits never leak.
   useEffect(() => {
     if (openDialog) {
       setAddress((propsAddress || '').trim())
+      setLabel((propsLabel || '').trim())
+      setAsDefault(propsIsDefault ?? mode === 'create')
       return
     }
     setAddress('')
-  }, [openDialog, propsAddress, chain])
+    setLabel('')
+    setAsDefault(true)
+  }, [openDialog, propsAddress, propsLabel, propsIsDefault, mode, chain])
 
   const handleClose = async () => {
     setAddress('')
+    setLabel('')
     await handleCloseDialog()
   }
 
@@ -73,10 +90,26 @@ export default function BindAddressDialog({
       return
     }
     try {
-      await bindWallet.mutateAsync({ chain_id: chain, address: trimmed })
+      if (mode === 'edit' && addressId) {
+        await updateAddress.mutateAsync({
+          address_id: addressId,
+          address: trimmed,
+          label: label.trim(),
+          is_default: asDefault ? 'true' : undefined,
+        })
+        showSuccess('Receive address updated')
+      } else {
+        await createAddress.mutateAsync({
+          chain_id: chain,
+          address: trimmed,
+          label: label.trim() || undefined,
+          is_default: asDefault ? 'true' : 'false',
+        })
+        showSuccess('Receive address added')
+      }
       setAddress('')
+      setLabel('')
       await handleCloseDialog()
-      showSuccess('Address bound successfully')
     } catch (e) {
       showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
     }
@@ -84,6 +117,7 @@ export default function BindAddressDialog({
 
   const chainName = FindChainNamesByChainids(chain)
   const canSave = address.trim().length > 0 && !loading
+  const title = mode === 'edit' ? 'Edit Receive Address' : 'Add Receive Address'
 
   return (
     <Dialog
@@ -98,10 +132,10 @@ export default function BindAddressDialog({
             <Wallet className="h-7 w-7 text-white" />
           </div>
           <DialogHeader>
-            <DialogTitle className="text-white text-xl font-bold">Bind Address</DialogTitle>
+            <DialogTitle className="text-white text-xl font-bold">{title}</DialogTitle>
           </DialogHeader>
           <p className="text-white/80 text-sm">
-            Link your wallet address to receive payments on {chainName}
+            Link a wallet address to receive payments on {chainName}
           </p>
         </div>
 
@@ -111,6 +145,18 @@ export default function BindAddressDialog({
             <span className="text-sm text-sky-700 dark:text-sky-300">
               Network: <span className="font-semibold">{chainName}</span>
             </span>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="label">Label</Label>
+            <Input
+              id="label"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="e.g. Hot wallet, Cold storage"
+              maxLength={64}
+              autoComplete="off"
+            />
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -128,9 +174,18 @@ export default function BindAddressDialog({
               spellCheck={false}
             />
             <p className="text-xs text-muted-foreground">
-              Make sure this address is correct. Payments will be sent directly to it, and the
-              address will be registered for payment scanning.
+              Payments are sent directly to this address. It will be registered for payment scanning.
             </p>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">Default receive address</p>
+              <p className="text-xs text-muted-foreground">
+                Buyers pay to the default address for this chain
+              </p>
+            </div>
+            <Switch checked={asDefault} onCheckedChange={setAsDefault} disabled={loading} />
           </div>
         </div>
 

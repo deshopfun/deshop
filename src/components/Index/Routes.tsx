@@ -43,6 +43,7 @@ const Checkout = lazyPage(() => import('@/components/Checkout'))
 const CheckoutDetails = lazyPage(() => import('@/components/Checkout/id'))
 const PaymentDetails = lazyPage(() => import('@/components/Payment/id'))
 const Collect = lazyPage(() => import('@/components/Collect'))
+const History = lazyPage(() => import('@/components/History'))
 const OrderDetails = lazyPage(() => import('@/components/Order/id'))
 const Manage = lazyPage(() => import('@/components/Manage'))
 const ManageDetails = lazyPage(() => import('@/components/Manage/id'))
@@ -254,6 +255,17 @@ export const routes: RouteType[] = [
     name: 'Collect',
     title: 'Collect',
     Component: Collect,
+    enableSidebar: true,
+    enableHomeHeader: true,
+    enableHomeFooter: true,
+    needLogin: true,
+    noIndex: true,
+  },
+  {
+    path: '/history',
+    name: 'History',
+    title: 'Browsing history',
+    Component: History,
     enableSidebar: true,
     enableHomeHeader: true,
     enableHomeFooter: true,

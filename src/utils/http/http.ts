@@ -16,6 +16,7 @@ export class Http {
   static verify_invitation = this.httpPath + '/client/verify-invitation'
   static login = this.httpPath + '/client/login'
   static login_by_code = this.httpPath + '/client/login-by-code'
+  static login_2fa = this.httpPath + '/client/login-2fa'
   static crypto_price = this.httpPath + '/client/crypto-price'
   static user_profile_by_username = this.httpPath + '/client/user-profile-by-username'
   static product_list = this.httpPath + '/client/product-list'
@@ -35,9 +36,15 @@ export class Http {
 
   // upload
   static upload_file = this.httpPath + '/client/file/upload-file'
+  static upload_delivery_file = this.httpPath + '/client/file/upload-delivery-file'
+  static product_delivery_codes = this.httpPath + '/client/product/delivery-codes'
+  static order_delivery_file = this.httpPath + '/client/order/delivery-file'
 
   // user
   static user_setting = this.httpPath + '/client/user/user-setting'
+  static authenticator_setup = this.httpPath + '/client/user/authenticator/setup'
+  static authenticator_enable = this.httpPath + '/client/user/authenticator/enable'
+  static authenticator_disable = this.httpPath + '/client/user/authenticator/disable'
   static user_notification_setting = this.httpPath + '/client/user/user-notification-setting'
   static user_notification = this.httpPath + '/client/user/user-notification'
   static user_balance = this.httpPath + '/client/user/user-balance'
@@ -61,8 +68,11 @@ export class Http {
   static order_confirm_payment = this.httpPath + '/client/order/confirm-payment'
   static order_confirm_shipping = this.httpPath + '/client/order/confirm-shipping'
   static order_confirm = this.httpPath + '/client/order/confirm'
+  static order_deliver = this.httpPath + '/client/order/deliver'
+  static order_confirm_receipt = this.httpPath + '/client/order/confirm-receipt'
   static order_request_refund = this.httpPath + '/client/order/request-refund'
   static order_confirm_refund = this.httpPath + '/client/order/confirm-refund'
+  static order_decline_refund = this.httpPath + '/client/order/decline-refund'
   static order_delete = this.httpPath + '/client/order/order'
 
   // transaction
@@ -72,6 +82,10 @@ export class Http {
 
   // wallet
   static wallet = this.httpPath + '/client/wallet/wallet'
+  static wallet_address = this.httpPath + '/client/wallet/address'
+  static wallet_lightning = this.httpPath + '/client/wallet/lightning'
+  static wallet_lightning_enabled = this.httpPath + '/client/wallet/lightning-enabled'
+  static lightning_refresh = this.httpPath + '/client/transaction/lightning-refresh'
 
   // address
   static address = this.httpPath + '/client/address/address'
@@ -79,6 +93,9 @@ export class Http {
 
   // collect
   static collect = this.httpPath + '/client/collect/collect'
+
+  // browsing history
+  static history = this.httpPath + '/client/history/history'
 
   // follow
   static follow = this.httpPath + '/client/follow/follow'

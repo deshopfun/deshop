@@ -20,6 +20,9 @@ export type CreateProductPayload = {
   plan_image?: string
   plan_image_caption?: string
   plan_image_website?: string
+  delivery_mode?: string
+  delivery_type?: string
+  delivery_config?: string
 }
 
 export function useCreateProduct() {

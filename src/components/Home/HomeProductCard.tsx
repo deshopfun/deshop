@@ -3,10 +3,10 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { GetAbosolutePathByRelative } from '@/utils/image'
-import { CURRENCYS } from '@/packages/constants/currency'
 import { stripHtml } from '@/utils/storyTime'
 import type { ProductType } from '@/utils/types'
 import { Sparkles } from 'lucide-react'
+import DisplayMoney from '@/components/Currency/DisplayMoney'
 
 const toPlainSnippet = (raw: string) =>
   stripHtml(raw || '')
@@ -25,7 +25,6 @@ const HomeProductCard = ({ product, priority = false }: HomeProductCardProps) =>
   const isFeatured = product.is_promote === 'true'
   const imageSrc = GetAbosolutePathByRelative(product.images?.[0]?.src)
   const variant = product.variants?.[0]
-  const currencyCode = CURRENCYS.find((c) => c.name === product.currency)?.code ?? ''
   const snippet = toPlainSnippet(product.body_html || '')
 
   return (
@@ -73,8 +72,7 @@ const HomeProductCard = ({ product, priority = false }: HomeProductCardProps) =>
                   <p className="text-[11px] text-muted-foreground">{variant.option}</p>
                 ) : null}
                 <p className="text-base font-bold tabular-nums text-sky-600 dark:text-sky-400">
-                  {currencyCode}
-                  {variant.price}
+                  <DisplayMoney amount={variant.price} fromCurrency={product.currency} />
                 </p>
               </div>
               <p className="pb-0.5 text-[11px] text-muted-foreground">

@@ -13,6 +13,10 @@ import CreateImportPanel from './CreateImportPanel'
 import CreatePreview from './CreatePreview'
 import CreateOptionsCard from './CreateOptionsCard'
 import CreateDetailsCard from './CreateDetailsCard'
+import DeliveryConfigCard, {
+  type DeliveryMode,
+  type DeliveryType,
+} from '@/components/Product/DeliveryConfigCard'
 import ProductImageGrid from '@/components/Product/ProductImageGrid'
 import { ACCEPT_TYPES, MAX_SIZE, PLAN_MAX_SIZE } from '@/components/Product/ProductFormParts'
 import { useShallow } from 'zustand/react/shallow'
@@ -46,6 +50,9 @@ const Create = () => {
   const [parsing, setParsing] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [isPromote, setIsPromote] = useState(false)
+  const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('manual')
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>('manual_note')
+  const [deliveryConfig, setDeliveryConfig] = useState('')
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
     useShallow((state) => ({
@@ -289,6 +296,9 @@ const Create = () => {
         plan_image: planImage || undefined,
         plan_image_caption: planImage ? planImageCaption.trim() : undefined,
         plan_image_website: planImageWebsite.trim() || undefined,
+        delivery_mode: deliveryMode,
+        delivery_type: deliveryType,
+        delivery_config: deliveryConfig || undefined,
       })
       setSnackSeverity('success')
       setSnackMessage('Product created successfully')
@@ -358,6 +368,16 @@ const Create = () => {
             onPlanImageCaptionChange={setPlanImageCaption}
             onPlanImageWebsiteChange={setPlanImageWebsite}
             onUploadPlanImage={uploadPlanImage}
+          />
+
+          <DeliveryConfigCard
+            deliveryMode={deliveryMode}
+            deliveryType={deliveryType}
+            deliveryConfig={deliveryConfig}
+            onChangeMode={setDeliveryMode}
+            onChangeType={setDeliveryType}
+            onChangeConfig={setDeliveryConfig}
+            onNotify={(msg, sev) => (sev === 'error' ? showError(msg) : showSuccess(msg))}
           />
 
           <CreateOptionsCard

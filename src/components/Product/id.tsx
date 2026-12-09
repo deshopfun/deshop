@@ -36,6 +36,7 @@ import {
   AlertCircle,
   ExternalLink,
   ShieldCheck,
+  Zap,
   Check,
   ArrowRight,
 } from 'lucide-react'
@@ -55,6 +56,8 @@ import ProductAboutSection from './ProductAboutSection'
 import ProductStorySection from './ProductStorySection'
 import { navigateTo } from '@/utils/navigate'
 import { variantIsPurchasable } from '@/utils/productForm'
+import DisplayMoney from '@/components/Currency/DisplayMoney'
+import { useFiatDisplay } from '@/hooks/useDisplayCurrency'
 
 const ProductGallery = dynamic(() => import('./ProductGallery'), {
   ssr: false,
@@ -101,7 +104,6 @@ const ProductDetails = () => {
     setLightboxImages,
     uuid,
     isLogin,
-    currencyCode,
     avgRating,
     highlights,
     onClickAddToCart,
@@ -109,6 +111,8 @@ const ProductDetails = () => {
     onClickFavorite,
     init,
   } = useProductDetails(id, router.isReady)
+
+  const money = useFiatDisplay({ fromCurrencies: [product?.currency] })
 
   if (loading || !product) {
     return (
@@ -332,6 +336,9 @@ const ProductDetails = () => {
                 planImage={product.plan_image}
                 planImageCaption={product.plan_image_caption}
                 planImageWebsite={product.plan_image_website}
+                deliveryMode={product.delivery_mode}
+                deliveryType={product.delivery_type}
+                deliveryConfig={product.delivery_config}
                 options={product.options}
                 images={product.images}
                 specs={product.specs}
@@ -356,6 +363,25 @@ const ProductDetails = () => {
                 {product.vendor && (
                   <Badge variant="outline" className="text-xs font-normal">
                     {product.vendor}
+                  </Badge>
+                )}
+                {product.delivery_mode === 'instant' ? (
+                  <Badge
+                    variant="outline"
+                    className="gap-1 border-emerald-500/30 bg-emerald-500/10 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+                  >
+                    <Zap className="h-3 w-3" />
+                    {product.delivery_type === 'code_pool'
+                      ? 'Instant Delivery · Membership Code'
+                      : product.delivery_type === 'file_download'
+                        ? 'Instant Delivery · File Download'
+                        : product.delivery_type === 'webhook'
+                          ? 'Instant Delivery · Auto Provisioning'
+                          : 'Instant Delivery · Digital Access'}
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                    Manual Delivery
                   </Badge>
                 )}
               </div>
@@ -419,8 +445,9 @@ const ProductDetails = () => {
                 <div className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/10 px-3 py-2.5 text-xs text-sky-700 dark:text-sky-300">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
                   <p>
-                    Digital goods with crypto checkout. After on-chain payment, the seller confirms
-                    and completes the order — no shipping step.
+                    {product.delivery_mode === 'instant'
+                      ? 'Instant digital delivery: once payment is confirmed, your code, file, or access link is delivered automatically — no shipping step.'
+                      : 'Digital goods with crypto checkout. After on-chain payment, the seller confirms and completes the order — no shipping step.'}
                   </p>
                 </div>
 
@@ -430,13 +457,18 @@ const ProductDetails = () => {
                       <CardContent className="space-y-3 p-5">
                         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                           <span className="text-3xl font-bold tracking-tight text-foreground">
-                            {currencyCode}
-                            {currentProductVariant.price}
+                            <DisplayMoney
+                              amount={currentProductVariant.price}
+                              fromCurrency={product.currency}
+                              showOriginal
+                            />
                           </span>
                           {showCompareAt ? (
                             <span className="text-base tabular-nums text-muted-foreground line-through">
-                              {currencyCode}
-                              {currentProductVariant.compare_at_price}
+                              <DisplayMoney
+                                amount={currentProductVariant.compare_at_price}
+                                fromCurrency={product.currency}
+                              />
                             </span>
                           ) : null}
                           <span className="text-xs text-muted-foreground">per unit</span>
@@ -446,7 +478,7 @@ const ProductDetails = () => {
                           <PriceRow
                             icon={Coins}
                             label={quantity > 1 ? `Subtotal ×${quantity}` : 'Subtotal'}
-                            value={`${currencyCode}${lineAmounts.subtotal.toString()}`}
+                            value={money.format(lineAmounts.subtotal.toString(), product.currency)}
                           />
                           <PriceRow
                             icon={Receipt}
@@ -458,7 +490,7 @@ const ProductDetails = () => {
                             }
                             value={
                               lineAmounts.tax.gt(0)
-                                ? `${currencyCode}${lineAmounts.tax.toString()}`
+                                ? money.format(lineAmounts.tax.toString(), product.currency)
                                 : 'Not taxable'
                             }
                             tone={lineAmounts.tax.gt(0) ? 'default' : 'muted'}
@@ -469,7 +501,7 @@ const ProductDetails = () => {
                             hint="Seller-set add-on per unit"
                             value={
                               lineAmounts.tip.gt(0)
-                                ? `${currencyCode}${lineAmounts.tip.toString()}`
+                                ? money.format(lineAmounts.tip.toString(), product.currency)
                                 : 'None'
                             }
                             tone={lineAmounts.tip.gt(0) ? 'default' : 'muted'}
@@ -480,14 +512,14 @@ const ProductDetails = () => {
                             hint="Subtracted per unit at checkout"
                             value={
                               lineAmounts.discount.gt(0)
-                                ? `−${currencyCode}${lineAmounts.discount.toString()}`
+                                ? `−${money.format(lineAmounts.discount.toString(), product.currency)}`
                                 : 'None'
                             }
                             tone={lineAmounts.discount.gt(0) ? 'discount' : 'muted'}
                           />
                           <PriceRow
                             label={quantity > 1 ? `You pay ×${quantity}` : 'You pay'}
-                            value={`${currencyCode}${lineAmounts.total.toString()}`}
+                            value={money.format(lineAmounts.total.toString(), product.currency)}
                             tone="total"
                           />
                         </div>
@@ -600,10 +632,12 @@ const ProductDetails = () => {
         />
       )}
 
-      {product.ratings && product.ratings.length > 0 && (
+      {(Number(product.rating_count) > 0 || (product.ratings && product.ratings.length > 0)) && (
         <ProductReviewsSection
-          ratings={product.ratings}
+          ratings={product.ratings || []}
           avgRating={avgRating}
+          ratingCount={product.rating_count}
+          histogram={product.rating_histogram}
           onViewAll={() => setOpenRatingsDialog(true)}
         />
       )}
@@ -620,7 +654,10 @@ const ProductDetails = () => {
         product_id={product.product_id}
         openDialog={openRatingsDialog}
         setOpenDialog={setOpenRatingsDialog}
-        ratings={product.ratings}
+        ratings={product.ratings || []}
+        rating_average={product.rating_average}
+        rating_count={product.rating_count}
+        rating_histogram={product.rating_histogram}
       />
       <RefundPolicyDialog openDialog={openRefundPolicy} setOpenDialog={setOpenRefundPolicy} />
 

@@ -2,9 +2,16 @@ import type { RatingType } from '@/utils/types'
 
 export const NAV_STICKY_TOP = 70
 
-export const RatingBar = ({ star, ratings }: { star: number; ratings: RatingType[] }) => {
-  const count = ratings.filter((r) => r.number === star).length
-  const percent = ratings.length > 0 ? (count / ratings.length) * 100 : 0
+export const RatingBar = ({
+  star,
+  count,
+  total,
+}: {
+  star: number
+  count: number
+  total: number
+}) => {
+  const percent = total > 0 ? (count / total) * 100 : 0
   return (
     <div className="flex items-center gap-2">
       <span className="w-3 text-xs tabular-nums text-muted-foreground">{star}</span>
@@ -17,6 +24,16 @@ export const RatingBar = ({ star, ratings }: { star: number; ratings: RatingType
       <span className="w-5 text-right text-xs tabular-nums text-muted-foreground">{count}</span>
     </div>
   )
+}
+
+/** Fallback when only a ratings array is available (no server histogram). */
+export function histogramFromRatings(ratings: RatingType[]): number[] {
+  const hist = [0, 0, 0, 0, 0]
+  for (const r of ratings) {
+    const n = Number(r.number)
+    if (n >= 1 && n <= 5) hist[n - 1] += 1
+  }
+  return hist
 }
 
 export const PriceRow = ({

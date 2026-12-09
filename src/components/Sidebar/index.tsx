@@ -12,6 +12,7 @@ import {
   MessageCircleMore,
   X,
   Heart,
+  History,
   Bell,
   FileText,
   Scale,
@@ -45,6 +46,7 @@ const primaryNav: NavItem[] = [
   { label: 'Explore', href: '/explore', icon: Compass },
   { label: 'Chat', href: '/chat', icon: MessageCircleMore },
   { label: 'Favorites', href: '/collect', icon: Heart, loginOnly: true },
+  { label: 'History', href: '/history', icon: History, loginOnly: true },
   { label: 'Notifications', href: '/notification', icon: Bell, loginOnly: true },
 ]
 

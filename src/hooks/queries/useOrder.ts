@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
-import { BLOCKCHAIN, BLOCKCHAINNAMES } from '@/packages/constants'
+import { BLOCKCHAIN, BLOCKCHAINNAMES, CHAINIDS, COINS } from '@/packages/constants'
 import { OrderType } from '@/utils/types'
 import { queryKeys } from '@/lib/queryClient'
 import { useUserPresistStore } from '@/lib'
@@ -82,12 +82,18 @@ export async function fetchOrderPayment(orderId: string): Promise<OrderPaymentDa
   const enabledSet = new Set(sweep?.enabledChainIds ?? [])
   const monitored: BLOCKCHAIN[] = []
   const unmonitored: BLOCKCHAIN[] = []
+  const lightningEnabled = response.data.lightning_enabled === 'true'
 
   for (const chain of BLOCKCHAINNAMES) {
     const wallet = response.data.wallets?.find((w) => w.chain_id === chain.chainId)
-    if (!wallet?.address) continue
-    const disabled = new Set(wallet.disable_coin.split(',').filter(Boolean))
-    const coins = chain.coins.filter((coin) => !disabled.has(coin.name))
+    const hasReceive =
+      !!wallet?.address ||
+      (wallet?.addresses?.some((a) => !!a.address) ?? false)
+    if (!wallet || !hasReceive) continue
+    const disabled = new Set((wallet.disable_coin || '').split(',').filter(Boolean))
+    const coins = chain.coins.filter(
+      (coin) => coin.name !== COINS.BTC_LN && !disabled.has(coin.name)
+    )
     if (coins.length === 0) continue
     const entry = { ...chain, coins }
     if (sweep?.openSweepBlock && enabledSet.has(chain.chainId)) {
@@ -95,6 +101,30 @@ export async function fetchOrderPayment(orderId: string): Promise<OrderPaymentDa
     } else {
       unmonitored.push(entry)
     }
+  }
+
+  if (lightningEnabled) {
+    const btcChain = BLOCKCHAINNAMES.find((c) => c.chainId === CHAINIDS.BITCOIN)
+    monitored.unshift({
+      name: 'Bitcoin Lightning' as BLOCKCHAIN['name'],
+      desc: 'Instant BTC payments over the Lightning Network (BOLT11 invoice).',
+      chainId: CHAINIDS.BITCOIN,
+      explorerUrl: btcChain?.explorerUrl || '',
+      websiteUrl: 'https://lightning.network',
+      coins: [
+        {
+          chainId: CHAINIDS.BITCOIN,
+          name: COINS.BTC_LN,
+          isMainCoin: true,
+          symbol: COINS.BTC_LN,
+          decimals: 8,
+          displayDecimals: 8,
+          icon: require('@/assets/coin/btc_ln.svg'),
+        },
+      ],
+      rpc: [],
+      icon: btcChain?.icon || require('@/assets/coin/btc_ln.svg'),
+    })
   }
 
   const closed =
@@ -171,6 +201,22 @@ export function usePastePaymentTxId(orderId: string) {
     mutationFn: async (payload: { order_id: number; txid: string }) => {
       const res = (await axios.post(Http.transaction_paste_tx_id, payload)) as ApiResponse<unknown>
       if (!res.result) throw new Error(toUserMessage(res.message, 'Failed to submit transaction'))
+      return res
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.order.detail(orderId) })
+    },
+  })
+}
+
+export function useRefreshLightningInvoice(orderId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { order_id: number }) => {
+      const res = (await axios.post(Http.lightning_refresh, payload)) as ApiResponse<unknown>
+      if (!res.result) {
+        throw new Error(toUserMessage(res.message, 'Failed to refresh lightning invoice'))
+      }
       return res
     },
     onSuccess: () => {

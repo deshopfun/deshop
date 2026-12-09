@@ -14,6 +14,13 @@ import { getErrorMessage } from '@/utils/http/toUserMessage'
 import { useSnackPresistStore } from '@/lib'
 import { useShallow } from 'zustand/react/shallow'
 
+const REASON_TYPES = [
+  { value: 'not_delivered', label: 'Not delivered' },
+  { value: 'not_as_described', label: 'Not as described' },
+  { value: 'duplicate_payment', label: 'Duplicate payment' },
+  { value: 'other', label: 'Other' },
+] as const
+
 interface Props {
   orderId: number
   openDialog: boolean
@@ -25,6 +32,7 @@ export default function RequestRefundDialog({
   openDialog,
   handleCloseDialog,
 }: Props) {
+  const [reasonType, setReasonType] = useState<string>('not_delivered')
   const [reason, setReason] = useState('')
   const requestRefund = useRequestRefund()
 
@@ -39,6 +47,7 @@ export default function RequestRefundDialog({
   const onOpenChange = (open: boolean) => {
     if (!open) {
       setReason('')
+      setReasonType('not_delivered')
       void handleCloseDialog()
     }
   }
@@ -52,8 +61,13 @@ export default function RequestRefundDialog({
       return
     }
     try {
-      await requestRefund.mutateAsync({ order_id: orderId, reason: text })
+      await requestRefund.mutateAsync({
+        order_id: orderId,
+        reason_type: reasonType,
+        reason: text,
+      })
       setReason('')
+      setReasonType('not_delivered')
       await handleCloseDialog()
       setSnackSeverity('success')
       setSnackMessage('Refund request sent to the seller')
@@ -84,20 +98,41 @@ export default function RequestRefundDialog({
           <div className="flex gap-2 rounded-xl border border-sky-500/20 bg-sky-500/5 px-3 py-2.5 text-xs text-sky-800">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
-              Your request notifies the seller with your reason. Coordinate the wallet transfer in
-              chat after they accept.
+              Your request creates a refund ticket on this order and notifies the seller. You can
+              track their response and refund proof here.
             </span>
           </div>
+
+          <div>
+            <p className="mb-1.5 text-sm font-medium">Reason category</p>
+            <div className="grid grid-cols-2 gap-2">
+              {REASON_TYPES.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setReasonType(opt.value)}
+                  className={`rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    reasonType === opt.value
+                      ? 'border-orange-500 bg-orange-500/10 text-orange-700'
+                      : 'border-border bg-card text-muted-foreground hover:bg-muted/50'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div>
             <label className="mb-1.5 block text-sm font-medium" htmlFor="refund-reason">
-              Reason
+              Details
             </label>
             <Textarea
               id="refund-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Describe the issue with this order…"
-              className="min-h-28 rounded-xl"
+              placeholder="Describe the issue and include your refund wallet address if needed…"
+              className="min-h-24 rounded-xl"
               maxLength={1000}
             />
             <p className="mt-1 text-right text-[11px] text-muted-foreground">{reason.length}/1000</p>

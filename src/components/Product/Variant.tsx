@@ -15,6 +15,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   ImagePlus,
   Trash2,
   Save,
@@ -255,6 +262,7 @@ const ProductVariant = (props: Props) => {
   const onClickUpdateProductVariant = async () => {
     if (!image) return showError('Please upload a variant image')
     if (!title.trim()) return showError('Please enter a title')
+    if (!currency) return showError('Please select a listing currency')
     if (!position || parseInt(position, 10) <= 0) return showError('Position must be greater than 0')
     if (!price || Number(price) <= 0) return showError('Price must be greater than 0')
     if (compareAtPrice) {
@@ -283,6 +291,7 @@ const ProductVariant = (props: Props) => {
         position: parseInt(position, 10),
         title: title.trim(),
         price,
+        currency,
         compare_at_price: compareAtPrice,
         tip,
         discounts,
@@ -592,12 +601,35 @@ const ProductVariant = (props: Props) => {
             Pricing
           </h4>
           <p className="text-xs text-muted-foreground">
-            All amounts are fixed per unit (not percentages). Buyer pays:{' '}
+            Listing currency applies to this whole product. Buyers may see converted amounts in
+            their preferred fiat; checkout settles in this currency. Buyer pays:{' '}
             <span className="font-medium text-foreground">
               price + tax + {SERVICE_FEE_LABEL.toLowerCase()} − discount
             </span>
             .
           </p>
+          <div className="flex flex-col gap-1.5">
+            <Label>Listing currency *</Label>
+            <p className="text-xs text-muted-foreground">
+              Shared by all variants of this product. Changing it does not convert existing price
+              numbers.
+            </p>
+            <Select value={currency} onValueChange={setCurrency}>
+              <SelectTrigger className="h-10">
+                <SelectValue placeholder="Choose currency" />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {CURRENCYS.map((item) => (
+                  <SelectItem key={item.name} value={item.name}>
+                    <div className="flex items-center gap-2">
+                      <span className="w-8 font-mono text-xs text-muted-foreground">{item.code}</span>
+                      <span>{item.name}</span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <CurrencyInput
               label="Price *"

@@ -1,9 +1,11 @@
 import { useSnackPresistStore, useUserPresistStore } from '@/lib'
+import axios from '@/utils/http/axios'
+import { Http } from '@/utils/http/http'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { CHAINIDS } from '@/packages/constants'
-import { CURRENCYS } from '@/packages/constants/currency'
 import { useCallback, useEffect } from 'react'
+import { useFiatDisplay } from '@/hooks/useDisplayCurrency'
 import { OmitMiddleString } from '@/utils/strings'
 import { useOrderById } from '@/hooks/queries/useOrder'
 import {
@@ -56,6 +58,8 @@ import {
 } from '@/utils/paymentTx'
 import type { TransactionType } from '@/utils/types'
 import { CANCEL_REASON_TYPE } from '@/packages/constants/market'
+import { useConfirmReceipt } from '@/hooks/queries/useOrderActions'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const InfoRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="flex items-center justify-between gap-4 border-b border-dashed border-border py-2 last:border-0">
@@ -143,12 +147,6 @@ const SectionTitle = ({ icon: Icon, title }: { icon: LucideIcon; title: string }
   </div>
 )
 
-function formatMoney(amount: string | number | undefined, currency: string) {
-  const code = CURRENCYS.find((c) => c.name === currency)?.code ?? ''
-  const value = amount ?? '0'
-  return `${code}${value}${code ? '' : ` ${currency}`}`
-}
-
 function formatDateTime(ms?: number) {
   if (!ms || ms <= 0) return null
   return new Date(ms).toLocaleString(undefined, {
@@ -166,15 +164,15 @@ function TransactionBlockchainBlock({
   currency: string
   showGateway: boolean
 }) {
+  const listing = String(tx.currency || currency || 'USD')
+  const money = useFiatDisplay({ fromCurrencies: [listing] })
   const bc = tx.blockchain
   const txStatus = txStatusMap[tx.transaction_status || 'pending']
   if (!bc) return null
 
   return (
     <div className="space-y-2">
-      <InfoRow label="Fiat amount">
-        {formatMoney(tx.amount, String(tx.currency || currency))}
-      </InfoRow>
+      <InfoRow label="Fiat amount">{money.format(tx.amount, listing)}</InfoRow>
       {showGateway && tx.gateway ? <InfoRow label="Gateway">{tx.gateway}</InfoRow> : null}
       {showGateway && tx.message ? <InfoRow label="Message">{tx.message}</InfoRow> : null}
       <InfoRow label="Status">
@@ -264,6 +262,7 @@ const OrderDetails = () => {
   const id = typeof router.query.id === 'string' ? router.query.id : ''
 
   const orderQuery = useOrderById(id, router.isReady && !!id)
+  const confirmReceipt = useConfirmReceipt()
   const order = orderQuery.data
   const loading = orderQuery.isLoading || (orderQuery.isFetching && !order)
   const notFound = orderQuery.isError || (!loading && router.isReady && !!id && !order)
@@ -296,6 +295,8 @@ const OrderDetails = () => {
   const onPaymentWindowExpired = useCallback(() => {
     void orderQuery.refetch()
   }, [orderQuery])
+
+  const money = useFiatDisplay({ fromCurrencies: [order?.currency] })
 
   if (loading) {
     return (
@@ -490,7 +491,7 @@ const OrderDetails = () => {
                 </Badge>
               </div>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                {formatMoney(order.total_price, order.currency)}
+                {money.format(order.total_price, order.currency)}
                 {createdLabel ? ` · Created ${createdLabel}` : ''}
               </p>
             </div>
@@ -554,6 +555,204 @@ const OrderDetails = () => {
           )}
         </CardContent>
       </Card>
+
+      {isParticipant && order.delivered_at ? (
+        <Card className="rounded-2xl border-sky-500/30 bg-sky-500/5">
+          <CardContent className="flex flex-col gap-3 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SectionTitle icon={Package} title="Delivery" />
+              {order.delivery_url ? (
+                <a
+                  href={order.delivery_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 underline underline-offset-2 hover:text-sky-700"
+                >
+                  Open delivery link
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              ) : null}
+            </div>
+            {order.delivery_note ? (
+              <p className="whitespace-pre-wrap rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground">
+                {order.delivery_note}
+              </p>
+            ) : null}
+            {order.delivery_codes && order.delivery_codes.length > 0 ? (
+              <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
+                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  Delivered code{order.delivery_codes.length > 1 ? 's' : ''} ({order.delivery_codes.length})
+                </p>
+                <div className="space-y-1.5">
+                  {order.delivery_codes.map((code, idx) => (
+                    <div
+                      key={`${code}-${idx}`}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
+                    >
+                      <code className="break-all font-mono text-xs text-foreground">{code}</code>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 shrink-0 px-2.5 text-xs"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(code)
+                          setSnackSeverity('success')
+                          setSnackMessage('Code copied')
+                          setSnackOpen(true)
+                        }}
+                      >
+                        Copy
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {order.delivery_file ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {order.delivery_file.file_name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {Math.max(1, Math.round(order.delivery_file.file_size / 1024))} KB
+                    {order.delivery_file.max_downloads > 0
+                      ? ` · Downloads: ${order.delivery_file.download_count}/${order.delivery_file.max_downloads}`
+                      : ` · Downloads: ${order.delivery_file.download_count}`}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 rounded-xl"
+                  onClick={async () => {
+                    try {
+                      const blob = (await axios.get(Http.order_delivery_file, {
+                        params: { order_id: order.order_id },
+                        responseType: 'blob',
+                      })) as unknown as Blob
+                      const url = URL.createObjectURL(blob)
+                      const a = document.createElement('a')
+                      a.href = url
+                      a.download = order.delivery_file?.file_name || 'download'
+                      document.body.appendChild(a)
+                      a.click()
+                      a.remove()
+                      URL.revokeObjectURL(url)
+                      await orderQuery.refetch()
+                    } catch (e) {
+                      setSnackSeverity('error')
+                      setSnackMessage(getErrorMessage(e, 'Download failed'))
+                      setSnackOpen(true)
+                    }
+                  }}
+                >
+                  Download file
+                </Button>
+              </div>
+            ) : null}
+            {isBuyer && !orderDone && !isClosed ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Verify the delivered content above, then confirm receipt to complete this order.
+                </p>
+                <Button
+                  size="sm"
+                  className="gap-1.5 rounded-xl bg-emerald-500 text-white hover:bg-emerald-600"
+                  disabled={confirmReceipt.isPending}
+                  onClick={async () => {
+                    try {
+                      await confirmReceipt.mutateAsync({ order_id: order.order_id })
+                      await orderQuery.refetch()
+                      setSnackSeverity('success')
+                      setSnackMessage('Receipt confirmed — order completed')
+                      setSnackOpen(true)
+                    } catch (e) {
+                      setSnackSeverity('error')
+                      setSnackMessage(getErrorMessage(e, 'Could not confirm receipt'))
+                      setSnackOpen(true)
+                    }
+                  }}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  Confirm receipt
+                </Button>
+              </div>
+            ) : order.buyer_received_at ? (
+              <p className="text-xs font-medium text-emerald-700">
+                Buyer confirmed receipt.
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {isParticipant && order.refund_status ? (
+        <Card
+          className={cn(
+            'rounded-2xl',
+            order.refund_status === 'refunded'
+              ? 'border-emerald-500/30 bg-emerald-500/5'
+              : order.refund_status === 'declined'
+                ? 'border-red-500/30 bg-red-500/5'
+                : 'border-orange-500/30 bg-orange-500/5'
+          )}
+        >
+          <CardContent className="flex flex-col gap-2 p-6 text-sm">
+            <p className="font-semibold text-foreground">
+              {order.refund_status === 'refunded'
+                ? 'Refund completed'
+                : order.refund_status === 'declined'
+                  ? 'Refund declined by seller'
+                  : 'Refund in progress · waiting for seller response'}
+            </p>
+            {order.refund_tx_hash ? (
+              <p className="font-mono text-xs text-muted-foreground break-all">
+                Refund proof: {order.refund_tx_hash}
+              </p>
+            ) : null}
+            {order.refund_note ? (
+              <p className="whitespace-pre-wrap text-xs text-foreground">{order.refund_note}</p>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {isParticipant && order.events && order.events.length > 0 ? (
+        <Card className="rounded-2xl border-border bg-card">
+          <CardContent className="flex flex-col gap-3 p-6">
+            <SectionTitle icon={Clock} title="Order Timeline" />
+            <ol className="relative ml-2 space-y-3 border-l border-border pl-4">
+              {order.events.map((ev, idx) => (
+                <li key={`${ev.event_type}-${ev.create_time}-${idx}`} className="relative">
+                  <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-4 ring-background" />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold capitalize text-foreground">
+                      {ev.event_type.replace(/_/g, ' ')}
+                      <span className="ml-1.5 font-normal text-muted-foreground">
+                        ({ev.actor_role})
+                      </span>
+                    </p>
+                    <span className="text-[11px] text-muted-foreground">
+                      {new Date(Number(ev.create_time)).toLocaleString()}
+                    </span>
+                  </div>
+                  {ev.message ? (
+                    <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
+                      {ev.message}
+                    </p>
+                  ) : null}
+                  {ev.meta ? (
+                    <p className="mt-0.5 break-all font-mono text-[11px] text-sky-600">{ev.meta}</p>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card className="rounded-2xl border-border bg-card">
@@ -647,14 +846,14 @@ const OrderDetails = () => {
             <InfoRow key={label} label={label}>
               <span className={kind === 'discount' ? 'text-emerald-600' : undefined}>
                 {kind === 'discount' ? '−' : ''}
-                {formatMoney(value, order.currency)}
+                {money.format(value, order.currency)}
               </span>
             </InfoRow>
           ))}
           <div className="mt-1 flex items-center justify-between border-t border-border pt-3">
             <span className="text-sm font-bold">Total</span>
             <span className="text-lg font-bold text-sky-600">
-              {formatMoney(order.total_price, order.currency)}
+              {money.format(order.total_price, order.currency)}
             </span>
           </div>
         </CardContent>
@@ -685,7 +884,7 @@ const OrderDetails = () => {
               </div>
               <div className="shrink-0 text-right">
                 <p className="text-sm font-bold tabular-nums">
-                  {formatMoney(item.price, order.currency)}
+                  {money.format(item.price, order.currency)}
                 </p>
               </div>
             </Link>

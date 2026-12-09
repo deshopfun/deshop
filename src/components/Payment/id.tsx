@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { CURRENCYS, CHAINIDS, COINS } from '@/packages/constants'
+import { CHAINIDS, COINS } from '@/packages/constants'
+import { useFiatDisplay } from '@/hooks/useDisplayCurrency'
 import { useRouter } from 'next/router'
 import { useSnackPresistStore, useUserPresistStore } from '@/lib'
 import { FindChainNamesByChainids, FindTokenByChainIdsAndSymbol } from '@/utils/web3'
@@ -21,6 +22,7 @@ import {
   FAILED_STEP,
   useOrderPayment,
   usePastePaymentTxId,
+  useRefreshLightningInvoice,
   useSelectPaymentMethod,
 } from '@/hooks/queries/useOrder'
 import {
@@ -80,6 +82,7 @@ const PaymentDetails = () => {
   const orderQuery = useOrderPayment(id, router.isReady && !!id)
   const selectMethod = useSelectPaymentMethod(id)
   const pasteTx = usePastePaymentTxId(id)
+  const refreshLightning = useRefreshLightningInvoice(id)
   const order = orderQuery.data?.order
   const blockchains = orderQuery.data?.blockchains ?? []
   const unmonitoredBlockchains = orderQuery.data?.unmonitoredBlockchains ?? []
@@ -140,7 +143,7 @@ const PaymentDetails = () => {
       return
     }
 
-    if (current?.blockchain?.address) {
+    if (current?.blockchain?.address || current?.blockchain?.payment_request) {
       setPendingSwitch({ chainId, coin, label: nextLabel })
       setChangeMethodOpen(true)
       return
@@ -234,6 +237,9 @@ const PaymentDetails = () => {
     await copyToClipboard(shareUrl, 'Payment link copied')
   }
 
+  const listingCurrency = order?.currency || 'USD'
+  const money = useFiatDisplay({ fromCurrencies: [listingCurrency] })
+
   if (loadError && !order) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-card px-6 py-20 text-center">
@@ -267,8 +273,6 @@ const PaymentDetails = () => {
   const isSeller = isLogin && uuid === order.user_uuid
   const canChangeMethod = isBuyer || isSeller
 
-  const currencySymbol = order.currency || 'USD'
-  const currencyCode = CURRENCYS.find((c) => c.name === currencySymbol)?.code ?? ''
   const transactions = order.transactions ?? []
   const activeTx = pickPaymentTransaction(transactions)
   const pendingTx = pickPendingPaymentSession(transactions)
@@ -310,17 +314,22 @@ const PaymentDetails = () => {
       : undefined
 
   const getPaymentLink = () => {
-    if (!displayTx?.blockchain?.address) return ''
-    const base = `${chainName}:${displayTx.blockchain.address}`
+    const bc = displayTx?.blockchain
+    if (!bc) return ''
+    if (bc.token === COINS.BTC_LN || bc.payment_request) {
+      return bc.payment_request || ''
+    }
+    if (!bc.address) return ''
+    const base = `${chainName}:${bc.address}`
 
     if (token?.isMainCoin) {
-      return `${base}?amount=${displayTx.blockchain.crypto_amount}`
+      return `${base}?amount=${bc.crypto_amount}`
     }
 
     return (
       `${base}?` +
       `token=${token?.contractAddress}&` +
-      `amount=${displayTx.blockchain.crypto_amount}`
+      `amount=${bc.crypto_amount}`
     )
   }
 
@@ -359,7 +368,9 @@ const PaymentDetails = () => {
               </h1>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 Order #{order.order_id}
-                {currencyCode ? ` · ${currencyCode}${order.total_price}` : ''}
+                {order.total_price
+                  ? ` · ${money.format(order.total_price, listingCurrency)}`
+                  : ''}
               </p>
             </div>
           </div>
@@ -438,7 +449,7 @@ const PaymentDetails = () => {
             />
           </div>
           <div className="lg:col-span-4">
-            <PaymentOrderSummary order={order} currencyCode={currencyCode} />
+            <PaymentOrderSummary order={order} />
           </div>
         </div>
       )}
@@ -532,9 +543,12 @@ const PaymentDetails = () => {
           <PaymentPendingPanel
             tx={displayTx}
             detectedTxs={detectedTxs}
+            financialStatus={order.financial_status}
+            paidCryptoAmount={order.paid_crypto_amount}
+            remainingCryptoAmount={order.remaining_crypto_amount}
             paymentLink={getPaymentLink()}
             chainName={chainName}
-            currencyCode={currencyCode}
+            listingCurrency={listingCurrency}
             token={token}
             pasteTxId={pasteTxId}
             txid={txid}
@@ -544,6 +558,22 @@ const PaymentDetails = () => {
             onTxidChange={setTxid}
             onSubmitTxid={() => void onClickPasteTxId()}
             onWalletTxHash={onWalletTxHash}
+            refreshingLightning={refreshLightning.isPending}
+            onRefreshLightning={() => {
+              if (!order) return
+              void refreshLightning
+                .mutateAsync({ order_id: order.order_id })
+                .then(() => {
+                  setSnackSeverity('success')
+                  setSnackMessage('Lightning invoice refreshed')
+                  setSnackOpen(true)
+                })
+                .catch((e) => {
+                  setSnackSeverity('error')
+                  setSnackMessage(getErrorMessage(e, 'Failed to refresh invoice'))
+                  setSnackOpen(true)
+                })
+            }}
           />
         </div>
       )}

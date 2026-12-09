@@ -41,9 +41,37 @@ export function useConfirmShipping() {
   })
 }
 
+export function useDeliverOrder() {
+  return useMutation({
+    mutationFn: async (payload: {
+      order_id: number
+      delivery_note: string
+      delivery_url?: string
+    }) => {
+      const response = (await axios.put(Http.order_deliver, payload)) as ApiResponse<unknown>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Failed to submit delivery'))
+      }
+      return response
+    },
+  })
+}
+
+export function useConfirmReceipt() {
+  return useMutation({
+    mutationFn: async (payload: { order_id: number }) => {
+      const response = (await axios.put(Http.order_confirm_receipt, payload)) as ApiResponse<unknown>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Could not confirm receipt'))
+      }
+      return response
+    },
+  })
+}
+
 export function useRequestRefund() {
   return useMutation({
-    mutationFn: async (payload: { order_id: number; reason: string }) => {
+    mutationFn: async (payload: { order_id: number; reason_type?: string; reason: string }) => {
       const response = (await axios.put(Http.order_request_refund, payload)) as ApiResponse<unknown>
       if (!response.result) {
         throw new Error(toUserMessage(response.message, 'Refund request failed'))
@@ -55,10 +83,22 @@ export function useRequestRefund() {
 
 export function useConfirmRefund() {
   return useMutation({
-    mutationFn: async (payload: { order_id: number; note?: string }) => {
+    mutationFn: async (payload: { order_id: number; tx_hash?: string; note?: string }) => {
       const response = (await axios.put(Http.order_confirm_refund, payload)) as ApiResponse<unknown>
       if (!response.result) {
         throw new Error(toUserMessage(response.message, 'Could not confirm refund'))
+      }
+      return response
+    },
+  })
+}
+
+export function useDeclineRefund() {
+  return useMutation({
+    mutationFn: async (payload: { order_id: number; note: string }) => {
+      const response = (await axios.put(Http.order_decline_refund, payload)) as ApiResponse<unknown>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Could not decline refund'))
       }
       return response
     },

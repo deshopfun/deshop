@@ -2,7 +2,7 @@ import { useRouter } from 'next/router'
 import { useMemo } from 'react'
 import { CartLineType, useCartPresistStore } from '@/lib'
 import { goProtected } from '@/utils/authRoute'
-import { CURRENCYS } from '@/packages/constants/currency'
+import DisplayMoney from '@/components/Currency/DisplayMoney'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -253,7 +253,6 @@ const Cart = () => {
                             </p>
                           </button>
                           {line.sku && !line.isUnavailable && (() => {
-                            const code = CURRENCYS.find((c) => c.name === line.sku!.currency)?.code
                             const lineTotal = calcLineAmounts({
                               price: line.sku!.price,
                               tax: line.sku!.tax,
@@ -265,13 +264,18 @@ const Cart = () => {
                             return (
                               <div className="shrink-0 text-right">
                                 <p className="text-base font-bold text-foreground">
-                                  {code}
-                                  {lineTotal.toString()}
+                                  <DisplayMoney
+                                    amount={lineTotal.toString()}
+                                    fromCurrency={line.sku!.currency}
+                                  />
                                 </p>
                                 {line.quantity > 1 ? (
                                   <p className="text-[11px] text-muted-foreground">
-                                    {code}
-                                    {line.sku!.price} each
+                                    <DisplayMoney
+                                      amount={line.sku!.price}
+                                      fromCurrency={line.sku!.currency}
+                                    />{' '}
+                                    each
                                   </p>
                                 ) : null}
                               </div>
@@ -377,8 +381,10 @@ const Cart = () => {
                     <div className="text-right">
                       <p className="text-sm text-muted-foreground">Subtotal</p>
                       <p className="text-xl font-bold text-sky-600">
-                        {CURRENCYS.find((c) => c.name === group.currency)?.code}
-                        {countGroupTotal(group).toString()}
+                        <DisplayMoney
+                          amount={countGroupTotal(group).toString()}
+                          fromCurrency={group.currency}
+                        />
                       </p>
                     </div>
                   </div>
@@ -411,8 +417,10 @@ const Cart = () => {
                   <div key={group.uuid} className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{group.username || 'Seller'}</span>
                     <span className="font-semibold text-foreground">
-                      {CURRENCYS.find((c) => c.name === group.currency)?.code}
-                      {countGroupTotal(group).toString()}
+                      <DisplayMoney
+                        amount={countGroupTotal(group).toString()}
+                        fromCurrency={group.currency}
+                      />
                     </span>
                   </div>
                 ))}

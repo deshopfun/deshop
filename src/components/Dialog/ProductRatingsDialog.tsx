@@ -17,14 +17,17 @@ import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Star, Search, MessageSquare, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import Decimal from 'decimal.js'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
+import { histogramFromRatings } from '@/components/Product/ProductDetailParts'
 
-interface DialogType  {
+interface DialogType {
   product_id: number
   ratings: RatingType[]
+  rating_average?: string
+  rating_count?: number
+  rating_histogram?: number[]
   openDialog: boolean
   setOpenDialog: (value: boolean) => void
 }
@@ -53,17 +56,18 @@ const StarRow = ({
 
 const RatingBar = ({
   star,
-  ratings,
+  count,
+  total,
   active,
   onClick,
 }: {
   star: number
-  ratings: RatingType[]
+  count: number
+  total: number
   active?: boolean
   onClick?: () => void
 }) => {
-  const count = ratings.filter((r) => r.number === star).length
-  const percent = ratings.length > 0 ? Math.round((count / ratings.length) * 100) : 0
+  const percent = total > 0 ? Math.round((count / total) * 100) : 0
 
   return (
     <button
@@ -92,12 +96,17 @@ const RatingBar = ({
 export default function ProductRatingsDialog({
   product_id,
   ratings: propsRatings,
+  rating_average,
+  rating_count,
+  rating_histogram,
   openDialog,
   setOpenDialog,
 }: DialogType) {
   const [reviewSearch, setReviewSearch] = useState('')
-  const [selectSortBy, setSelectSortBy] = useState('')
-  const [selectRating, setSelectRating] = useState('')
+  const [selectSortBy, setSelectSortBy] = useState(SORT_BY_TYPE.NEWEST)
+  const [selectRating, setSelectRating] = useState('all')
+  const [page, setPage] = useState(1)
+  const pageSize = 20
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
     useShallow((state) => ({
@@ -111,16 +120,25 @@ export default function ProductRatingsDialog({
     product_id,
     selectSortBy,
     selectRating,
-    openDialog && !!product_id
+    openDialog && !!product_id,
+    page,
+    pageSize
   )
-  const ratings = ratingsQuery.data ?? propsRatings ?? []
-
-  const avgRating = propsRatings?.length
-    ? propsRatings
-        .reduce((s, r) => s.plus(new Decimal(r.number || 0)), new Decimal(0))
-        .dividedBy(propsRatings.length)
-        .toFixed(1)
-    : '0.0'
+  const list = ratingsQuery.data
+  const ratings = list?.items ?? propsRatings ?? []
+  const avgRating = list?.average || rating_average || '0.0'
+  const hist =
+    Array.isArray(list?.histogram) && list!.histogram.length === 5
+      ? list!.histogram
+      : Array.isArray(rating_histogram) && rating_histogram.length === 5
+        ? rating_histogram
+        : histogramFromRatings(propsRatings || [])
+  const overallCount =
+    hist.reduce((a, b) => a + Number(b || 0), 0) ||
+    Number(rating_count || 0) ||
+    (propsRatings?.length || 0)
+  const filteredTotal = Number(list?.total ?? ratings.length)
+  const totalPages = Math.max(1, Math.ceil(filteredTotal / pageSize))
 
   const filteredRatings = ratings.filter(
     (r) =>
@@ -147,7 +165,8 @@ export default function ProductRatingsDialog({
 
   const handleStarFilter = (star: number) => {
     const val = String(star)
-    setSelectRating(selectRating === val ? '' : val)
+    setSelectRating(selectRating === val ? 'all' : val)
+    setPage(1)
   }
 
   return (
@@ -168,7 +187,7 @@ export default function ProductRatingsDialog({
                 </span>
                 <StarRow value={Number(avgRating)} size="md" />
                 <span className="text-xs text-muted-foreground mt-1">
-                  {propsRatings?.length || 0} review{(propsRatings?.length || 0) !== 1 ? 's' : ''}
+                  {overallCount} review{overallCount !== 1 ? 's' : ''}
                 </span>
               </div>
 
@@ -177,7 +196,8 @@ export default function ProductRatingsDialog({
                   <RatingBar
                     key={s}
                     star={s}
-                    ratings={propsRatings || []}
+                    count={hist[s - 1] || 0}
+                    total={overallCount}
                     active={selectRating === String(s)}
                     onClick={() => handleStarFilter(s)}
                   />
@@ -207,7 +227,13 @@ export default function ProductRatingsDialog({
             </div>
 
             <div className="flex gap-2 mt-2.5">
-              <Select value={selectSortBy} onValueChange={setSelectSortBy}>
+              <Select
+                value={selectSortBy}
+                onValueChange={(v) => {
+                  setSelectSortBy(v)
+                  setPage(1)
+                }}
+              >
                 <SelectTrigger className="h-9 flex-1 bg-gray-50 border-gray-200">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
@@ -220,17 +246,25 @@ export default function ProductRatingsDialog({
                 </SelectContent>
               </Select>
 
-              <Select value={selectRating} onValueChange={setSelectRating}>
+              <Select
+                value={selectRating}
+                onValueChange={(v) => {
+                  setSelectRating(v)
+                  setPage(1)
+                }}
+              >
                 <SelectTrigger className="h-9 flex-1 bg-gray-50 border-gray-200">
                   <SelectValue placeholder="All stars" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All stars</SelectItem>
-                  {Object.entries(RATING_TYPE).map(([k, v]) => (
-                    <SelectItem key={k} value={v}>
-                      {v} Stars
-                    </SelectItem>
-                  ))}
+                  {Object.entries(RATING_TYPE)
+                    .filter(([, v]) => v !== 'RESET')
+                    .map(([k, v]) => (
+                      <SelectItem key={k} value={v}>
+                        {v} Stars
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -238,14 +272,17 @@ export default function ProductRatingsDialog({
 
           <div className="px-6 py-5">
             <p className="text-xs font-medium text-muted-foreground mb-4 uppercase tracking-wide">
-              {filteredRatings.length} result{filteredRatings.length !== 1 ? 's' : ''}
+              {reviewSearch ? filteredRatings.length : filteredTotal} result
+              {(reviewSearch ? filteredRatings.length : filteredTotal) !== 1 ? 's' : ''}
             </p>
 
-            {filteredRatings.length > 0 ? (
+            {ratingsQuery.isLoading ? (
+              <p className="py-16 text-center text-sm text-muted-foreground">Loading reviews…</p>
+            ) : filteredRatings.length > 0 ? (
               <div className="flex flex-col gap-1">
                 {filteredRatings.map((item, index) => (
                   <div
-                    key={index}
+                    key={item.rating_id || index}
                     className="rounded-xl border border-gray-100 bg-white p-4 hover:border-gray-200 hover:shadow-sm transition-all"
                   >
                     <div className="flex items-start justify-between gap-3 mb-2.5">
@@ -260,11 +297,13 @@ export default function ProductRatingsDialog({
                             {item.username || 'Anonymous'}
                           </span>
                           <span className="text-xs text-muted-foreground">
-                            {new Date(item.create_time).toLocaleDateString('en-US', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                            })}
+                            {item.create_time
+                              ? new Date(item.create_time).toLocaleDateString('en-US', {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                })
+                              : ''}
                           </span>
                         </div>
                       </div>
@@ -314,14 +353,15 @@ export default function ProductRatingsDialog({
                     Try adjusting your search or filters
                   </p>
                 </div>
-                {(reviewSearch || selectRating) && (
+                {(reviewSearch || selectRating !== 'all') && (
                   <Button
                     variant="outline"
                     size="sm"
                     className="mt-1"
                     onClick={() => {
                       setReviewSearch('')
-                      setSelectRating('')
+                      setSelectRating('all')
+                      setPage(1)
                     }}
                   >
                     Clear filters
@@ -329,6 +369,32 @@ export default function ProductRatingsDialog({
                 )}
               </div>
             )}
+
+            {!reviewSearch && totalPages > 1 ? (
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Page {page} of {totalPages}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
 

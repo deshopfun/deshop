@@ -11,6 +11,7 @@ const LOGIN_REQUIRED_PATTERNS: RegExp[] = [
   /^\/checkout(\/.*)?$/,
   // /payment/:id is public — shared links can be paid by anyone; method switch is gated in UI.
   /^\/collect\/?$/,
+  /^\/history\/?$/,
   /^\/manage(\/.*)?$/,
   /^\/report\/products\/[^/]+\/?$/,
 ]

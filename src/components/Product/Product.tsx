@@ -34,6 +34,7 @@ import {
 import ProductImageGrid from './ProductImageGrid'
 import ProductMetaSections from './ProductMetaSections'
 import ProductBaseCard from './ProductBaseCard'
+import DeliveryConfigCard, { type DeliveryMode, type DeliveryType } from './DeliveryConfigCard'
 import ProductOptionsCard from './ProductOptionsCard'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 
@@ -51,6 +52,9 @@ interface Props {
   planImage?: string
   planImageCaption?: string
   planImageWebsite?: string
+  deliveryMode?: string
+  deliveryType?: string
+  deliveryConfig?: string
   options?: ProductOptionType[]
   images?: ProductImageType[]
   specs?: ProductSpecType[]
@@ -75,6 +79,9 @@ const Product = (props: Props) => {
   const [planImage, setPlanImage] = useState('')
   const [planImageCaption, setPlanImageCaption] = useState('')
   const [planImageWebsite, setPlanImageWebsite] = useState('')
+  const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('manual')
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>('manual_note')
+  const [deliveryConfig, setDeliveryConfig] = useState('')
   const [imageList, setImageList] = useState<string[]>([])
   const [uploadingImages, setUploadingImages] = useState(false)
   const [uploadingPlan, setUploadingPlan] = useState(false)
@@ -125,6 +132,9 @@ const Product = (props: Props) => {
     setPlanImage(props.planImage || '')
     setPlanImageCaption(props.planImageCaption || '')
     setPlanImageWebsite(props.planImageWebsite || '')
+    setDeliveryMode(props.deliveryMode === 'instant' ? 'instant' : 'manual')
+    setDeliveryType((props.deliveryType as DeliveryType) || 'manual_note')
+    setDeliveryConfig(props.deliveryConfig || '')
   }, [
     props.title,
     props.slug,
@@ -138,6 +148,9 @@ const Product = (props: Props) => {
     props.planImage,
     props.planImageCaption,
     props.planImageWebsite,
+    props.deliveryMode,
+    props.deliveryType,
+    props.deliveryConfig,
   ])
 
   const optionsKey = contentKey(props.options)
@@ -283,6 +296,9 @@ const Product = (props: Props) => {
         plan_image: planImage,
         plan_image_caption: planImage ? planImageCaption.trim() : '',
         plan_image_website: planImageWebsite.trim(),
+        delivery_mode: deliveryMode,
+        delivery_type: deliveryType,
+        delivery_config: deliveryConfig,
       })
       await props.init(props.productId)
       showSuccess('Updated successfully')
@@ -420,6 +436,17 @@ const Product = (props: Props) => {
         onUploadPlanImage={uploadPlanImage}
         onSaveBase={onClickUpdateProductBase}
         onUpdateStatus={onClickUpdateProductStatus}
+      />
+
+      <DeliveryConfigCard
+        productId={props.productId}
+        deliveryMode={deliveryMode}
+        deliveryType={deliveryType}
+        deliveryConfig={deliveryConfig}
+        onChangeMode={setDeliveryMode}
+        onChangeType={setDeliveryType}
+        onChangeConfig={setDeliveryConfig}
+        onNotify={(msg, sev) => (sev === 'error' ? showError(msg) : showSuccess(msg))}
       />
 
       <ProductOptionsCard

@@ -4,6 +4,7 @@ import BlockchainDialog from '@/components/Dialog/BlockchainDialog'
 import ConfirmOrderDialog from '@/components/Dialog/ConfirmOrderDialog'
 import ConfirmPaymentDialog from '@/components/Dialog/ConfirmPaymentDialog'
 import ConfirmRefundDialog from '@/components/Dialog/ConfirmRefundDialog'
+import DeliverOrderDialog from '@/components/Dialog/DeliverOrderDialog'
 import DeleteOrderDialog from '@/components/Dialog/DeleteOrderDialog'
 import OrderDetailsDialog from '@/components/Dialog/OrderDetailsDialog'
 import OrderRatingDialog from '@/components/Dialog/OrderRatingDialog'
@@ -38,7 +39,10 @@ import {
   Clock3,
   Hash,
   Coins,
+  ExternalLink,
 } from 'lucide-react'
+import { useConfirmReceipt } from '@/hooks/queries/useOrderActions'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 import { cn } from '@/lib/utils'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
@@ -114,6 +118,8 @@ const ManageOrder = () => {
   const [openOrderRatingDialog, setOpenOrderRatingDialog] = useState(false)
   const [openRequestRefundDialog, setOpenRequestRefundDialog] = useState(false)
   const [openConfirmRefundDialog, setOpenConfirmRefundDialog] = useState(false)
+  const [openDeliverDialog, setOpenDeliverDialog] = useState(false)
+  const confirmReceipt = useConfirmReceipt()
   const [openDeleteOrderDialog, setOpenDeleteOrderDialog] = useState(false)
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
@@ -367,6 +373,63 @@ const ManageOrder = () => {
                     </div>
                   )}
 
+                  {item.delivered_at ? (
+                    <div className="border-b border-border bg-sky-500/5 px-5 py-3 sm:px-6">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-700">
+                          <PackageCheck className="h-3.5 w-3.5" />
+                          Delivery submitted
+                          {item.buyer_received_at ? ' · Buyer confirmed receipt' : ''}
+                        </p>
+                        {item.delivery_url ? (
+                          <a
+                            href={item.delivery_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 underline underline-offset-2 hover:text-sky-700"
+                          >
+                            Open delivery link
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : null}
+                      </div>
+                      {item.delivery_note ? (
+                        <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-background/80 px-3 py-2 text-xs text-foreground">
+                          {item.delivery_note}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {item.refund_status ? (
+                    <div
+                      className={cn(
+                        'border-b border-border px-5 py-3 text-xs sm:px-6',
+                        item.refund_status === 'refunded'
+                          ? 'bg-emerald-500/5 text-emerald-800'
+                          : item.refund_status === 'declined'
+                            ? 'bg-red-500/5 text-red-800'
+                            : 'bg-orange-500/5 text-orange-800'
+                      )}
+                    >
+                      <p className="font-semibold">
+                        {item.refund_status === 'refunded'
+                          ? 'Refund completed'
+                          : item.refund_status === 'declined'
+                            ? 'Refund declined by seller'
+                            : 'Refund in progress · waiting for seller response'}
+                      </p>
+                      {item.refund_tx_hash ? (
+                        <p className="mt-1 font-mono text-[11px] break-all">
+                          Refund proof: {item.refund_tx_hash}
+                        </p>
+                      ) : null}
+                      {item.refund_note ? (
+                        <p className="mt-1 whitespace-pre-wrap">{item.refund_note}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   <div className="flex flex-col gap-4 p-5 sm:p-6">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 flex-col gap-2">
@@ -384,6 +447,28 @@ const ManageOrder = () => {
                           >
                             {badge.label}
                           </Badge>
+                          {item.financial_status === 'partially_paid' &&
+                          !progress.paymentDone &&
+                          !isClosed ? (
+                            <Badge
+                              variant="outline"
+                              className="rounded-lg border-amber-500/30 bg-amber-500/10 text-[11px] font-medium text-amber-700"
+                            >
+                              Partially paid
+                              {item.paid_crypto_amount && item.remaining_crypto_amount
+                                ? ` · ${item.paid_crypto_amount} paid, ${item.remaining_crypto_amount} remaining`
+                                : ''}
+                            </Badge>
+                          ) : item.detect_transaction === 'true' &&
+                            !progress.paymentDone &&
+                            !isClosed ? (
+                            <Badge
+                              variant="outline"
+                              className="rounded-lg border-emerald-500/30 bg-emerald-500/10 text-[11px] font-medium text-emerald-700"
+                            >
+                              Payment detected · awaiting seller confirmation
+                            </Badge>
+                          ) : null}
                           {item.refund_requested === 'true' &&
                           !REFUNDED_STATUSES.includes(item.financial_status) ? (
                             <Badge
@@ -603,7 +688,9 @@ const ManageOrder = () => {
                                     ? 'Payment already confirmed'
                                     : isClosed
                                       ? 'Order is closed'
-                                      : 'No detected on-chain payment yet',
+                                      : item.financial_status === 'partially_paid'
+                                        ? 'Order is only partially paid; waiting for remaining balance'
+                                        : 'No detected on-chain payment yet',
                                   () => openDialog(item, setOpenConfirmPaymentDialog)
                                 )
                               }
@@ -673,7 +760,7 @@ const ManageOrder = () => {
                                   )
                                 }
                               >
-                                <Star className="h-3.5 w-3.5" /> View rating
+                                <Star className="h-3.5 w-3.5" /> Manage rating
                               </Button>
                             ) : (
                               <Button
@@ -691,25 +778,46 @@ const ManageOrder = () => {
                                 <Star className="h-3.5 w-3.5" /> Rate now
                               </Button>
                             )}
+                            {item.delivered_at ? (
+                              <Button
+                                size="sm"
+                                className="h-8 justify-start gap-1.5 bg-emerald-500 text-xs text-white hover:bg-emerald-600 disabled:opacity-40"
+                                disabled={progress.orderDone || isClosed || confirmReceipt.isPending}
+                                onClick={async () => {
+                                  try {
+                                    await confirmReceipt.mutateAsync({ order_id: item.order_id })
+                                    await queryClient.invalidateQueries({
+                                      queryKey: manageKeys.orders(alignment),
+                                    })
+                                    showSuccess('Receipt confirmed — order completed')
+                                  } catch (e) {
+                                    showError(getErrorMessage(e, 'Could not confirm receipt'))
+                                  }
+                                }}
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {progress.orderDone ? 'Receipt confirmed' : 'Confirm receipt'}
+                              </Button>
+                            ) : null}
                             <Button
                               size="sm"
                               variant="outline"
                               className="h-8 justify-start gap-1.5 text-xs disabled:opacity-40"
                               disabled={
                                 !progress.paymentDone ||
-                                item.refund_requested === 'true' ||
+                                item.refund_status === 'requested' ||
                                 REFUNDED_STATUSES.includes(item.financial_status) ||
                                 VOIDED_STATUSES.includes(item.financial_status)
                               }
                               onClick={() =>
                                 runAction(
                                   progress.paymentDone &&
-                                    item.refund_requested !== 'true' &&
+                                    item.refund_status !== 'requested' &&
                                     !REFUNDED_STATUSES.includes(item.financial_status) &&
                                     !VOIDED_STATUSES.includes(item.financial_status),
                                   !progress.paymentDone
                                     ? 'Refund is only available after payment'
-                                    : item.refund_requested === 'true'
+                                    : item.refund_status === 'requested'
                                       ? 'Refund already requested'
                                       : 'Order is already closed or refunded',
                                   () => openDialog(item, setOpenRequestRefundDialog)
@@ -717,38 +825,62 @@ const ManageOrder = () => {
                               }
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
-                              {item.refund_requested === 'true' ? 'Refund requested' : 'Request refund'}
+                              {item.refund_status === 'requested'
+                                ? 'Refund in progress'
+                                : item.refund_status === 'declined'
+                                  ? 'Request refund again'
+                                  : 'Request refund'}
                             </Button>
                           </>
                         ) : (
-                          <Button
-                            size="sm"
-                            className="h-8 justify-start gap-1.5 bg-sky-500 text-xs text-white hover:bg-sky-600 disabled:opacity-40"
-                            disabled={
-                              !progress.paymentDone ||
-                              !progress.receiptDone ||
-                              progress.orderDone ||
-                              isClosed
-                            }
-                            onClick={() =>
-                              runAction(
-                                progress.paymentDone &&
-                                  progress.receiptDone &&
-                                  !progress.orderDone &&
-                                  !isClosed,
-                                !progress.paymentDone
-                                  ? 'Confirm payment first'
-                                  : !progress.receiptDone
-                                    ? 'Payment confirmation is still processing'
-                                    : progress.orderDone
-                                      ? 'Order already completed'
-                                      : 'Order is closed',
-                                () => openDialog(item, setOpenConfirmDialog)
-                              )
-                            }
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Complete order
-                          </Button>
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 justify-start gap-1.5 border-sky-500/40 text-xs text-sky-700 hover:bg-sky-500/10 disabled:opacity-40"
+                              disabled={!progress.paymentDone || progress.orderDone || isClosed}
+                              onClick={() =>
+                                runAction(
+                                  progress.paymentDone && !progress.orderDone && !isClosed,
+                                  !progress.paymentDone
+                                    ? 'Confirm payment first'
+                                    : 'Order is already completed or closed',
+                                  () => openDialog(item, setOpenDeliverDialog)
+                                )
+                              }
+                            >
+                              <PackageCheck className="h-3.5 w-3.5" />
+                              {item.delivered_at ? 'Update delivery' : 'Submit delivery'}
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="h-8 justify-start gap-1.5 bg-sky-500 text-xs text-white hover:bg-sky-600 disabled:opacity-40"
+                              disabled={
+                                !progress.paymentDone ||
+                                !progress.receiptDone ||
+                                progress.orderDone ||
+                                isClosed
+                              }
+                              onClick={() =>
+                                runAction(
+                                  progress.paymentDone &&
+                                    progress.receiptDone &&
+                                    !progress.orderDone &&
+                                    !isClosed,
+                                  !progress.paymentDone
+                                    ? 'Confirm payment first'
+                                    : !progress.receiptDone
+                                      ? 'Payment confirmation is still processing'
+                                      : progress.orderDone
+                                        ? 'Order already completed'
+                                        : 'Order is closed',
+                                  () => openDialog(item, setOpenConfirmDialog)
+                                )
+                              }
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Complete order
+                            </Button>
+                          </>
                         )}
 
                         <Button
@@ -843,8 +975,16 @@ const ManageOrder = () => {
           <ConfirmRefundDialog
             orderId={currentOrder.order_id}
             cancelReason={currentOrder.cancel_reason}
+            refundStatus={currentOrder.refund_status}
             openDialog={openConfirmRefundDialog}
             handleCloseDialog={refreshAndClose(setOpenConfirmRefundDialog)}
+          />
+          <DeliverOrderDialog
+            orderId={currentOrder.order_id}
+            initialNote={currentOrder.delivery_note}
+            initialUrl={currentOrder.delivery_url}
+            openDialog={openDeliverDialog}
+            handleCloseDialog={refreshAndClose(setOpenDeliverDialog)}
           />
           <DeleteOrderDialog
             orderId={currentOrder.order_id}

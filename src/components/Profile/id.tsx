@@ -135,7 +135,10 @@ function MarketplaceStats({ stats }: { stats?: ProfileStatsType }) {
       icon: CheckCircle2,
       label: 'Completed orders',
       value: String(stats.completed_order_count ?? 0),
-      hint: `${stats.paid_order_count ?? 0} paid`,
+      hint:
+        Number(stats.paid_order_count) > 0 && stats.fulfillment_rate
+          ? `${stats.fulfillment_rate}% fulfillment · ${stats.refund_rate || '0.0'}% refund`
+          : `${stats.paid_order_count ?? 0} paid`,
     },
     {
       icon: TrendingUp,
@@ -167,7 +170,14 @@ function MarketplaceStats({ stats }: { stats?: ProfileStatsType }) {
   return (
     <div className="mt-5 space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold tracking-tight text-foreground">Marketplace</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold tracking-tight text-foreground">Marketplace</h2>
+          {(stats.completed_order_count ?? 0) < 3 && (
+            <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+              New seller
+            </span>
+          )}
+        </div>
         <p className="text-xs text-muted-foreground">Public seller performance</p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

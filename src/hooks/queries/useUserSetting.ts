@@ -29,12 +29,14 @@ export function useUpdateUserCurrency() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (currency: string) => {
-      const response = (await axios.put(Http.user_setting, { currency })) as ApiResponse<unknown>
+      const response = (await axios.put(Http.user_setting, {
+        currency: String(currency || '').trim().toUpperCase(),
+      })) as ApiResponse<unknown>
       if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
       return response
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: userSettingKeys.me })
+      void queryClient.invalidateQueries({ queryKey: userSettingKeys.me })
     },
   })
 }

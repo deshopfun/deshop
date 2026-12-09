@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
+import { currencySymbol, normalizeFiat, useFiatDisplay } from '@/hooks/useDisplayCurrency'
 
 interface DialogType {
   order: OrderType
@@ -41,10 +42,9 @@ interface DialogType {
   onBuyAgain?: () => void
 }
 
-function money(amount: string | number | undefined, currency: string) {
+function hasAmount(amount: string | number | undefined) {
   const n = Number(amount)
-  if (!Number.isFinite(n) || n === 0) return null
-  return `${amount} ${currency}`
+  return Number.isFinite(n) && n !== 0
 }
 
 export default function OrderDetailsDialog({
@@ -57,6 +57,8 @@ export default function OrderDetailsDialog({
   onBuyAgain,
 }: DialogType) {
   const [copied, setCopied] = useState(false)
+  const listing = normalizeFiat(order.currency)
+  const moneyFmt = useFiatDisplay({ fromCurrencies: [listing] })
   const progress = deriveOrderProgress(order)
   const paymentTx = pickPaymentTransaction(order.transactions)
   const isClosed =
@@ -192,7 +194,7 @@ export default function OrderDetailsDialog({
                         <p className="truncate text-xs text-muted-foreground">{item.option}</p>
                       ) : null}
                       <p className="mt-1 text-xs text-muted-foreground">
-                        ×{item.quantity} · {item.price} {order.currency}
+                        ×{item.quantity} · {moneyFmt.format(item.price, listing)}
                       </p>
                     </div>
                   </li>
@@ -206,34 +208,40 @@ export default function OrderDetailsDialog({
               Totals
             </p>
             <div className="space-y-1.5 text-sm">
-              {money(order.sub_total_price, order.currency) ? (
+              {hasAmount(order.sub_total_price) ? (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span>{money(order.sub_total_price, order.currency)}</span>
+                  <span className="tabular-nums">{moneyFmt.format(order.sub_total_price, listing)}</span>
                 </div>
               ) : null}
-              {money(order.total_tax, order.currency) ? (
+              {hasAmount(order.total_tax) ? (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Tax</span>
-                  <span>{money(order.total_tax, order.currency)}</span>
+                  <span className="tabular-nums">{moneyFmt.format(order.total_tax, listing)}</span>
                 </div>
               ) : null}
-              {money(order.total_tip, order.currency) ? (
+              {hasAmount(order.total_tip) ? (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Service fee</span>
-                  <span>{money(order.total_tip, order.currency)}</span>
+                  <span className="tabular-nums">{moneyFmt.format(order.total_tip, listing)}</span>
                 </div>
               ) : null}
-              {money(order.total_discounts, order.currency) ? (
+              {hasAmount(order.total_discounts) ? (
                 <div className="flex justify-between text-emerald-600">
                   <span>Discount</span>
-                  <span>−{money(order.total_discounts, order.currency)}</span>
+                  <span className="tabular-nums">−{moneyFmt.format(order.total_discounts, listing)}</span>
                 </div>
               ) : null}
               <div className="flex justify-between border-t border-dashed border-border pt-2 text-base font-semibold">
                 <span>Total</span>
-                <span>
-                  {order.total_price || '0'} {order.currency}
+                <span className="text-right tabular-nums">
+                  {moneyFmt.format(order.total_price || '0', listing)}
+                  {moneyFmt.toCurrency !== listing ? (
+                    <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                      {currencySymbol(listing)}
+                      {order.total_price || '0'} {listing}
+                    </span>
+                  ) : null}
                 </span>
               </div>
             </div>
@@ -298,6 +306,89 @@ export default function OrderDetailsDialog({
                   </div>
                 ) : null}
               </div>
+            </div>
+          ) : null}
+
+          {order.delivered_at ? (
+            <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-sky-700">
+                  Delivery submitted
+                  {order.buyer_received_at ? ' · Buyer confirmed receipt' : ''}
+                </p>
+                {order.delivery_url ? (
+                  <a
+                    href={order.delivery_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-sky-600 underline underline-offset-2"
+                  >
+                    Open link
+                  </a>
+                ) : null}
+              </div>
+              {order.delivery_note ? (
+                <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-background/80 px-2.5 py-2 text-foreground">
+                  {order.delivery_note}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {order.refund_status ? (
+            <div
+              className={cn(
+                'rounded-xl border p-3 text-xs',
+                order.refund_status === 'refunded'
+                  ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-800'
+                  : order.refund_status === 'declined'
+                    ? 'border-red-500/30 bg-red-500/5 text-red-800'
+                    : 'border-orange-500/30 bg-orange-500/5 text-orange-800'
+              )}
+            >
+              <p className="font-semibold">
+                {order.refund_status === 'refunded'
+                  ? 'Refund completed'
+                  : order.refund_status === 'declined'
+                    ? 'Refund declined by seller'
+                    : 'Refund in progress · waiting for seller response'}
+              </p>
+              {order.refund_tx_hash ? (
+                <p className="mt-1 font-mono text-[11px] break-all">
+                  Refund proof: {order.refund_tx_hash}
+                </p>
+              ) : null}
+              {order.refund_note ? (
+                <p className="mt-1 whitespace-pre-wrap">{order.refund_note}</p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {order.events && order.events.length > 0 ? (
+            <div className="rounded-xl border border-border p-3">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Order timeline
+              </p>
+              <ol className="relative ml-1.5 space-y-2 border-l border-border pl-3">
+                {order.events.map((ev, idx) => (
+                  <li key={`${ev.event_type}-${ev.create_time}-${idx}`} className="relative text-xs">
+                    <span className="absolute -left-[17px] top-1.5 h-2 w-2 rounded-full bg-sky-500" />
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-medium capitalize text-foreground">
+                        {ev.event_type.replace(/_/g, ' ')} ({ev.actor_role})
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {new Date(Number(ev.create_time)).toLocaleString()}
+                      </span>
+                    </div>
+                    {ev.message ? (
+                      <p className="mt-0.5 whitespace-pre-wrap text-[11px] text-muted-foreground">
+                        {ev.message}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
             </div>
           ) : null}
 

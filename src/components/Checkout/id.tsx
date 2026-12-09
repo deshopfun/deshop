@@ -2,7 +2,7 @@ import { CartLineType, useCartPresistStore, useSnackPresistStore, useUserPresist
 import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { CURRENCYS } from '@/packages/constants/currency'
+import { useFiatDisplay } from '@/hooks/useDisplayCurrency'
 import { AlertCircle, AlertTriangle, Loader2, Package, ShoppingBag, ShieldCheck, ArrowLeft } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import axios from '@/utils/http/axios'
@@ -81,8 +81,8 @@ const CheckoutDetails = () => {
   }, [router.isReady, id])
 
   const currency = lines.find((l) => l.sku)?.sku?.currency ?? ''
-  const currencyCode = CURRENCYS.find((c) => c.name === currency)?.code ?? ''
-  const fmt = (val: string | number) => `${currencyCode}${val}`
+  const money = useFiatDisplay({ fromCurrencies: [currency] })
+  const fmt = (val: string | number) => money.format(val, currency)
 
   const amounts = sumLineAmounts(
     lines

@@ -61,6 +61,9 @@ type Props = {
   planImage: string
   planImageCaption: string
   planImageWebsite: string
+  deliveryMode?: string
+  deliveryType?: string
+  deliveryConfig?: string
   options: ProductOptionType[]
   images: ProductImageType[]
   specs: ProductSpecType[]
@@ -269,6 +272,9 @@ export default function OwnerTabs(props: Props) {
                   planImage={product.planImage}
                   planImageCaption={product.planImageCaption}
                   planImageWebsite={product.planImageWebsite}
+                  deliveryMode={product.deliveryMode}
+                  deliveryType={product.deliveryType}
+                  deliveryConfig={product.deliveryConfig}
                   options={product.options}
                   images={product.images}
                   specs={product.specs}

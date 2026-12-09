@@ -6,10 +6,10 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { CHAINIDS, COINS } from '@/packages/constants'
-import { CURRENCYS } from '@/packages/constants/currency'
 import { GetImgSrcByCrypto } from '@/utils/qrcode'
 import type { TransactionType } from '@/utils/types'
 import { estimateFiatFromCrypto } from '@/utils/paymentTx'
+import { currencySymbol, normalizeFiat, useFiatDisplay } from '@/hooks/useDisplayCurrency'
 import {
   FindChainNamesByChainids,
   GetBlockchainTxUrlByChainIds,
@@ -26,6 +26,7 @@ import {
   Radar,
   Wallet,
 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 type TokenInfo = {
   contractAddress?: string
@@ -35,9 +36,12 @@ type TokenInfo = {
 type Props = {
   tx: TransactionType
   detectedTxs: TransactionType[]
+  financialStatus?: string
+  paidCryptoAmount?: string
+  remainingCryptoAmount?: string
   paymentLink: string
   chainName: string
-  currencyCode: string
+  listingCurrency: string
   token: TokenInfo
   pasteTxId: boolean
   txid: string
@@ -47,10 +51,8 @@ type Props = {
   onTxidChange: (value: string) => void
   onSubmitTxid: () => void
   onWalletTxHash?: (hash: string) => void
-}
-
-function currencyLabel(currency: string) {
-  return CURRENCYS.find((c) => c.name === currency)?.code ?? currency
+  onRefreshLightning?: () => void
+  refreshingLightning?: boolean
 }
 
 function formatDetectedTime(ms?: number) {
@@ -61,9 +63,12 @@ function formatDetectedTime(ms?: number) {
 export default function PaymentPendingPanel({
   tx,
   detectedTxs,
+  financialStatus,
+  paidCryptoAmount,
+  remainingCryptoAmount,
   paymentLink,
   chainName,
-  currencyCode,
+  listingCurrency,
   token,
   pasteTxId,
   txid,
@@ -73,29 +78,79 @@ export default function PaymentPendingPanel({
   onTxidChange,
   onSubmitTxid,
   onWalletTxHash,
+  onRefreshLightning,
+  refreshingLightning,
 }: Props) {
   const bc = tx.blockchain
-  const fiatCurrency = String(tx.currency || 'USD')
-  const fiatCode = currencyLabel(fiatCurrency) || currencyCode
+  const fiatCurrency = normalizeFiat(tx.currency || listingCurrency || 'USD')
+  const money = useFiatDisplay({ fromCurrencies: [fiatCurrency] })
+  const fiatCode = currencySymbol(fiatCurrency)
   const rate = bc.rate?.trim()
   const cryptoAmount = bc.crypto_amount?.trim()
+  const isPartiallyPaid =
+    financialStatus === 'partially_paid' ||
+    (Boolean(remainingCryptoAmount) && Number(remainingCryptoAmount) > 0 && detectedTxs.length > 0)
+  const effectivePayAmount =
+    isPartiallyPaid && remainingCryptoAmount ? remainingCryptoAmount : bc.crypto_amount
   const estimatedFiat = rate && cryptoAmount ? estimateFiatFromCrypto(cryptoAmount, rate) : null
-  const networkLabel = chainName || FindChainNamesByChainids(bc.chain_id) || `Chain ${bc.chain_id}`
+  const isLightning = bc.token === COINS.BTC_LN || Boolean(bc.payment_request)
+  const networkLabel = isLightning
+    ? 'Bitcoin Lightning'
+    : chainName || FindChainNamesByChainids(bc.chain_id) || `Chain ${bc.chain_id}`
+  const showDisplay =
+    money.toCurrency !== fiatCurrency && money.ratesReady && Boolean(tx.amount || estimatedFiat)
+  const invoice = bc.payment_request || paymentLink
+  const invoiceExpired = Boolean(bc.expire_time && bc.expire_time > 0 && bc.expire_time < Date.now())
+  const invoiceExpire =
+    bc.expire_time && bc.expire_time > 0
+      ? new Date(bc.expire_time).toLocaleString(undefined, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        })
+      : ''
 
   const matchedPanel =
     detectedTxs.length > 0 ? (
-      <Card className="rounded-2xl border-emerald-500/30 bg-emerald-500/5">
+      <Card
+        className={cn(
+          'rounded-2xl',
+          isPartiallyPaid
+            ? 'border-amber-500/40 bg-amber-500/5'
+            : 'border-emerald-500/30 bg-emerald-500/5'
+        )}
+      >
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600">
+            <span
+              className={cn(
+                'flex h-8 w-8 items-center justify-center rounded-lg',
+                isPartiallyPaid
+                  ? 'bg-amber-500/15 text-amber-600'
+                  : 'bg-emerald-500/15 text-emerald-600'
+              )}
+            >
               <Radar className="h-4 w-4" />
             </span>
-            Matched on-chain payment
-            {detectedTxs.length > 1 ? `s (${detectedTxs.length})` : ''}
+            {isPartiallyPaid
+              ? `Partial payment received (${detectedTxs.length})`
+              : `Matched on-chain payment${detectedTxs.length > 1 ? `s (${detectedTxs.length})` : ''}`}
           </CardTitle>
           <p className="text-xs text-muted-foreground">
-            A transfer already matches this order. You do not need to paste a TxID again — wait for
-            the seller to confirm payment.
+            {isPartiallyPaid ? (
+              <>
+                Received{' '}
+                <span className="font-semibold text-foreground">
+                  {paidCryptoAmount || '0'} / {cryptoAmount} {bc.token}
+                </span>
+                . Please send the remaining{' '}
+                <span className="font-semibold text-amber-700 dark:text-amber-400">
+                  {remainingCryptoAmount} {bc.token}
+                </span>{' '}
+                to the same address to complete payment.
+              </>
+            ) : (
+              'A transfer already matches this order. You do not need to paste a TxID again — wait for the seller to confirm payment.'
+            )}
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -172,7 +227,7 @@ export default function PaymentPendingPanel({
             <div className="mb-6 flex justify-center">
               <div className="rounded-2xl border border-border bg-[#ffffff] p-4 shadow-sm">
                 <QRCodeSVG
-                  value={paymentLink}
+                  value={invoice || paymentLink}
                   size={240}
                   imageSettings={{
                     src: GetImgSrcByCrypto(bc.token as COINS),
@@ -186,67 +241,121 @@ export default function PaymentPendingPanel({
 
             <p className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {cryptoAmount || '—'}{' '}
-              <span className="text-sky-600">{bc.token}</span>
+              <span className="text-sky-600">{isLightning ? 'BTC' : bc.token}</span>
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Send exactly this amount in a single transaction
+              {isLightning
+                ? 'Scan this BOLT11 invoice with a Lightning wallet'
+                : 'Send exactly this amount in a single transaction'}
             </p>
 
             {(tx.amount || estimatedFiat) && (
               <p className="mt-2 text-sm text-muted-foreground">
                 Order total{' '}
-                <span className="font-semibold text-foreground">
-                  {fiatCode}
-                  {tx.amount}
+                <span className="font-semibold tabular-nums text-foreground">
+                  {money.format(tx.amount || estimatedFiat, fiatCurrency)}
                 </span>
-                {estimatedFiat && estimatedFiat !== tx.amount ? (
-                  <>
+                {showDisplay ? (
+                  <span className="text-muted-foreground">
                     {' '}
-                    · ≈ {fiatCode}
-                    {estimatedFiat} at locked rate
-                  </>
+                    · {fiatCode}
+                    {tx.amount || estimatedFiat} {fiatCurrency}
+                  </span>
                 ) : null}
               </p>
             )}
 
+            {isLightning && invoiceExpire ? (
+              <p
+                className={cn(
+                  'mt-2 text-xs',
+                  invoiceExpired ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-muted-foreground'
+                )}
+              >
+                {invoiceExpired ? `Invoice expired ${invoiceExpire}` : `Invoice expires ${invoiceExpire}`}
+              </p>
+            ) : null}
+
             <div className="mt-3 break-all rounded-xl border border-border bg-muted/40 px-3 py-2.5 font-mono text-xs text-muted-foreground">
-              {bc.address}
+              {isLightning ? invoice || 'Waiting for invoice…' : bc.address}
             </div>
 
             <div className="mt-6 space-y-2.5">
-              <Button
-                onClick={() => onCopy(cryptoAmount || '', 'Amount copied')}
-                className="h-11 w-full rounded-xl"
-                variant="outline"
-                disabled={!cryptoAmount}
-              >
-                <Copy className="mr-2 h-4 w-4" /> Copy amount
-              </Button>
+              {isLightning ? (
+                <>
+                  <Button
+                    onClick={() => onCopy(invoice || '', 'Invoice copied')}
+                    className="h-11 w-full rounded-xl"
+                    variant="outline"
+                    disabled={!invoice}
+                  >
+                    <Copy className="mr-2 h-4 w-4" /> Copy BOLT11 invoice
+                  </Button>
+                  {invoice && !invoiceExpired ? (
+                    <a href={`lightning:${invoice}`} className="block md:hidden">
+                      <Button className="h-11 w-full rounded-xl" variant="outline">
+                        <Wallet className="mr-2 h-4 w-4" /> Open in Lightning wallet
+                      </Button>
+                    </a>
+                  ) : null}
+                  {(invoiceExpired || !invoice) && onRefreshLightning ? (
+                    <Button
+                      className="h-11 w-full rounded-xl bg-amber-500 text-white hover:bg-amber-600"
+                      onClick={onRefreshLightning}
+                      disabled={refreshingLightning}
+                    >
+                      {refreshingLightning ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Refreshing…
+                        </>
+                      ) : (
+                        'Refresh BOLT11 invoice'
+                      )}
+                    </Button>
+                  ) : null}
+                  <p className="text-xs text-muted-foreground">
+                    Payment is detected automatically after the invoice settles — no TxID paste
+                    needed.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Button
+                    onClick={() => onCopy(cryptoAmount || '', 'Amount copied')}
+                    className="h-11 w-full rounded-xl"
+                    variant="outline"
+                    disabled={!cryptoAmount}
+                  >
+                    <Copy className="mr-2 h-4 w-4" /> Copy amount
+                  </Button>
 
-              <Button
-                onClick={() => onCopy(bc.address, 'Address copied')}
-                className="h-11 w-full rounded-xl"
-                variant="outline"
-              >
-                <Copy className="mr-2 h-4 w-4" /> Copy address
-              </Button>
+                  <Button
+                    onClick={() => onCopy(bc.address, 'Address copied')}
+                    className="h-11 w-full rounded-xl"
+                    variant="outline"
+                  >
+                    <Copy className="mr-2 h-4 w-4" /> Copy address
+                  </Button>
 
-              <a href={paymentLink} className="block md:hidden">
-                <Button className="h-11 w-full rounded-xl" variant="outline">
-                  <Wallet className="mr-2 h-4 w-4" /> Open in wallet app
-                </Button>
-              </a>
+                  <a href={paymentLink} className="block md:hidden">
+                    <Button className="h-11 w-full rounded-xl" variant="outline">
+                      <Wallet className="mr-2 h-4 w-4" /> Open in wallet app
+                    </Button>
+                  </a>
 
-              <WalletConnectButton
-                chainIds={bc.chain_id as CHAINIDS}
-                address={bc.address}
-                contractAddress={token?.contractAddress}
-                decimals={token?.decimals}
-                value={bc.crypto_amount}
-                buttonSize="large"
-                fullWidth
-                onTxHash={onWalletTxHash}
-              />
+                  <WalletConnectButton
+                    chainIds={bc.chain_id as CHAINIDS}
+                    address={bc.address}
+                    contractAddress={token?.contractAddress}
+                    decimals={token?.decimals}
+                    value={effectivePayAmount}
+                    buttonSize="large"
+                    fullWidth
+                    onTxHash={onWalletTxHash}
+                  />
+                </>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -269,10 +378,18 @@ export default function PaymentPendingPanel({
           <CardContent className="space-y-3 text-sm">
             <div className="flex justify-between gap-3">
               <span className="text-muted-foreground">Fiat amount</span>
-              <span className="font-medium tabular-nums text-foreground">
-                {fiatCode}
-                {tx.amount || '—'}{' '}
-                <span className="text-xs font-normal text-muted-foreground">{fiatCurrency}</span>
+              <span className="text-right font-medium tabular-nums text-foreground">
+                {money.format(tx.amount || '0', fiatCurrency)}
+                {showDisplay ? (
+                  <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                    {fiatCode}
+                    {tx.amount || '—'} {fiatCurrency}
+                  </span>
+                ) : (
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    {fiatCurrency}
+                  </span>
+                )}
               </span>
             </div>
             <div className="flex justify-between gap-3">
@@ -296,9 +413,14 @@ export default function PaymentPendingPanel({
             {estimatedFiat && (
               <div className="flex justify-between gap-3">
                 <span className="text-muted-foreground">≈ at locked rate</span>
-                <span className="tabular-nums text-foreground">
-                  {fiatCode}
-                  {estimatedFiat}
+                <span className="text-right tabular-nums text-foreground">
+                  {money.format(estimatedFiat, fiatCurrency)}
+                  {showDisplay ? (
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {fiatCode}
+                      {estimatedFiat} {fiatCurrency}
+                    </span>
+                  ) : null}
                 </span>
               </div>
             )}
@@ -307,8 +429,13 @@ export default function PaymentPendingPanel({
               <Network className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 Network <span className="font-medium text-foreground">{networkLabel}</span>
-                {bc.chain_id ? ` · chain ID ${bc.chain_id}` : ''}
-                {token?.contractAddress ? ' · token contract payment' : ' · native coin'}
+                {isLightning
+                  ? ' · BOLT11 invoice'
+                  : bc.chain_id
+                    ? ` · chain ID ${bc.chain_id}`
+                    : ''}
+                {!isLightning &&
+                  (token?.contractAddress ? ' · token contract payment' : ' · native coin')}
               </span>
             </div>
             {!rate || !cryptoAmount ? (
@@ -320,6 +447,22 @@ export default function PaymentPendingPanel({
           </CardContent>
         </Card>
 
+        {isLightning ? (
+          <Card className="rounded-2xl border-border bg-card">
+            <CardContent className="p-5 sm:p-6">
+              <div className="mb-3 flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600">
+                  <Radar className="h-4 w-4" />
+                </span>
+                <h3 className="font-semibold text-foreground">Waiting for settlement</h3>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Keep this page open. DeShop polls the seller&apos;s Lightning backend until the
+                invoice is paid.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
         <Card className="rounded-2xl border-border bg-card">
           <CardContent className="p-5 sm:p-6">
             <div className="mb-3 flex items-center gap-2">
@@ -327,11 +470,15 @@ export default function PaymentPendingPanel({
                 <Hash className="h-4 w-4" />
               </span>
               <h3 className="font-semibold text-foreground">
-                {detectedTxs.length > 0 ? 'TxID already matched' : 'Already paid?'}
+                {isPartiallyPaid
+                  ? 'Send remaining balance'
+                  : detectedTxs.length > 0
+                    ? 'TxID already matched'
+                    : 'Already paid?'}
               </h3>
             </div>
 
-            {detectedTxs.length > 0 ? (
+            {detectedTxs.length > 0 && !isPartiallyPaid ? (
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
                   Matched payment details are shown on the left. Pasting another TxID is usually
@@ -434,6 +581,7 @@ export default function PaymentPendingPanel({
             )}
           </CardContent>
         </Card>
+        )}
       </div>
     </div>
   )

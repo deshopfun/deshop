@@ -4,25 +4,30 @@ import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { IsValidEmail } from '@/utils/verify'
 import { SiteLogo } from '@/components/Logo/SiteLogo'
-import { useLoginByCode, useRequestLoginCode } from '@/hooks/queries/useAuth'
+import { useLogin2FA, useLoginByCode, useRequestLoginCode } from '@/hooks/queries/useAuth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
-import { Mail, KeyRound, ArrowRight, Loader2 } from 'lucide-react'
+import { Mail, KeyRound, ArrowRight, Loader2, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
 import ThemeCycleButton from '@/components/Theme/ThemeCycleButton'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 
+type Step = 'email' | 'code' | 'totp'
+
 const Login = () => {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
-  const [showCode, setShowCode] = useState(false)
+  const [totp, setTotp] = useState('')
+  const [pendingToken, setPendingToken] = useState('')
+  const [step, setStep] = useState<Step>('email')
   const requestCode = useRequestLoginCode()
   const loginByCode = useLoginByCode()
-  const loading = requestCode.isPending || loginByCode.isPending
+  const login2FA = useLogin2FA()
+  const loading = requestCode.isPending || loginByCode.isPending || login2FA.isPending
 
   const redirectTarget = (() => {
     const raw = router.query.redirect
@@ -58,21 +63,42 @@ const Login = () => {
     if (isLogin) void router.replace(redirectTarget)
   }, [isLogin, redirectTarget, router])
 
+  const completeLogin = (auth: string, uuid: string) => {
+    setAuth(auth)
+    setUuid(uuid)
+    setIsLogin(true)
+    void router.replace(redirectTarget)
+  }
+
   const onLogin = async () => {
     if (!email || !IsValidEmail(email)) return showError('Please enter a valid email')
 
     try {
-      if (showCode) {
+      if (step === 'totp') {
+        if (!totp || !pendingToken) return showError('Please enter the authenticator code')
+        const data = await login2FA.mutateAsync({ pending_token: pendingToken, code: totp })
+        completeLogin(data.auth, data.uuid)
+        return
+      }
+
+      if (step === 'code') {
         if (!code) return showError('Please enter the verification code')
         const data = await loginByCode.mutateAsync({ email, code })
-        setAuth(data.auth)
-        setUuid(data.uuid)
-        setIsLogin(true)
-        void router.replace(redirectTarget)
-      } else {
-        await requestCode.mutateAsync(email)
-        setShowCode(true)
+        if (data.requires_2fa && data.pending_token) {
+          setPendingToken(data.pending_token)
+          setTotp('')
+          setStep('totp')
+          return
+        }
+        if (!data.auth || !data.uuid) {
+          return showError("Couldn't sign in. Please try again.")
+        }
+        completeLogin(data.auth, data.uuid)
+        return
       }
+
+      await requestCode.mutateAsync(email)
+      setStep('code')
     } catch (e) {
       showError(getErrorMessage(e, 'Something went wrong. Please try again.'))
       console.error(e)
@@ -80,7 +106,13 @@ const Login = () => {
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') onLogin()
+    if (e.key === 'Enter') void onLogin()
+  }
+
+  const stepActive = (n: number) => {
+    if (step === 'email') return n === 1
+    if (step === 'code') return n <= 2
+    return true
   }
 
   return (
@@ -105,7 +137,11 @@ const Login = () => {
             <div>
               <h2 className="text-xl font-bold">Sign in</h2>
               <p className="text-sm text-muted-foreground mt-0.5">
-                {showCode ? 'Enter the code sent to your email' : 'Enter your email to get started'}
+                {step === 'totp'
+                  ? 'Enter the code from your authenticator app'
+                  : step === 'code'
+                    ? 'Enter the code sent to your email'
+                    : 'Enter your email to get started'}
               </p>
             </div>
 
@@ -113,24 +149,28 @@ const Login = () => {
               <div
                 className={cn(
                   'flex items-center justify-center h-7 w-7 rounded-full text-xs font-bold transition-colors',
-                  'bg-sky-500 text-white'
+                  stepActive(1) ? 'bg-sky-500 text-white' : 'bg-gray-100 text-gray-400'
                 )}
               >
                 1
               </div>
-              <div
-                className={cn(
-                  'flex-1 h-0.5 transition-colors',
-                  showCode ? 'bg-sky-500' : 'bg-gray-200'
-                )}
-              />
+              <div className={cn('flex-1 h-0.5 transition-colors', stepActive(2) ? 'bg-sky-500' : 'bg-gray-200')} />
               <div
                 className={cn(
                   'flex items-center justify-center h-7 w-7 rounded-full text-xs font-bold transition-colors',
-                  showCode ? 'bg-sky-500 text-white' : 'bg-gray-100 text-gray-400'
+                  stepActive(2) ? 'bg-sky-500 text-white' : 'bg-gray-100 text-gray-400'
                 )}
               >
                 2
+              </div>
+              <div className={cn('flex-1 h-0.5 transition-colors', step === 'totp' ? 'bg-sky-500' : 'bg-gray-200')} />
+              <div
+                className={cn(
+                  'flex items-center justify-center h-7 w-7 rounded-full text-xs font-bold transition-colors',
+                  step === 'totp' ? 'bg-sky-500 text-white' : 'bg-gray-100 text-gray-400'
+                )}
+              >
+                3
               </div>
             </div>
 
@@ -145,19 +185,20 @@ const Login = () => {
                   onChange={(e) => setEmail(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="you@example.com"
-                  disabled={showCode}
-                  className={cn('pl-9 h-11', showCode && 'opacity-60')}
+                  disabled={step !== 'email'}
+                  className={cn('pl-9 h-11', step !== 'email' && 'opacity-60')}
                 />
               </div>
             </div>
 
-            {showCode && (
+            {step === 'code' && (
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="code">Verification Code</Label>
                   <button
+                    type="button"
                     className="text-xs text-sky-500 hover:text-sky-600 font-medium"
-                    onClick={() => setShowCode(false)}
+                    onClick={() => setStep('email')}
                   >
                     Change email
                   </button>
@@ -176,22 +217,64 @@ const Login = () => {
                     autoFocus
                   />
                 </div>
-                <p className="text-xs text-amber-600 bg-amber-50 px-3 py-2 rounded-lg">
+                <p className="text-xs text-amber-600 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 rounded-lg">
                   A login code has been sent to <span className="font-semibold">{email}</span>
+                </p>
+              </div>
+            )}
+
+            {step === 'totp' && (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="totp">Authenticator code</Label>
+                  <button
+                    type="button"
+                    className="text-xs text-sky-500 hover:text-sky-600 font-medium"
+                    onClick={() => {
+                      setStep('email')
+                      setPendingToken('')
+                      setTotp('')
+                      setCode('')
+                    }}
+                  >
+                    Start over
+                  </button>
+                </div>
+                <div className="relative">
+                  <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="totp"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={totp}
+                    onChange={(e) => setTotp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    onKeyDown={handleKeyDown}
+                    placeholder="123456"
+                    className="pl-9 h-11 tracking-widest font-mono"
+                    maxLength={6}
+                    autoFocus
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Open Google Authenticator (or Authy) and enter the current 6-digit code for Deshop.
                 </p>
               </div>
             )}
 
             <Button
               className="h-11 bg-sky-500 hover:bg-sky-600 text-white font-semibold gap-2"
-              onClick={onLogin}
+              onClick={() => void onLogin()}
               disabled={loading}
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
-                  {showCode ? 'Sign in' : 'Get verification code'}
+                  {step === 'email'
+                    ? 'Get verification code'
+                    : step === 'code'
+                      ? 'Continue'
+                      : 'Verify & sign in'}
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}

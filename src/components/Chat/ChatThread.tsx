@@ -24,6 +24,7 @@ import type { Conversation, ConversationMessage } from '@/utils/types'
 import { isFlagOnline } from '@/utils/chatNavigate'
 import MessageContent from './MessageContent'
 import ReportUserDialog from './ReportUserDialog'
+import ChatRefundOrdersDialog from './ChatRefundOrdersDialog'
 import {
   AlertCircle,
   ArrowLeft,
@@ -39,6 +40,7 @@ import {
   SquarePen,
   UserPlus,
   UserMinus,
+  RotateCcw,
 } from 'lucide-react'
 import { RefObject } from 'react'
 import { cn } from '@/lib/utils'
@@ -92,6 +94,7 @@ export default function ChatThread({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [blockConfirmOpen, setBlockConfirmOpen] = useState(false)
+  const [refundOrdersOpen, setRefundOrdersOpen] = useState(false)
 
   if (!selected) {
     return (
@@ -179,6 +182,9 @@ export default function ChatThread({
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onOpenProfile(selected.peer_username)}>
               View profile
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setRefundOrdersOpen(true)}>
+              <RotateCcw className="mr-2 h-4 w-4" /> Orders &amp; Refunds
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setReportOpen(true)}>
               <Flag className="mr-2 h-4 w-4" /> Report
@@ -351,6 +357,13 @@ export default function ChatThread({
       <ReportUserDialog
         open={reportOpen}
         onOpenChange={setReportOpen}
+        peerUuid={selected.peer_uuid}
+        peerUsername={selected.peer_username}
+      />
+
+      <ChatRefundOrdersDialog
+        open={refundOrdersOpen}
+        onOpenChange={setRefundOrdersOpen}
         peerUuid={selected.peer_uuid}
         peerUsername={selected.peer_username}
       />
