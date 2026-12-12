@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Settings2, Package, Layers, BookOpen, Star, ArrowUpRight, X } from 'lucide-react'
+import { Settings2, Package, Layers, BookOpen, Star, ArrowUpRight, X, Newspaper } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type {
   ProductFaqType,
@@ -37,13 +37,18 @@ const ProductStory = dynamic(() => import('./Story'), {
   ssr: false,
   loading: () => <div className="p-4 text-sm text-muted-foreground">Loading story…</div>,
 })
+const ProductUpdatesEditor = dynamic(() => import('./Updates'), {
+  ssr: false,
+  loading: () => <div className="p-4 text-sm text-muted-foreground">Loading updates…</div>,
+})
 
-const TAB_ICONS = [Package, Layers, BookOpen, Star] as const
+const TAB_ICONS = [Package, Layers, BookOpen, Newspaper, Star] as const
 
 const TAB_TARGETS: (OwnerEditTarget | undefined)[] = [
   'basics',
   'variants',
   'story',
+  undefined,
   'rating',
 ]
 
@@ -301,6 +306,9 @@ export default function OwnerTabs(props: Props) {
                 </div>
               </TabsContent>
               <TabsContent value="3" className="mt-0 flex-none outline-none">
+                <ProductUpdatesEditor productId={product.productId} />
+              </TabsContent>
+              <TabsContent value="4" className="mt-0 flex-none outline-none">
                 <ProductRating productId={product.productId} />
               </TabsContent>
             </div>

@@ -33,6 +33,10 @@ export class Http {
   static report = this.httpPath + '/client/report'
   static support = this.httpPath + '/client/support'
   static blockchainOrder = this.httpPath + '/client/blockchain-order'
+  static product_compare = this.httpPath + '/client/product-compare'
+  static product_update_list = this.httpPath + '/client/product-update-list'
+  static outbound_click = this.httpPath + '/client/outbound-click'
+  static advisor_chat = this.httpPath + '/client/advisor-chat'
 
   // upload
   static upload_file = this.httpPath + '/client/file/upload-file'
@@ -62,6 +66,8 @@ export class Http {
   static product_variant = this.httpPath + '/client/product/product-variant'
   static product_rating = this.httpPath + '/client/product/product-rating'
   static product_story = this.httpPath + '/client/product/product-story'
+  static product_update = this.httpPath + '/client/product/product-update'
+  static promote_stats = this.httpPath + '/client/product/promote-stats'
 
   // order
   static order = this.httpPath + '/client/order/order'

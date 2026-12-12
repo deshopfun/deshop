@@ -16,7 +16,9 @@ import {
   ImageOff,
   Loader2,
   PackageOpen,
+  Sparkles,
   Star,
+  Tags,
 } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -56,8 +58,8 @@ const PRODUCT_TYPE_INFO: Record<string, { desc: string; examples: string[] }> = 
     examples: ['Mobile wallets', 'Hardware', 'Multisig'],
   },
   [PRODUCT_TYPE.PAYMENTS]: {
-    desc: 'Checkout, invoicing, and payout tools for moving value.',
-    examples: ['Checkout', 'Invoicing', 'Payroll'],
+    desc: 'Compare crypto checkout and invoicing tools — pricing, custody, and who each stack is for.',
+    examples: ['BTCPay', 'Gateways', 'Invoicing', 'Lightning'],
   },
   [PRODUCT_TYPE.NFT]: {
     desc: 'Digital collectibles, marketplaces, and creator tools.',
@@ -144,7 +146,16 @@ const Explore = () => {
     fetchNextPage,
   } = useProductListInfinite(currentProductType)
 
-  const products = useMemo(() => data?.pages.flatMap((page) => page) ?? [], [data])
+  const products = useMemo(() => {
+    const flat = data?.pages.flatMap((page) => page) ?? []
+    // Featured first within the loaded pages (server still newest-first).
+    return [...flat].sort((a, b) => {
+      const af = a.is_promote === 'true' ? 1 : 0
+      const bf = b.is_promote === 'true' ? 1 : 0
+      if (af !== bf) return bf - af
+      return Number(b.create_time || 0) - Number(a.create_time || 0)
+    })
+  }, [data])
 
   const handleCategoryClick = (key: string) => {
     void router.push(
@@ -177,8 +188,8 @@ const Explore = () => {
             Explore
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Browse products by category. Pick a category to see what it covers — then open a listing
-            and pay wallet to wallet.
+            Browse by category to compare tools and listings. Featured pages highlight pricing and
+            official links; marketplace products check out wallet to wallet.
           </p>
         </div>
       </div>
@@ -277,6 +288,19 @@ const Explore = () => {
             {info && (
               <>
                 <p className="max-w-2xl text-sm text-muted-foreground">{info.desc}</p>
+                {currentProductType === PRODUCT_TYPE.PAYMENTS ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm" className="rounded-xl">
+                      <Link href="/compare/payments">
+                        <Tags className="h-3.5 w-3.5" />
+                        Side-by-side compare
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline" className="rounded-xl">
+                      <Link href="/#advisor">Ask advisor</Link>
+                    </Button>
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="mr-1 text-xs text-muted-foreground">Examples:</span>
                   {info.examples.map((ex) => (
@@ -289,6 +313,12 @@ const Explore = () => {
                     </Badge>
                   ))}
                 </div>
+                {currentProductType === PRODUCT_TYPE.PAYMENTS ? (
+                  <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-sky-600 dark:text-sky-400">
+                    <Tags className="h-3.5 w-3.5" />
+                    Start with Featured pricing guides — then open official links to verify fees.
+                  </p>
+                ) : null}
               </>
             )}
           </div>
@@ -341,6 +371,12 @@ const Explore = () => {
                             <ImageOff className="h-8 w-8" />
                           </div>
                         )}
+                        {item.is_promote === 'true' ? (
+                          <Badge className="absolute left-2 top-2 gap-1 border-0 bg-amber-500/95 text-[10px] font-semibold text-white hover:bg-amber-500">
+                            <Sparkles className="h-3 w-3" />
+                            Pricing guide
+                          </Badge>
+                        ) : null}
                       </div>
 
                       <CardContent className="space-y-2 p-3 sm:p-4">
@@ -359,9 +395,14 @@ const Explore = () => {
                         ) : null}
 
                         {item.is_promote === 'true' ? (
-                          plainBody ? (
-                            <p className="line-clamp-3 text-sm text-muted-foreground">{plainBody}</p>
-                          ) : null
+                          <>
+                            {plainBody ? (
+                              <p className="line-clamp-3 text-sm text-muted-foreground">{plainBody}</p>
+                            ) : null}
+                            <p className="text-xs font-medium text-sky-600 dark:text-sky-400">
+                              Compare plans · open official link
+                            </p>
+                          </>
                         ) : (
                           item.variants &&
                           item.variants.length > 0 && (

@@ -11,6 +11,7 @@ import { ImagePlus, Trash2 } from 'lucide-react'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import { PLAN_MAX_SIZE, ACCEPT_TYPES } from '@/components/Product/ProductFormParts'
+import PromoteListingGuide from './PromoteListingGuide'
 
 type Props = {
   title: string
@@ -185,21 +186,24 @@ export default function CreateDetailsCard({
           />
         </div>
 
-        <div className="flex flex-col">
+        <div className="flex flex-col gap-3">
           <SwitchRow
-            label="Promote"
-            desc="Promotion listing — checkout is hidden from buyers"
+            label="Promote / Featured"
+            desc="Comparison & SEO listing — hides checkout; shows pricing + official CTAs"
             checked={isPromote}
             onCheckedChange={onPromoteChange}
           />
+          {isPromote ? <PromoteListingGuide productType={productType} /> : null}
         </div>
 
         <div className="border-t border-dashed pt-4">
           <div className="mb-3">
-            <h3 className="text-sm font-semibold">Plan / pricing image (optional)</h3>
+            <h3 className="text-sm font-semibold">
+              Plan / pricing image {isPromote ? <span className="text-red-500">*</span> : '(optional)'}
+            </h3>
             <p className="text-xs text-muted-foreground">
               Max {Math.round(PLAN_MAX_SIZE / (1024 * 1024))}MB · JPG / PNG / GIF / WebP — editable later
-              in Product editor
+              in Product editor. Caption should include a verify date.
             </p>
           </div>
           {planImage ? (
@@ -245,19 +249,19 @@ export default function CreateDetailsCard({
           {planImage ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <Label>Caption</Label>
+                <Label>Pricing caption</Label>
                 <Input
                   value={planImageCaption}
                   onChange={(e) => onPlanImageCaptionChange(e.target.value)}
-                  placeholder="e.g. Pricing as of 2026"
+                  placeholder="e.g. Pricing summary · verified 2026-12-13"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label>Plan link</Label>
+                <Label>Pricing / signup URL</Label>
                 <Input
                   value={planImageWebsite}
                   onChange={(e) => onPlanImageWebsiteChange(e.target.value)}
-                  placeholder="https://…"
+                  placeholder="https://…/pricing"
                 />
               </div>
             </div>

@@ -16,6 +16,7 @@ import DocsTermsAndConditions from '@/components/Docs/TermsAndConditions'
 import Blockchain from '@/components/Blockchain'
 import Search from '@/components/Search'
 import StoryDetails from '@/components/Story/id'
+import PaymentsCompare from '@/components/Compare/Payments'
 
 const PageLoading = () => (
   <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
@@ -123,6 +124,18 @@ export const routes: RouteType[] = [
     title: 'Explore',
     description: 'Browse featured and trending products across the Deshop marketplace.',
     Component: Explore,
+    enableSidebar: true,
+    enableHomeHeader: true,
+    enableHomeFooter: true,
+    needLogin: false,
+  },
+  {
+    path: '/compare/payments',
+    name: 'ComparePayments',
+    title: 'Compare Payments',
+    description:
+      'Side-by-side comparison of Featured crypto payment stacks — custody, pricing, assets, and fit.',
+    Component: PaymentsCompare,
     enableSidebar: true,
     enableHomeHeader: true,
     enableHomeFooter: true,

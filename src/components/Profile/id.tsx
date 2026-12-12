@@ -24,6 +24,8 @@ import {
   Star,
   TrendingUp,
   User,
+  UserMinus,
+  UserPlus,
 } from 'lucide-react'
 import ContactSellerButton from '@/components/Chat/ContactSellerButton'
 import { ProfileStatsType, ProfileType } from '@/utils/types'
@@ -33,6 +35,8 @@ import WhoToFollow from './WhoToFollow'
 import { useShallow } from 'zustand/react/shallow'
 import { SOCIALS, ResolvedSocial, resolveSocial, pickSocials } from '@/utils/social'
 import ShareProfileDialog from '../Dialog/Shareprofiledialog'
+import { useToggleFollow } from '@/hooks/queries/useFollow'
+import { goLogin } from '@/utils/authRoute'
 
 const chipClass =
   'inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-3 text-sm text-muted-foreground transition-colors hover:border-sky-500/40 hover:text-sky-500'
@@ -279,6 +283,10 @@ const ProfileDetails = () => {
   }
 
   const isOwnProfile = !!uuid && uuid === user?.profile?.uuid
+  const isFollowing = Boolean(
+    uuid && user?.followers?.some((f) => f.uuid === uuid)
+  )
+  const toggleFollow = useToggleFollow()
   const wallets = user?.wallets ?? []
   const canTip = !isOwnProfile && wallets.length > 0
   const showSidebar = isLogin
@@ -338,11 +346,38 @@ const ProfileDetails = () => {
 
                 <div className="flex flex-wrap items-center gap-2">
                   {!isOwnProfile ? (
-                    <ContactSellerButton
-                      peerUuid={user?.profile?.uuid}
-                      label="Message"
-                      size="default"
-                    />
+                    <>
+                      <Button
+                        variant={isFollowing ? 'outline' : 'default'}
+                        className="gap-2"
+                        disabled={toggleFollow.isPending || !user?.profile?.uuid}
+                        onClick={() => {
+                          if (!isLogin) {
+                            goLogin(router, router.asPath)
+                            return
+                          }
+                          if (!user?.profile?.uuid) return
+                          toggleFollow.mutate(user.profile.uuid)
+                        }}
+                      >
+                        {isFollowing ? (
+                          <>
+                            <UserMinus className="h-4 w-4" />
+                            Following
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus className="h-4 w-4" />
+                            Follow
+                          </>
+                        )}
+                      </Button>
+                      <ContactSellerButton
+                        peerUuid={user?.profile?.uuid}
+                        label="Message"
+                        size="default"
+                      />
+                    </>
                   ) : null}
                   {canTip && (
                     <Button

@@ -100,6 +100,11 @@ export const PRODUCT_TAB_DATAS: TAB_DATA[] = [
   },
   {
     id: 3,
+    title: 'Updates',
+    tabId: 'updates',
+  },
+  {
+    id: 4,
     title: 'Rating',
     tabId: 'rating',
   },

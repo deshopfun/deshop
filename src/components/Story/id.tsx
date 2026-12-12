@@ -22,6 +22,9 @@ import { useStoryBySlug } from '@/hooks/queries/useStories'
 import { stripHtml, toStoryDate } from '@/utils/storyTime'
 import { cn } from '@/lib/utils'
 import { goLogin } from '@/utils/authRoute'
+import { COLLECT_TYPE } from '@/packages/constants'
+import { useToggleCollect } from '@/hooks/queries/useCollect'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 import {
   StoryAboutSection,
   StoryCompareSection,
@@ -195,12 +198,26 @@ const StoryDetails = () => {
     }
   }
 
-  const onBookmark = () => {
+  const toggleCollect = useToggleCollect()
+
+  const onBookmark = async () => {
     if (!isLogin || !uuid) {
       goLogin(router, router.asPath)
       return
     }
-    showSuccess('Saved')
+    if (!story?.product_id) {
+      showError('No linked product to save')
+      return
+    }
+    try {
+      await toggleCollect.mutateAsync({
+        collect_type: COLLECT_TYPE.PRODUCT,
+        bind_id: story.product_id,
+      })
+      showSuccess('Saved to favorites')
+    } catch (e) {
+      showError(getErrorMessage(e, 'Could not save'))
+    }
   }
 
   const openLightbox = (images: string[], index = 0) => {

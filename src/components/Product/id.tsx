@@ -38,8 +38,9 @@ import {
   ShieldCheck,
   Zap,
   Check,
-  ArrowRight,
+  Share2,
 } from 'lucide-react'
+import ProductPromoteCta from './ProductPromoteCta'
 import ContactSellerButton from '@/components/Chat/ContactSellerButton'
 import { openChatWithPeer } from '@/utils/chatNavigate'
 import { cn } from '@/lib/utils'
@@ -54,7 +55,6 @@ import ProductReviewsSection from './ProductReviewsSection'
 import ProductPurchasePanel from './ProductPurchasePanel'
 import ProductAboutSection from './ProductAboutSection'
 import ProductStorySection from './ProductStorySection'
-import { navigateTo } from '@/utils/navigate'
 import { variantIsPurchasable } from '@/utils/productForm'
 import DisplayMoney from '@/components/Currency/DisplayMoney'
 import { useFiatDisplay } from '@/hooks/useDisplayCurrency'
@@ -281,6 +281,26 @@ const ProductDetails = () => {
                     <Heart className="h-4 w-4" />
                   </button>
                 )}
+                <button
+                  type="button"
+                  aria-label="Share product"
+                  title="Share"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-sky-500/40 hover:text-sky-500"
+                  onClick={async () => {
+                    const url = typeof window !== 'undefined' ? window.location.href : ''
+                    try {
+                      if (navigator.share) {
+                        await navigator.share({ title: product.title, url })
+                      } else {
+                        await navigator.clipboard.writeText(url)
+                      }
+                    } catch {
+                      /* cancelled */
+                    }
+                  }}
+                >
+                  <Share2 className="h-4 w-4" />
+                </button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
@@ -550,14 +570,16 @@ const ProductDetails = () => {
               </>
             )}
 
-            {product.is_promote === 'true' && product.plan_image_website && (
-              <Button
-                className="h-11 w-full gap-2 rounded-xl bg-sky-500 text-white hover:bg-sky-600"
-                onClick={() => navigateTo(router, product.plan_image_website)}
-              >
-                Go to Buy Now <ArrowRight className="h-4 w-4" />
-              </Button>
-            )}
+            {product.is_promote === 'true' &&
+              (product.plan_image_website || product.website) && (
+                <ProductPromoteCta
+                  productId={product.product_id}
+                  website={product.website}
+                  pricingUrl={product.plan_image_website}
+                  pricingCaption={product.plan_image_caption}
+                  compact
+                />
+              )}
 
             <div className="mt-1 flex flex-col gap-3 sm:flex-row">
               <Button
@@ -608,9 +630,11 @@ const ProductDetails = () => {
 
       {(product.plan_image || isOwner) && (
         <PlansSection
+          productId={product.product_id}
           image={product.plan_image}
           caption={product.plan_image_caption}
           website={product.plan_image_website}
+          productWebsite={product.website}
           onOpen={(src) => openLightbox([src])}
         />
       )}

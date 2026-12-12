@@ -271,15 +271,15 @@ export default function ProductBaseCard({
                 value={planImageCaption}
                 maxLength={100}
                 onChange={(e) => onPlanImageCaptionChange(e.target.value)}
-                placeholder="e.g. Pricing as of Oct 2026"
+                placeholder="e.g. Pricing summary · verified 2026-12-13"
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label>Plan Image Website</Label>
+              <Label>Pricing / signup URL</Label>
               <Input
                 value={planImageWebsite}
                 onChange={(e) => onPlanImageWebsiteChange(e.target.value)}
-                placeholder={getSiteOrigin()}
+                placeholder="https://…/pricing"
               />
             </div>
           </>

@@ -1,15 +1,13 @@
 import { ReactNode, useEffect, useState } from 'react'
-import { useRouter } from 'next/router'
-import { ArrowRight, Check, ChevronDown, ZoomIn } from 'lucide-react'
+import { Check, ChevronDown, ZoomIn } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import { ProductFaqType, ProductHighlightType, ProductSpecType } from '@/utils/types'
 import { safeJsonLd } from '@/utils/seo'
 import RemoteImage from '@/components/Image/RemoteImage'
-import { navigateTo } from '@/utils/navigate'
-import { Button } from '@/components/ui/button'
 import SectionEditButton from './SectionEditButton'
 import type { OwnerEditTarget } from './OwnerEditContext'
+import ProductPromoteCta from './ProductPromoteCta'
 
 const Shell = ({
   id,
@@ -123,17 +121,21 @@ export const HighlightsSection = ({ items }: { items: ProductHighlightType[] }) 
 )
 
 export const PlansSection = ({
+  productId,
   image,
   caption,
   website,
+  productWebsite,
   onOpen,
 }: {
+  productId?: number
   image?: string
   caption?: string
   website?: string
+  /** Homepage / docs — shown as secondary CTA when different from pricing URL. */
+  productWebsite?: string
   onOpen: (src: string) => void
 }) => {
-  const router = useRouter()
   const src = image ? GetAbosolutePathByRelative(image) : ''
   return (
     <Shell id="plans" title="Plans & Pricing" editTarget="plans">
@@ -158,18 +160,17 @@ export const PlansSection = ({
               <ZoomIn className="h-3.5 w-3.5" /> Click to enlarge
             </span>
           </button>
-          {caption ? (
+          {(website || productWebsite) && (
+            <ProductPromoteCta
+              className="mt-4"
+              productId={productId}
+              website={productWebsite}
+              pricingUrl={website}
+              pricingCaption={caption}
+            />
+          )}
+          {!website && !productWebsite && caption ? (
             <p className="mt-3 text-center text-xs text-muted-foreground">{caption}</p>
-          ) : null}
-          {website ? (
-            <Button
-              type="button"
-              onClick={() => navigateTo(router, website)}
-              className="mt-4 h-11 w-full gap-2 rounded-xl bg-sky-500 text-white hover:bg-sky-600"
-            >
-              Go to Buy Now
-              <ArrowRight className="h-4 w-4" />
-            </Button>
           ) : null}
         </>
       )}
