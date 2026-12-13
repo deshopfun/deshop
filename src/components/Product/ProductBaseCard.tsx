@@ -1,4 +1,3 @@
-import { PRODUCT_TYPE } from '@/packages/constants'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +12,7 @@ import RemoteImage from '@/components/Image/RemoteImage'
 import SwitchRow from '../Switch/SwitchRow'
 import ProductStatusControls from './ProductStatusControls'
 import { ACCEPT_TYPES, Field } from './ProductFormParts'
+import CategorySelect from '@/components/Category/CategorySelect'
 
 type StatusConfig = { label: string; className: string }
 
@@ -126,28 +126,11 @@ export default function ProductBaseCard({
           </Field>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label>
-            Type <span className="text-red-500">*</span>
-          </Label>
-          <div className="flex flex-wrap gap-2">
-            {Object.entries(PRODUCT_TYPE).map(([key, val]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => onProductTypeChange(val as string)}
-                className={cn(
-                  'px-3 py-1.5 rounded-full text-sm border transition-all duration-150',
-                  productType === val
-                    ? 'bg-sky-500 text-white border-sky-500'
-                    : 'border-gray-200 text-gray-600 hover:border-sky-300 hover:text-sky-500'
-                )}
-              >
-                {val as string}
-              </button>
-            ))}
-          </div>
-        </div>
+        <CategorySelect
+          value={productType}
+          onChange={onProductTypeChange}
+          preferGuides={isPromote}
+        />
 
         <div className="flex flex-col gap-1.5">
           <Label>

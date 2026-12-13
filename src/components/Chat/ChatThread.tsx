@@ -41,10 +41,12 @@ import {
   UserPlus,
   UserMinus,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react'
 import { RefObject } from 'react'
 import { cn } from '@/lib/utils'
 import { formatTime } from './chatTime'
+import { useAISupportDraft } from '@/hooks/queries/useAI'
 
 type Props = {
   selected: Conversation | undefined
@@ -95,6 +97,7 @@ export default function ChatThread({
   const [reportOpen, setReportOpen] = useState(false)
   const [blockConfirmOpen, setBlockConfirmOpen] = useState(false)
   const [refundOrdersOpen, setRefundOrdersOpen] = useState(false)
+  const supportDraft = useAISupportDraft()
 
   if (!selected) {
     return (
@@ -309,6 +312,34 @@ export default function ChatThread({
       </div>
 
       <div className="shrink-0 border-t border-border bg-card p-3">
+        <div className="mb-2 flex justify-end">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 gap-1 rounded-full px-2 text-xs text-muted-foreground hover:text-sky-600"
+            disabled={supportDraft.isPending || !draft.trim()}
+            title="AI polish (optional)"
+            onClick={async () => {
+              try {
+                const data = await supportDraft.mutateAsync({
+                  context: draft.trim(),
+                  tone: 'helpful',
+                })
+                if (data.reply) onDraftChange(data.reply)
+              } catch {
+                // Soft-fail: chat send flow unchanged
+              }
+            }}
+          >
+            {supportDraft.isPending ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Sparkles className="h-3 w-3" />
+            )}
+            AI polish
+          </Button>
+        </div>
         <div className="flex items-end gap-2">
           <input
             ref={fileInputRef}

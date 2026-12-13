@@ -2,7 +2,13 @@ import { useMutation } from '@tanstack/react-query'
 import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
-import type { ProductImageType, ProductOptionType } from '@/utils/types'
+import type {
+  ProductFaqType,
+  ProductHighlightType,
+  ProductImageType,
+  ProductOptionType,
+  ProductSpecType,
+} from '@/utils/types'
 import { toUserMessage } from '@/utils/http/toUserMessage'
 
 export type CreateProductPayload = {
@@ -23,6 +29,9 @@ export type CreateProductPayload = {
   delivery_mode?: string
   delivery_type?: string
   delivery_config?: string
+  highlights?: ProductHighlightType[]
+  specs?: ProductSpecType[]
+  faqs?: ProductFaqType[]
 }
 
 export function useCreateProduct() {

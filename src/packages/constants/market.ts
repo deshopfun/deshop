@@ -1,25 +1,21 @@
-export const PRODUCT_TYPE = {
-  OPENSOURCE: 'Open Source',
-  AI: 'AI',
-  INFRASTRUCTURE: 'Infrastructure',
-  DEVTOOLS: 'Developer Tools',
-  DEFI: 'DeFi',
-  EXCHANGE: 'Trading & Exchange',
-  WALLET: 'Wallet',
-  PAYMENTS: 'Payments',
-  NFT: 'NFT',
-  RWA: 'RWA',
-  GAMING: 'Gaming',
-  SOCIAL: 'Social',
-  MEDIA: 'Media',
-  EDUCATION: 'Education',
-  PRODUCTIVITY: 'Productivity',
-  DAO: 'DAO',
-  IDENTITY: 'Identity',
-  SECURITY: 'Security & Privacy',
-  DATA: 'Data & Analytics',
-  OTHER: 'Other',
-}
+// Product taxonomy lives in categories.ts (multi-level virtual-goods shelves + Guides).
+export {
+  PRODUCT_TYPE,
+  PRODUCT_TYPE_LEAVES,
+  PRODUCT_CATEGORY_TREE,
+  LEGACY_PRODUCT_TYPE_MAP,
+  normalizeProductType,
+  findCategoryByProductType,
+  findCategoryById,
+  productTypesForCategoryId,
+  getCategoryInfo,
+  buildExploreCategoryHref,
+  resolveExploreFromQuery,
+  DEFAULT_EXPLORE_CATEGORY_ID,
+  DEFAULT_PRODUCT_TYPE,
+  HOME_CATEGORY_STRIP_IDS,
+} from './categories'
+export type { CategoryNode, CategoryKind } from './categories'
 
 export const COLLECT_TYPE = {
   PRODUCT: 'product',

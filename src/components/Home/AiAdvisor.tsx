@@ -13,10 +13,10 @@ import { useAdvisorChat, type AdvisorChatResult } from '@/hooks/queries/useAdvis
 import { cn } from '@/lib/utils'
 
 const DEFAULT_PROMPTS = [
-  'Non-custodial Bitcoin payments I can self-host',
-  'Best wallet for daily crypto use',
-  'Open-source tools for builders',
-  'Compare payment gateways for my store',
+  'Cheap Steam wallet cards paid in crypto',
+  'USDT prepaid / U-card I can use online',
+  'Genshin or Honor of Kings top-up',
+  'Netflix or ChatGPT subscription codes',
 ]
 
 type ChatTurn = {
@@ -92,14 +92,14 @@ const AiAdvisor = () => {
                 <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-300">
                   <MessageSquareText className="h-3.5 w-3.5" />
                 </span>
-                Product advisor
+                Shop advisor
               </div>
               <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 What are you looking for?
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Ask across the whole catalog. Answers use Gemini when configured, still grounded on
-                active Deshop listings — not a live price oracle.
+                Gift cards, top-ups, U-cards, subscriptions, keys, or Guides — ask in your own
+                words. Answers stay grounded on live Deshop listings.
               </p>
             </div>
             <Link
@@ -107,7 +107,7 @@ const AiAdvisor = () => {
               className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-background/70 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-sky-500/40 hover:text-sky-700 dark:hover:text-sky-300"
             >
               <GitCompareArrows className="h-4 w-4 text-sky-600" />
-              Browse catalog
+              Browse aisles
               <ArrowRight className="h-3.5 w-3.5 opacity-60" />
             </Link>
           </div>
@@ -123,9 +123,9 @@ const AiAdvisor = () => {
                   <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-300">
                     <Sparkles className="h-5 w-5" />
                   </span>
-                  <p className="text-sm font-medium text-foreground">Start with a scenario</p>
+                  <p className="text-sm font-medium text-foreground">Ask for a product, not a category lecture</p>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    Or type your own constraints below — we’ll shortlist and show a compare strip.
+                    Name the game, card, or subscription. We’ll shortlist matching listings.
                   </p>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -282,7 +282,7 @@ const AiAdvisor = () => {
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 </span>
                 <div className="rounded-2xl rounded-bl-md border border-border/80 bg-background/80 px-4 py-3 text-sm text-muted-foreground">
-                  Matching Featured listings…
+                  Matching listings…
                 </div>
               </div>
             ) : null}
@@ -315,7 +315,7 @@ const AiAdvisor = () => {
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="e.g. non-custodial, can self-host, Bitcoin first…"
+                placeholder="e.g. Steam 50 USD, USDT card, Genshin crystals…"
                 className="h-11 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground/70"
                 disabled={advisor.isPending}
               />
@@ -334,7 +334,7 @@ const AiAdvisor = () => {
               </Button>
             </div>
             <p className="mt-2 px-1 text-[11px] text-muted-foreground">
-              Grounded on Deshop Featured data · always verify fees on the official site
+              Grounded on live listings · Guides still need a check on the official site
             </p>
           </form>
         </div>

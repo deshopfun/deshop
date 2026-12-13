@@ -254,7 +254,7 @@ const HomeSearch = ({ autoFocus = false, className, onNavigate }: Props) => {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder="Search products, profiles…"
+          placeholder="Search listings, sellers…"
           role="combobox"
           aria-expanded={showPanel}
           aria-controls={listboxId}

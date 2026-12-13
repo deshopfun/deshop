@@ -4,7 +4,7 @@ import { Http } from '@/utils/http/http'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { CHAINIDS } from '@/packages/constants'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useFiatDisplay } from '@/hooks/useDisplayCurrency'
 import { OmitMiddleString } from '@/utils/strings'
 import { useOrderById } from '@/hooks/queries/useOrder'
@@ -39,7 +39,10 @@ import {
   ArrowRightLeft,
   Radar,
   CalendarDays,
+  Sparkles,
 } from 'lucide-react'
+import { useAIOrderHelp } from '@/hooks/queries/useAI'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 import { cn } from '@/lib/utils'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
@@ -59,7 +62,6 @@ import {
 import type { TransactionType } from '@/utils/types'
 import { CANCEL_REASON_TYPE } from '@/packages/constants/market'
 import { useConfirmReceipt } from '@/hooks/queries/useOrderActions'
-import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const InfoRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="flex items-center justify-between gap-4 border-b border-dashed border-border py-2 last:border-0">
@@ -281,6 +283,9 @@ const OrderDetails = () => {
       setSnackOpen: state.setSnackOpen,
     }))
   )
+  const orderHelp = useAIOrderHelp()
+  const [helpAnswer, setHelpAnswer] = useState('')
+  const [helpSteps, setHelpSteps] = useState<string[]>([])
 
   useEffect(() => {
     if (orderQuery.isError) {
@@ -507,6 +512,62 @@ const OrderDetails = () => {
       </div>
 
       <OrderFlowStepper current="order" />
+
+      <Card className="rounded-2xl border-sky-500/20 bg-sky-500/[0.03]">
+        <CardContent className="flex flex-col gap-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SectionTitle icon={Sparkles} title="AI order help" />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="rounded-xl"
+              disabled={orderHelp.isPending}
+              onClick={async () => {
+                try {
+                  const data = await orderHelp.mutateAsync({
+                    order_id: String(order.order_id),
+                  })
+                  setHelpAnswer(data.answer || '')
+                  setHelpSteps(data.next_steps || [])
+                  if (!data.available) {
+                    setSnackSeverity('error')
+                    setSnackMessage(data.message || 'AI unavailable — showing basic guidance')
+                    setSnackOpen(true)
+                  }
+                } catch (e) {
+                  setSnackSeverity('error')
+                  setSnackMessage(getErrorMessage(e, 'AI help failed — order page still works'))
+                  setSnackOpen(true)
+                }
+              }}
+            >
+              {orderHelp.isPending ? (
+                <Loader className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              Explain this order
+            </Button>
+          </div>
+          {helpAnswer ? (
+            <div className="space-y-2 text-sm">
+              <p className="leading-relaxed text-foreground">{helpAnswer}</p>
+              {helpSteps.length > 0 ? (
+                <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                  {helpSteps.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Optional — if AI is limited, this block stays quiet and checkout/delivery are unaffected.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="rounded-2xl border-border bg-card">
         <CardContent className="flex flex-col gap-3 p-6">

@@ -2,7 +2,7 @@ import { useRouter } from 'next/router'
 import { useState } from 'react'
 import { useUserPresistStore } from '@/lib'
 import { goCreateProduct } from '@/utils/authRoute'
-import { PRODUCT_TYPE } from '@/packages/constants'
+import { HOME_CATEGORY_STRIP_IDS, findCategoryById } from '@/packages/constants'
 import { CHAINNAMES } from '@/packages/constants/blockchain'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/components/ui/button'
@@ -115,16 +115,9 @@ const SELLER_FAQS: FaqItem[] = [
   },
 ]
 
-const FEATURED_CATEGORIES = [
-  PRODUCT_TYPE.OPENSOURCE,
-  PRODUCT_TYPE.AI,
-  PRODUCT_TYPE.DEVTOOLS,
-  PRODUCT_TYPE.PAYMENTS,
-  PRODUCT_TYPE.DEFI,
-  PRODUCT_TYPE.PRODUCTIVITY,
-  PRODUCT_TYPE.EDUCATION,
-  PRODUCT_TYPE.OTHER,
-]
+const FEATURED_CATEGORIES = HOME_CATEGORY_STRIP_IDS.map((id) => findCategoryById(id)).filter(
+  Boolean
+) as { id: string; label: string }[]
 
 const SUPPORTED_CHAINS = Object.values(CHAINNAMES)
 
@@ -250,14 +243,14 @@ export default function DeshopWelcome({ className = '' }: DeshopWelcomeProps) {
           <div className="mt-5 flex flex-wrap gap-2">
             {FEATURED_CATEGORIES.map((cat) => (
               <button
-                key={cat}
+                key={cat.id}
                 type="button"
                 onClick={() => {
-                  void router.push(`/explore?type=${encodeURIComponent(cat)}`)
+                  void router.push(`/explore?type=${encodeURIComponent(cat.id)}`)
                 }}
                 className="rounded-full border border-border bg-background px-3.5 py-1.5 text-sm text-muted-foreground transition hover:border-sky-500/50 hover:text-sky-600 dark:hover:text-sky-400"
               >
-                {cat}
+                {cat.label}
               </button>
             ))}
             <button

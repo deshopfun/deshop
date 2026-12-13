@@ -1,4 +1,3 @@
-import { PRODUCT_TYPE } from '@/packages/constants'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -12,6 +11,7 @@ import RemoteImage from '@/components/Image/RemoteImage'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import { PLAN_MAX_SIZE, ACCEPT_TYPES } from '@/components/Product/ProductFormParts'
 import PromoteListingGuide from './PromoteListingGuide'
+import CategorySelect from '@/components/Category/CategorySelect'
 
 type Props = {
   title: string
@@ -109,28 +109,11 @@ export default function CreateDetailsCard({
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label>
-            Type <span className="text-red-500">*</span>
-          </Label>
-          <div className="flex flex-wrap gap-2">
-            {Object.entries(PRODUCT_TYPE).map(([key, val]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => onProductTypeChange(val as string)}
-                className={cn(
-                  'rounded-full border px-3 py-1.5 text-sm transition-all duration-150',
-                  productType === val
-                    ? 'border-sky-500 bg-sky-500 text-white'
-                    : 'border-border text-muted-foreground hover:border-sky-500/40 hover:text-sky-600'
-                )}
-              >
-                {val as string}
-              </button>
-            ))}
-          </div>
-        </div>
+        <CategorySelect
+          value={productType}
+          onChange={onProductTypeChange}
+          preferGuides={isPromote}
+        />
 
         <div className="flex flex-col gap-1.5">
           <Label>

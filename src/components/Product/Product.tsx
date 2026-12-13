@@ -37,6 +37,9 @@ import ProductBaseCard from './ProductBaseCard'
 import DeliveryConfigCard, { type DeliveryMode, type DeliveryType } from './DeliveryConfigCard'
 import ProductOptionsCard from './ProductOptionsCard'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
+import { Button } from '@/components/ui/button'
+import { PAYMENTS_COMPARE_SPEC_LABELS, PRODUCT_TYPE } from '@/packages/constants'
+import { useAIListingDraft, useAIPricingCheck } from '@/hooks/queries/useAI'
 
 interface Props {
   productId: number
@@ -88,6 +91,8 @@ const Product = (props: Props) => {
   const [savingKey, setSavingKey] = useState<string | null>(null)
   const updateBase = useUpdateProductBase()
   const updateEndpoint = useUpdateProductEndpoint()
+  const listingDraft = useAIListingDraft()
+  const pricingCheck = useAIPricingCheck()
 
   const optionsField = useListField([newOption()], newOption, { max: LIMIT.options, min: 1 })
   const highlightsField = useListField<{ title: string; description: string }>([], newHighlight, {
@@ -477,6 +482,78 @@ const Product = (props: Props) => {
           onClear={() => setImageList([])}
         />
       </SectionCard>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] px-4 py-3">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="rounded-xl"
+          disabled={listingDraft.isPending || !title.trim()}
+          onClick={async () => {
+            try {
+              const data = await listingDraft.mutateAsync({
+                brief: `${title}\n${description}`.trim(),
+                product_type: productType,
+                is_promote: isPromote,
+                website,
+              })
+              if (data.highlights?.length) {
+                highlightsField.setItems(
+                  data.highlights.map((h) => ({
+                    title: h.title || '',
+                    description: h.description || '',
+                  }))
+                )
+              }
+              const baseSpecs = (data.specs || []).map((s) => ({
+                label: s.label || '',
+                value: s.value || '',
+              }))
+              const have = new Set(baseSpecs.map((s) => s.label.toLowerCase()))
+              const filled = isPromote
+                ? [
+                    ...baseSpecs,
+                    ...PAYMENTS_COMPARE_SPEC_LABELS.filter((label) => !have.has(label.toLowerCase())).map(
+                      (label) => ({ label, value: 'Confirm on the official site' })
+                    ),
+                  ]
+                : baseSpecs
+              if (filled.length) specsField.setItems(filled)
+              if (data.faqs?.length) {
+                faqsField.setItems(
+                  data.faqs.map((f) => ({ question: f.question || '', answer: f.answer || '' }))
+                )
+              }
+              if (data.plan_caption) setPlanImageCaption(data.plan_caption)
+              let extra = ''
+              try {
+                const check = await pricingCheck.mutateAsync({
+                  caption: data.plan_caption,
+                  body: data.body_html,
+                  is_promote: isPromote,
+                  product_type: productType || PRODUCT_TYPE.PAYMENTS,
+                })
+                if (check.warnings?.length) extra = ` · ${check.warnings[0]}`
+              } catch {
+                extra = ''
+              }
+              setSnackSeverity('success')
+              setSnackMessage(
+                (data.available ? 'AI draft filled — save each section' : 'Basic draft filled') + extra
+              )
+              setSnackOpen(true)
+            } catch (e) {
+              setSnackSeverity('error')
+              setSnackMessage(getErrorMessage(e, 'AI draft failed — editor still works'))
+              setSnackOpen(true)
+            }
+          }}
+        >
+          {listingDraft.isPending ? 'Drafting…' : 'AI fill highlights / specs / FAQ'}
+        </Button>
+        <p className="text-xs text-muted-foreground">Optional. Save each section after review.</p>
+      </div>
 
       <ProductMetaSections
         highlightsField={highlightsField}

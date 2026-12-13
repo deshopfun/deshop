@@ -159,9 +159,9 @@ const ManageDetails = () => {
           <span className="text-sm">Loading…</span>
         </div>
       ) : isOwner ? (
-        <div className="flex flex-col gap-5 md:flex-row md:items-start">
-          <aside className="hidden w-56 shrink-0 md:block lg:w-60">
-            <nav className="sticky top-20 flex flex-col gap-1 rounded-2xl border border-border bg-card p-2">
+        <div className="flex flex-col gap-5">
+          <div className="mb-1 -mx-1 overflow-x-auto px-1 lg:hidden">
+            <div className="flex w-max gap-1 rounded-xl border border-border bg-muted/50 p-1">
               {MANAGE_TAB_DATAS.map((item) => {
                 const Icon = TAB_ICONS[item.tabId] ?? Package
                 const selected = String(item.id) === tabValue
@@ -171,55 +171,21 @@ const ManageDetails = () => {
                     type="button"
                     onClick={() => handleTabChange(String(item.id))}
                     className={cn(
-                      'flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors',
+                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                       selected
-                        ? 'bg-sky-500/12 text-sky-700'
-                        : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                        ? 'bg-card text-sky-600 shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', selected && 'text-sky-600')} />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold">{item.title}</span>
-                      {item.description ? (
-                        <span className="mt-0.5 block text-[11px] leading-snug opacity-80">
-                          {item.description}
-                        </span>
-                      ) : null}
-                    </span>
+                    <Icon className="h-3.5 w-3.5" />
+                    {item.title}
                   </button>
                 )
               })}
-            </nav>
-          </aside>
-
-          <div className="min-w-0 flex-1">
-            <div className="mb-4 -mx-1 overflow-x-auto px-1 md:hidden">
-              <div className="flex w-max gap-1 rounded-xl border border-border bg-muted/50 p-1">
-                {MANAGE_TAB_DATAS.map((item) => {
-                  const Icon = TAB_ICONS[item.tabId] ?? Package
-                  const selected = String(item.id) === tabValue
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleTabChange(String(item.id))}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                        selected
-                          ? 'bg-card text-sky-600 shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
-                      )}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                      {item.title}
-                    </button>
-                  )
-                })}
-              </div>
             </div>
-
-            <section className="min-h-[50vh]">{TAB_COMPONENTS[tabValue]}</section>
           </div>
+
+          <section className="min-h-[50vh]">{TAB_COMPONENTS[tabValue]}</section>
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-24 text-center">

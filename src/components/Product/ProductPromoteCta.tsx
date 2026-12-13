@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ArrowUpRight, ExternalLink, Tags } from 'lucide-react'
 import { recordOutboundClick } from '@/hooks/queries/useProductUpdates'
+import { useAIRiskBlurb } from '@/hooks/queries/useAI'
 
 type Props = {
   productId?: number
@@ -25,6 +26,7 @@ export default function ProductPromoteCta({
   className,
   compact = false,
 }: Props) {
+  const risk = useAIRiskBlurb(productId, Boolean(productId))
   const primary = (pricingUrl || website || '').trim()
   const secondary = website?.trim() && website.trim() !== primary ? website.trim() : ''
 
@@ -38,6 +40,11 @@ export default function ProductPromoteCta({
     }
     window.open(url, '_blank', 'noopener,noreferrer')
   }
+
+  const caption =
+    risk.data?.blurb ||
+    pricingCaption ||
+    'Pricing and features change — confirm on the official page before you buy or integrate.'
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
@@ -72,15 +79,7 @@ export default function ProductPromoteCta({
         </Button>
       ) : null}
 
-      {pricingCaption ? (
-        <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
-          {pricingCaption}
-        </p>
-      ) : (
-        <p className="text-center text-[11px] text-muted-foreground">
-          Pricing and features change — confirm on the official page before you buy or integrate.
-        </p>
-      )}
+      <p className="text-center text-[11px] leading-relaxed text-muted-foreground">{caption}</p>
     </div>
   )
 }

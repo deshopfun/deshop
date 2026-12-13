@@ -1,9 +1,13 @@
 import { useRouter } from 'next/router'
 import HomeSearch from '@/components/Home/HomeSearch'
 import HowItWorksDialog from '@/components/Home/HowItWorksDialog'
+import TopCategoryMenu from '@/components/Home/TopCategoryMenu'
+import TopNavDrawer from '@/components/Home/TopNavDrawer'
+import NotificationPreview from '@/components/Home/NotificationPreview'
 import { useCartPresistStore, useUserPresistStore } from '@/lib'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useChatUnreadTotal } from '@/hooks/queries/useChat'
+import { useNotifications } from '@/hooks/queries/useNotifications'
 import { OmitMiddleString } from '@/utils/strings'
 import { useUserSetting } from '@/hooks/queries/useUserSetting'
 import { Button } from '@/components/ui/button'
@@ -26,16 +30,12 @@ import {
   User,
   Settings,
   LogOut,
-  Wallet,
   Info,
   Search,
-  FilePenLine,
-  Diamond,
   X,
   Menu,
   MessageCircleMore,
   Bell,
-  ArrowLeftRight,
   LayoutDashboard,
 } from 'lucide-react'
 import { SiteLogo } from '@/components/Logo/SiteLogo'
@@ -64,14 +64,22 @@ const ICON_BTN =
 const ICON = 'h-5 w-5'
 
 type HomeHeaderProps = {
+  /** Seller shell: hamburger opens left sidebar */
   showMenuButton?: boolean
   onMenuClick?: () => void
+  /** Buyer shell: logo + Explore/Categories in the top bar */
+  topNav?: boolean
 }
 
-const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) => {
+const HomeHeader = ({
+  showMenuButton = false,
+  onMenuClick,
+  topNav = false,
+}: HomeHeaderProps) => {
   const router = useRouter()
   const [howItWorksOpen, setHowItWorksOpen] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  const [buyerDrawerOpen, setBuyerDrawerOpen] = useState(false)
 
   const { resetUser, isLogin } = useUserPresistStore(
     useShallow((state) => ({
@@ -91,6 +99,12 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
   const username = userSettingQuery.data?.username
   const collectNumber = userSettingQuery.data?.collects?.length ?? 0
   const { unreadTotal: chatUnreadTotal } = useChatUnreadTotal(isLogin)
+  const notificationsQuery = useNotifications(isLogin)
+  const notifUnread = useMemo(
+    () => (notificationsQuery.data ?? []).filter((n) => n.is_read === 'false').length,
+    [notificationsQuery.data]
+  )
+  const headerUnread = chatUnreadTotal + notifUnread
 
   const onClickLogout = async () => {
     resetUser()
@@ -111,32 +125,57 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
     return () => router.events.off('routeChangeStart', close)
   }, [router.events])
 
+  const chatActive = router.pathname === '/chat' || router.pathname.startsWith('/chat/')
+  const notifActive =
+    router.pathname === '/notification' || router.pathname.startsWith('/notification/')
+
+  const unreadLabel = (n: number) => (n > 99 ? '99+' : String(n))
+
   return (
     <>
       <header className="sticky top-0 z-50 w-full border-b border-border/80 bg-background/80 shadow-sm backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center gap-2 px-3 sm:h-16 sm:px-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,36rem)_minmax(0,1fr)] lg:gap-4">
-          <div className="flex min-w-0 shrink-0 items-center gap-1">
-            {showMenuButton && (
+        <div
+          className={cn(
+            'mx-auto flex h-14 w-full max-w-[1600px] items-center gap-2 px-3 sm:h-16 sm:px-4',
+            topNav
+              ? 'lg:grid lg:grid-cols-[minmax(0,auto)_minmax(14rem,34rem)_minmax(0,1fr)] lg:gap-5'
+              : 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,36rem)_minmax(0,1fr)] lg:gap-4'
+          )}
+        >
+          <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
+            {(showMenuButton || topNav) && (
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn(ICON_BTN, 'relative lg:hidden')}
+                className={cn(ICON_BTN, 'relative', topNav ? 'lg:hidden' : 'lg:hidden')}
                 aria-label={
-                  chatUnreadTotal > 0
-                    ? `Open menu, ${chatUnreadTotal > 99 ? '99+' : chatUnreadTotal} unread chat messages`
+                  headerUnread > 0
+                    ? `Open menu, ${unreadLabel(headerUnread)} unread`
                     : 'Open menu'
                 }
-                onClick={onMenuClick}
+                onClick={() => {
+                  if (topNav) {
+                    setBuyerDrawerOpen(true)
+                    return
+                  }
+                  onMenuClick?.()
+                }}
               >
                 <Menu className={ICON} />
-                {chatUnreadTotal > 0 ? (
+                {headerUnread > 0 ? (
                   <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-background" />
                 ) : null}
               </Button>
             )}
-            <div className="lg:hidden">
+            <div className={cn(topNav ? 'block' : 'lg:hidden')}>
               <SiteLogo collapsed={false} className="!p-1" />
             </div>
+
+            {topNav && (
+              <nav className="ml-0.5 hidden items-center md:flex">
+                <TopCategoryMenu />
+              </nav>
+            )}
           </div>
 
           <div className="hidden min-w-0 justify-center lg:flex">
@@ -155,17 +194,19 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
               {mobileSearchOpen ? <X className={ICON} /> : <Search className={ICON} />}
             </Button>
 
-            <Button
-              variant="ghost"
-              className="hidden h-9 gap-1.5 rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-sky-500/10 hover:text-foreground sm:inline-flex sm:h-10 sm:px-3"
-              aria-label="How it works"
-              onClick={() => setHowItWorksOpen(true)}
-            >
-              <Info className="h-4 w-4 shrink-0" />
-              <span className="hidden xl:inline">How it works</span>
-            </Button>
+            {!topNav && (
+              <Button
+                variant="ghost"
+                className="hidden h-9 gap-1.5 rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-sky-500/10 hover:text-foreground sm:inline-flex sm:h-10 sm:px-3"
+                aria-label="How it works"
+                onClick={() => setHowItWorksOpen(true)}
+              >
+                <Info className="h-4 w-4 shrink-0" />
+                <span className="hidden xl:inline">How it works</span>
+              </Button>
+            )}
 
-            <ThemeCycleButton className={ICON_BTN} iconClassName={ICON} />
+            {!topNav ? <ThemeCycleButton className={ICON_BTN} iconClassName={ICON} /> : null}
 
             <div className="relative">
               <Button
@@ -186,33 +227,54 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
               )}
             </div>
 
-            {isLogin && (
-              <div className="relative">
+            {isLogin ? (
+              <div className="relative hidden sm:block">
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={ICON_BTN}
-                  aria-label="Favorites"
+                  className={cn(
+                    ICON_BTN,
+                    chatActive && 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300'
+                  )}
+                  aria-label={
+                    chatUnreadTotal > 0
+                      ? `Chat, ${unreadLabel(chatUnreadTotal)} unread`
+                      : 'Chat'
+                  }
                   onClick={() => {
-                    void router.push('/collect')
+                    void router.push('/chat')
                   }}
                 >
-                  <Heart className={ICON} />
+                  <MessageCircleMore className={ICON} />
                 </Button>
-                {collectNumber > 0 && (
-                  <Badge className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center bg-sky-500 px-1 text-[10px]">
-                    {collectNumber > 99 ? '99+' : collectNumber}
+                {chatUnreadTotal > 0 ? (
+                  <Badge className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center bg-red-500 px-1 text-[10px]">
+                    {unreadLabel(chatUnreadTotal)}
                   </Badge>
-                )}
+                ) : null}
               </div>
-            )}
+            ) : null}
+
+            {isLogin ? (
+              <div className="hidden sm:block">
+                <NotificationPreview
+                  unreadCount={notifUnread}
+                  unreadLabel={unreadLabel}
+                  active={notifActive}
+                />
+              </div>
+            ) : null}
 
             <Button
               onClick={() => goCreateProduct(router, isLogin)}
-              className="hidden h-10 gap-1 rounded-xl bg-sky-500 px-3.5 text-sm font-semibold text-white hover:bg-sky-600 lg:flex"
+              aria-label="Create listing"
+              className={cn(
+                'hidden h-10 rounded-xl bg-sky-500 text-white hover:bg-sky-600 lg:inline-flex',
+                topNav ? 'w-10 p-0' : 'gap-1 px-3.5 text-sm font-semibold'
+              )}
             >
               <Plus className="h-4 w-4" />
-              Create
+              {!topNav ? 'Create' : null}
             </Button>
 
             {isLogin ? (
@@ -220,7 +282,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
-                    className="flex h-9 items-center gap-2 rounded-xl px-1.5 hover:bg-sky-500/10 sm:h-10 sm:px-2"
+                    className="relative flex h-9 items-center gap-2 rounded-xl px-1.5 hover:bg-sky-500/10 sm:h-10 sm:px-2"
                     aria-label="Account menu"
                   >
                     <Avatar className="h-8 w-8 ring-1 ring-border sm:h-9 sm:w-9">
@@ -230,6 +292,9 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                     <span className="hidden text-sm font-medium xl:block">
                       {OmitMiddleString(String(username), 3)}
                     </span>
+                    {headerUnread > 0 ? (
+                      <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-background xl:hidden" />
+                    ) : null}
                   </Button>
                 </DropdownMenuTrigger>
 
@@ -267,7 +332,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
-                      className="py-2.5 sm:hidden"
+                      className={cn('py-2.5', !topNav && 'sm:hidden')}
                       onSelect={() => setHowItWorksOpen(true)}
                     >
                       <Info className="mr-2 h-4 w-4" />
@@ -284,42 +349,6 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                       <Link href={`/manage/${username}`} className="flex w-full items-center">
                         <LayoutDashboard className="mr-2 h-4 w-4" />
                         Manage
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link
-                        href={`/manage/${username}?tab=products`}
-                        className="flex w-full items-center"
-                      >
-                        <Diamond className="mr-2 h-4 w-4" />
-                        Products
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link
-                        href={`/manage/${username}?tab=orders`}
-                        className="flex w-full items-center"
-                      >
-                        <FilePenLine className="mr-2 h-4 w-4" />
-                        Orders
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link
-                        href={`/manage/${username}?tab=transactions`}
-                        className="flex w-full items-center"
-                      >
-                        <ArrowLeftRight className="mr-2 h-4 w-4" />
-                        Transactions
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link
-                        href={`/manage/${username}?tab=wallets`}
-                        className="flex w-full items-center"
-                      >
-                        <Wallet className="mr-2 h-4 w-4" />
-                        Wallets
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
@@ -345,7 +374,7 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                         Chat
                         {chatUnreadTotal > 0 ? (
                           <Badge className="ml-auto h-5 min-w-5 justify-center bg-red-500 px-1.5 text-[10px] hover:bg-red-500">
-                            {chatUnreadTotal > 99 ? '99+' : chatUnreadTotal}
+                            {unreadLabel(chatUnreadTotal)}
                           </Badge>
                         ) : null}
                       </Link>
@@ -354,6 +383,11 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
                       <Link href="/notification" className="flex w-full items-center">
                         <Bell className="mr-2 h-4 w-4" />
                         Notifications
+                        {notifUnread > 0 ? (
+                          <Badge className="ml-auto h-5 min-w-5 justify-center bg-red-500 px-1.5 text-[10px] hover:bg-red-500">
+                            {unreadLabel(notifUnread)}
+                          </Badge>
+                        ) : null}
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
@@ -449,6 +483,10 @@ const HomeHeader = ({ showMenuButton = false, onMenuClick }: HomeHeaderProps) =>
         onOpenChange={setHowItWorksOpen}
         isLogin={isLogin}
       />
+
+      {topNav ? (
+        <TopNavDrawer open={buyerDrawerOpen} onOpenChange={setBuyerDrawerOpen} />
+      ) : null}
     </>
   )
 }

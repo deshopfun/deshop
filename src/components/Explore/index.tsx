@@ -1,5 +1,19 @@
-import { PRODUCT_TYPE } from '@/packages/constants'
-import { useMemo, useRef, useState } from 'react'
+import {
+  COLLECT_TYPE,
+  DEFAULT_EXPLORE_CATEGORY_ID,
+  PRODUCT_CATEGORY_TREE,
+  PRODUCT_TYPE,
+  findCategoryById,
+  getCategoryInfo,
+  productTypesForCategoryId,
+  resolveExploreFromQuery,
+} from '@/packages/constants'
+import { useUserPresistStore } from '@/lib'
+import { useShallow } from 'zustand/react/shallow'
+import { useBrowseHistoryList } from '@/hooks/queries/useBrowseHistory'
+import { useCollectList } from '@/hooks/queries/useCollect'
+import { useChatFollowings } from '@/hooks/queries/useChat'
+import { useMemo, useRef } from 'react'
 import { GetAbosolutePathByRelative, GetImgSrcByProductType } from '@/utils/image'
 import { useRouter } from 'next/router'
 import DisplayMoney from '@/components/Currency/DisplayMoney'
@@ -9,9 +23,6 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 
 import {
-  Check,
-  ChevronDown,
-  ChevronUp,
   Compass,
   ImageOff,
   Loader2,
@@ -26,99 +37,6 @@ import { useProductListInfinite } from '@/hooks/queries/useProductList'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { stripHtml } from '@/utils/storyTime'
 
-const DEFAULT_VISIBLE = 10
-
-const PRODUCT_TYPE_INFO: Record<string, { desc: string; examples: string[] }> = {
-  [PRODUCT_TYPE.OPENSOURCE]: {
-    desc: 'Community-built projects whose source code is publicly available.',
-    examples: ['Libraries', 'Protocols', 'Self-hosted apps'],
-  },
-  [PRODUCT_TYPE.AI]: {
-    desc: 'Models, agents, and tools powered by artificial intelligence.',
-    examples: ['AI agents', 'Model APIs', 'Prompt tools'],
-  },
-  [PRODUCT_TYPE.INFRASTRUCTURE]: {
-    desc: 'Nodes, networks, and core services that other products build on.',
-    examples: ['RPC nodes', 'Storage', 'Bridges'],
-  },
-  [PRODUCT_TYPE.DEVTOOLS]: {
-    desc: 'SDKs, libraries, and tooling that make building faster.',
-    examples: ['SDKs', 'Testing', 'Deployment'],
-  },
-  [PRODUCT_TYPE.DEFI]: {
-    desc: 'Lending, staking, yield, and other decentralized financial protocols.',
-    examples: ['Lending', 'Staking', 'Yield'],
-  },
-  [PRODUCT_TYPE.EXCHANGE]: {
-    desc: 'Exchanges, DEXs, and aggregators for trading digital assets.',
-    examples: ['DEX', 'Aggregators', 'Trading bots'],
-  },
-  [PRODUCT_TYPE.WALLET]: {
-    desc: 'Apps and hardware to store, send, and manage your assets.',
-    examples: ['Mobile wallets', 'Hardware', 'Multisig'],
-  },
-  [PRODUCT_TYPE.PAYMENTS]: {
-    desc: 'Compare crypto checkout and invoicing tools — pricing, custody, and who each stack is for.',
-    examples: ['BTCPay', 'Gateways', 'Invoicing', 'Lightning'],
-  },
-  [PRODUCT_TYPE.NFT]: {
-    desc: 'Digital collectibles, marketplaces, and creator tools.',
-    examples: ['Collections', 'Marketplaces', 'Minting'],
-  },
-  [PRODUCT_TYPE.RWA]: {
-    desc: 'Real-world assets such as property or bonds, represented on-chain.',
-    examples: ['Real estate', 'Bonds', 'Commodities'],
-  },
-  [PRODUCT_TYPE.GAMING]: {
-    desc: 'Games, in-game economies, and companion tools for players.',
-    examples: ['Games', 'Guilds', 'Companion apps'],
-  },
-  [PRODUCT_TYPE.SOCIAL]: {
-    desc: 'Communities, messaging, and social networks.',
-    examples: ['Communities', 'Messaging', 'Social feeds'],
-  },
-  [PRODUCT_TYPE.MEDIA]: {
-    desc: 'Content, streaming, publishing, and creative media.',
-    examples: ['Publishing', 'Video', 'Music'],
-  },
-  [PRODUCT_TYPE.EDUCATION]: {
-    desc: 'Courses, tutorials, and learning resources.',
-    examples: ['Courses', 'Tutorials', 'Workshops'],
-  },
-  [PRODUCT_TYPE.PRODUCTIVITY]: {
-    desc: 'Tools that help you plan, organize, and get work done.',
-    examples: ['Notes', 'Task management', 'Automation'],
-  },
-  [PRODUCT_TYPE.DAO]: {
-    desc: 'Governance, voting, and treasury tools for on-chain organizations.',
-    examples: ['Voting', 'Treasury', 'Contributor tools'],
-  },
-  [PRODUCT_TYPE.IDENTITY]: {
-    desc: 'Digital identity, credentials, and verification.',
-    examples: ['Login', 'Credentials', 'Reputation'],
-  },
-  [PRODUCT_TYPE.SECURITY]: {
-    desc: 'Audits, protection, and privacy tools that keep assets and data safe.',
-    examples: ['Audits', 'Monitoring', 'Privacy'],
-  },
-  [PRODUCT_TYPE.DATA]: {
-    desc: 'Dashboards, indexers, and analytics that make sense of data.',
-    examples: ['Dashboards', 'Indexers', 'Reports'],
-  },
-  [PRODUCT_TYPE.OTHER]: {
-    desc: "Everything that doesn't fit the categories above.",
-    examples: ['Misc.'],
-  },
-}
-
-const resolveType = (q: string): string => {
-  if (!q) return PRODUCT_TYPE.OPENSOURCE
-  const byKey = PRODUCT_TYPE[q.toUpperCase() as keyof typeof PRODUCT_TYPE]
-  if (byKey) return byKey
-  const byValue = Object.values(PRODUCT_TYPE).find((v) => v.toLowerCase() === q.toLowerCase())
-  return byValue ?? PRODUCT_TYPE.OPENSOURCE
-}
-
 /** Card snippet: strip HTML + light Markdown markers for readable previews. */
 const toPlainSnippet = (raw: string) =>
   stripHtml(raw || '')
@@ -130,12 +48,48 @@ const toPlainSnippet = (raw: string) =>
 
 const Explore = () => {
   const router = useRouter()
-  const type = typeof router.query.type === 'string' ? router.query.type : ''
-  const currentProductType = useMemo(() => resolveType(type), [type])
-  const info = PRODUCT_TYPE_INFO[currentProductType]
+  const typeQ = router.isReady && typeof router.query.type === 'string' ? router.query.type : undefined
+  const subQ = router.isReady && typeof router.query.sub === 'string' ? router.query.sub : undefined
+  const { l1Id, selectedLeaf, activeSubId } = useMemo(() => {
+    if (!router.isReady) {
+      return {
+        l1Id: DEFAULT_EXPLORE_CATEGORY_ID,
+        selectedLeaf: null as string | null,
+        activeSubId: null as string | null,
+      }
+    }
+    return resolveExploreFromQuery(typeQ, subQ)
+  }, [router.isReady, typeQ, subQ])
+  const l1 = findCategoryById(l1Id) || PRODUCT_CATEGORY_TREE[0]
+  const info = getCategoryInfo(selectedLeaf || l1Id)
+  const listFilter = useMemo(() => {
+    if (selectedLeaf) {
+      return { productType: selectedLeaf, key: `leaf:${selectedLeaf}` }
+    }
+    const types = productTypesForCategoryId(l1Id)
+    return { productTypes: types.join(','), key: `aisle:${l1Id}` }
+  }, [l1Id, selectedLeaf])
 
-  const [showMore, setShowMore] = useState(false)
   const productsRef = useRef<HTMLDivElement>(null)
+  const isLogin = useUserPresistStore(useShallow((s) => s.isLogin))
+  const historyQuery = useBrowseHistoryList(!!isLogin)
+  const collectQuery = useCollectList(!!isLogin)
+  const followQuery = useChatFollowings(!!isLogin)
+
+  const affinity = useMemo(() => {
+    const slugs = new Set<string>()
+    const sellers = new Set<string>()
+    for (const row of historyQuery.data ?? []) {
+      if (row.slug) slugs.add(row.slug)
+    }
+    for (const row of collectQuery.data ?? []) {
+      if (row.collect_type === COLLECT_TYPE.PRODUCT && row.slug) slugs.add(row.slug)
+    }
+    for (const row of followQuery.data ?? []) {
+      if (row.username) sellers.add(row.username.toLowerCase())
+    }
+    return { slugs, sellers }
+  }, [historyQuery.data, collectQuery.data, followQuery.data])
 
   const {
     data,
@@ -144,33 +98,40 @@ const Explore = () => {
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useProductListInfinite(currentProductType)
+  } = useProductListInfinite(listFilter)
 
   const products = useMemo(() => {
     const flat = data?.pages.flatMap((page) => page) ?? []
-    // Featured first within the loaded pages (server still newest-first).
+    const score = (item: (typeof flat)[number]) => {
+      let s = item.is_promote === 'true' ? 2 : 0
+      if (item.slug && affinity.slugs.has(item.slug)) s += 8
+      if (item.username && affinity.sellers.has(item.username.toLowerCase())) s += 4
+      return s
+    }
     return [...flat].sort((a, b) => {
-      const af = a.is_promote === 'true' ? 1 : 0
-      const bf = b.is_promote === 'true' ? 1 : 0
-      if (af !== bf) return bf - af
+      const diff = score(b) - score(a)
+      if (diff !== 0) return diff
       return Number(b.create_time || 0) - Number(a.create_time || 0)
     })
-  }, [data])
+  }, [data, affinity])
 
-  const handleCategoryClick = (key: string) => {
+  const handleL1Click = (id: string) => {
     void router.push(
-      { pathname: router.pathname, query: { ...router.query, type: key } },
+      { pathname: router.pathname, query: { type: id } },
       undefined,
-      {
-        shallow: true,
-        scroll: false,
-      }
+      { shallow: true, scroll: false }
     )
     productsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const categories = Object.entries(PRODUCT_TYPE)
-  const visibleCategories = showMore ? categories : categories.slice(0, DEFAULT_VISIBLE)
+  const handleL2Click = (leafId: string | null) => {
+    const query: Record<string, string> = { type: l1Id }
+    if (leafId) query.sub = leafId
+    void router.push({ pathname: router.pathname, query }, undefined, {
+      shallow: true,
+      scroll: false,
+    })
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 py-2 sm:gap-10 sm:py-4 lg:py-6">
@@ -188,8 +149,8 @@ const Explore = () => {
             Explore
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Browse by category to compare tools and listings. Featured pages highlight pricing and
-            official links; marketplace products check out wallet to wallet.
+            Shop by aisle — gift cards, U-cards, game top-ups, skins, subscriptions, keys — or open
+            Guides to compare tools.
           </p>
         </div>
       </div>
@@ -197,130 +158,130 @@ const Explore = () => {
       <section className="flex flex-col gap-5">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-foreground">Categories</h2>
+            <h2 className="text-base font-semibold text-foreground">Aisles</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {categories.length} product types across the marketplace
+              {PRODUCT_CATEGORY_TREE.length} top-level shelves · pick a subcategory below
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
-          {visibleCategories.map(([key, value]) => {
-            const active = currentProductType === value
+          {PRODUCT_CATEGORY_TREE.map((node) => {
+            const active = l1Id === node.id
             return (
               <button
-                key={key}
+                key={node.id}
                 type="button"
-                onClick={() => handleCategoryClick(key)}
+                onClick={() => handleL1Click(node.id)}
                 aria-pressed={active}
                 className={cn(
                   'group relative rounded-2xl border bg-card p-3 text-left transition-all duration-200',
                   'hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md',
-                  active
-                    ? 'border-sky-500 ring-2 ring-sky-500/25 shadow-sm'
-                    : 'border-border'
+                  active ? 'border-sky-500 shadow-sm ring-2 ring-sky-500/25' : 'border-border'
                 )}
               >
                 <div className="flex items-center gap-3">
                   <RemoteImage
-                    src={GetImgSrcByProductType(value)}
+                    src={GetImgSrcByProductType(node.id)}
                     alt=""
                     width={56}
                     height={56}
                     className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-border"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">{value}</p>
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {node.label}
+                      {node.kind === 'guides' ? (
+                        <span className="ml-1 text-[10px] font-normal text-sky-600">guide</span>
+                      ) : null}
+                    </p>
                     <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
-                      {PRODUCT_TYPE_INFO[value]?.desc}
+                      {node.description}
                     </p>
                   </div>
                 </div>
-                {active && (
-                  <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-sky-500 text-white">
-                    <Check className="h-3 w-3" />
-                  </span>
-                )}
               </button>
             )
           })}
         </div>
-
-        {categories.length > DEFAULT_VISIBLE && (
-          <div className="flex justify-center">
-            <Button
-              variant="outline"
-              onClick={() => setShowMore((v) => !v)}
-              className="gap-2 rounded-xl"
-            >
-              {showMore ? (
-                <>
-                  Show less <ChevronUp className="h-4 w-4" />
-                </>
-              ) : (
-                <>
-                  Show all {categories.length} categories <ChevronDown className="h-4 w-4" />
-                </>
-              )}
-            </Button>
-          </div>
-        )}
       </section>
 
       <section ref={productsRef} className="flex scroll-mt-24 flex-col gap-6">
         <div className="flex flex-col gap-5 rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-500/10 via-card to-card p-5 sm:flex-row sm:items-center sm:p-6">
           <RemoteImage
-            src={GetImgSrcByProductType(currentProductType)}
-            alt={currentProductType}
+            src={GetImgSrcByProductType(selectedLeaf || l1Id)}
+            alt={info.label}
             width={80}
             height={80}
             className="h-20 w-20 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-border"
           />
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                {currentProductType}
-              </h2>
+              <h2 className="text-2xl font-bold tracking-tight text-foreground">{info.label}</h2>
               <Badge variant="secondary" className="font-medium">
                 {loading ? '…' : `${products.length}${hasNextPage ? '+' : ''} items`}
               </Badge>
             </div>
-            {info && (
-              <>
-                <p className="max-w-2xl text-sm text-muted-foreground">{info.desc}</p>
-                {currentProductType === PRODUCT_TYPE.PAYMENTS ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button asChild size="sm" className="rounded-xl">
-                      <Link href="/compare/payments">
-                        <Tags className="h-3.5 w-3.5" />
-                        Side-by-side compare
-                      </Link>
-                    </Button>
-                    <Button asChild size="sm" variant="outline" className="rounded-xl">
-                      <Link href="/#advisor">Ask advisor</Link>
-                    </Button>
-                  </div>
-                ) : null}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-xs text-muted-foreground">Examples:</span>
-                  {info.examples.map((ex) => (
-                    <Badge
-                      key={ex}
-                      variant="outline"
-                      className="border-border bg-background/60 text-xs font-normal text-foreground"
-                    >
-                      {ex}
-                    </Badge>
-                  ))}
-                </div>
-                {currentProductType === PRODUCT_TYPE.PAYMENTS ? (
-                  <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-sky-600 dark:text-sky-400">
+            {isLogin && (affinity.slugs.size > 0 || affinity.sellers.size > 0) ? (
+              <p className="text-xs text-sky-700 dark:text-sky-300">
+                For you — listings you viewed, saved, or from people you follow rank first.
+              </p>
+            ) : null}
+            <p className="max-w-2xl text-sm text-muted-foreground">{info.desc}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleL2Click(null)}
+                className={cn(
+                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  !selectedLeaf
+                    ? 'border-sky-500 bg-sky-500 text-white'
+                    : 'border-border text-muted-foreground hover:text-foreground'
+                )}
+              >
+                All {l1?.label}
+              </button>
+              {(l1?.children ?? []).map((child) => (
+                <button
+                  key={child.id}
+                  type="button"
+                  onClick={() => handleL2Click(child.id)}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                    selectedLeaf === child.productType || activeSubId === child.id
+                      ? 'border-sky-500 bg-sky-500 text-white'
+                      : 'border-border text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {child.label}
+                </button>
+              ))}
+            </div>
+            {(selectedLeaf === PRODUCT_TYPE.PAYMENTS || l1Id === 'guides') && (
+              <div className="flex flex-wrap gap-2">
+                <Button asChild size="sm" className="rounded-xl">
+                  <Link href="/compare/payments">
                     <Tags className="h-3.5 w-3.5" />
-                    Start with Featured pricing guides — then open official links to verify fees.
-                  </p>
-                ) : null}
-              </>
+                    Side-by-side compare
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="rounded-xl">
+                  <Link href="/#advisor">Ask advisor</Link>
+                </Button>
+              </div>
             )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs text-muted-foreground">Examples:</span>
+              {info.examples.map((ex) => (
+                <Badge
+                  key={ex}
+                  variant="outline"
+                  className="border-border bg-background/60 text-xs font-normal text-foreground"
+                >
+                  {ex}
+                </Badge>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -455,7 +416,7 @@ const Explore = () => {
             <PackageOpen className="mx-auto mb-4 h-14 w-14 text-muted-foreground/40" />
             <h3 className="mb-2 text-xl font-semibold text-foreground">No products found</h3>
             <p className="text-sm text-muted-foreground">
-              {currentProductType} is currently empty.
+              {info.label} is currently empty.
               <br />
               Try another category, or be the first to list one here.
             </p>

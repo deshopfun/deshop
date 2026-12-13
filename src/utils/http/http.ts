@@ -38,6 +38,22 @@ export class Http {
   static outbound_click = this.httpPath + '/client/outbound-click'
   static advisor_chat = this.httpPath + '/client/advisor-chat'
 
+  // AI (soft-fail; UI should tolerate available=false)
+  static ai_compare_insight = this.httpPath + '/client/ai/compare-insight'
+  static ai_listing_draft = this.httpPath + '/client/ai/listing-draft'
+  static ai_story_draft = this.httpPath + '/client/ai/story-draft'
+  static ai_updates_digest = this.httpPath + '/client/ai/updates-digest'
+  static ai_update_rewrite = this.httpPath + '/client/ai/update-rewrite'
+  static ai_promote_diagnose = this.httpPath + '/client/ai/promote-diagnose'
+  static ai_semantic_search = this.httpPath + '/client/ai/semantic-search'
+  static ai_classify = this.httpPath + '/client/ai/classify'
+  static ai_listing_quality = this.httpPath + '/client/ai/listing-quality'
+  static ai_risk_blurb = this.httpPath + '/client/ai/risk-blurb'
+  static ai_order_help = this.httpPath + '/client/ai/order-help'
+  static ai_support_draft = this.httpPath + '/client/ai/support-draft'
+  static ai_pricing_check = this.httpPath + '/client/ai/pricing-check'
+  static ai_abuse_scan = this.httpPath + '/client/ai/abuse-scan'
+
   // upload
   static upload_file = this.httpPath + '/client/file/upload-file'
   static upload_delivery_file = this.httpPath + '/client/file/upload-delivery-file'

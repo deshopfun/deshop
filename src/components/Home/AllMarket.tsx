@@ -1,4 +1,4 @@
-import { PRODUCT_TYPE } from '@/packages/constants'
+import { PRODUCT_CATEGORY_TREE, productTypesForCategoryId } from '@/packages/constants'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PackageOpen, Loader2 } from 'lucide-react'
@@ -11,37 +11,41 @@ interface Props {
 }
 
 const AllMarket = (props: Props) => {
-  const [currentProductType, setCurrentProductType] = useState<string>(props.productType || 'ALL')
+  const [aisleId, setAisleId] = useState<string>(props.productType || 'ALL')
+
+  const listFilter = useMemo(() => {
+    if (aisleId === 'ALL') return { key: 'ALL' as const }
+    const types = productTypesForCategoryId(aisleId)
+    if (types.length === 1) return { productType: types[0], key: types[0] }
+    return { productTypes: types.join(','), key: `aisle:${aisleId}` }
+  }, [aisleId])
 
   const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, isError } =
-    useProductListInfinite(currentProductType)
+    useProductListInfinite(listFilter)
 
   const products = useMemo(() => data?.pages.flatMap((page) => page) ?? [], [data])
-
-  const handleCategoryClick = (productType: string) => {
-    if (productType === currentProductType) return
-    setCurrentProductType(productType)
-  }
 
   const handleShowMore = () => {
     if (isFetchingNextPage || !hasNextPage) return
     void fetchNextPage()
   }
 
-  const categories = [['ALL', 'ALL'], ...Object.entries(PRODUCT_TYPE)]
+  const categories = [
+    { id: 'ALL', label: 'All' },
+    ...PRODUCT_CATEGORY_TREE.map((n) => ({ id: n.id, label: n.label })),
+  ]
 
   return (
     <div>
       <div className="mb-5">
         <div className="flex flex-wrap items-center gap-2">
-          {categories.map(([key, value]) => {
-            const isActive = currentProductType === value
-
+          {categories.map((cat) => {
+            const isActive = aisleId === cat.id
             return (
               <button
-                key={key}
+                key={cat.id}
                 type="button"
-                onClick={() => handleCategoryClick(value)}
+                onClick={() => setAisleId(cat.id)}
                 className={cn(
                   'whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-all',
                   isActive
@@ -49,7 +53,7 @@ const AllMarket = (props: Props) => {
                     : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
                 )}
               >
-                {value === 'ALL' ? 'All' : value}
+                {cat.label}
               </button>
             )
           })}
@@ -86,17 +90,16 @@ const AllMarket = (props: Props) => {
                     Loading...
                   </>
                 ) : (
-                  'Show more products'
+                  'Show more'
                 )}
               </Button>
             </div>
           ) : null}
         </>
       ) : (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/30 py-20 text-muted-foreground">
-          <PackageOpen className="mb-3 h-14 w-14 opacity-30" />
-          <p className="text-sm font-medium text-foreground">No products in this category yet</p>
-          <p className="mt-1 text-sm">Be the first to list here and claim the shelf.</p>
+        <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
+          <PackageOpen className="mb-3 h-10 w-10 opacity-40" />
+          <p className="text-sm">No products in this aisle yet.</p>
         </div>
       )}
     </div>

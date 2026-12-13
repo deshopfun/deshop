@@ -142,8 +142,16 @@ const Index = () => {
           </div>
         </div>
       ) : (
-        <div className="flex min-h-screen flex-col">
-          <main className="w-full min-w-0 flex-1">{mainContent}</main>
+        <div className="flex min-h-screen flex-col overflow-x-hidden">
+          {currentRoute.enableHomeHeader && <HomeHeader topNav />}
+          <main
+            className={cn(
+              'w-full min-w-0 flex-1 overflow-x-hidden',
+              currentRoute.enableHomeHeader && 'px-3 py-4 sm:px-4 sm:py-5 lg:p-6'
+            )}
+          >
+            {mainContent}
+          </main>
           {currentRoute.enableHomeFooter && <HomeFooter />}
         </div>
       )}

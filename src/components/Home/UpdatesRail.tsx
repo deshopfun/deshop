@@ -1,6 +1,7 @@
 import Link from 'next/link'
-import { ArrowRight, Flame, Loader2, Newspaper } from 'lucide-react'
+import { ArrowRight, Flame, Loader2, Newspaper, Sparkles } from 'lucide-react'
 import { useProductUpdateList } from '@/hooks/queries/useProductUpdates'
+import { useAIUpdatesDigest } from '@/hooks/queries/useAI'
 
 function relativeTime(ms: number): string {
   if (!ms) return ''
@@ -18,7 +19,9 @@ function relativeTime(ms: number): string {
 
 const UpdatesRail = () => {
   const query = useProductUpdateList(8)
+  const digestQuery = useAIUpdatesDigest(8, true)
   const items = query.data ?? []
+  const digest = digestQuery.data
 
   return (
     <section className="flex h-full flex-col gap-4">
@@ -32,8 +35,15 @@ const UpdatesRail = () => {
             Product pulse
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Fresh changelog notes from Featured and active listings.
+            {digest?.digest ||
+              'Fresh changelog notes from Featured and active listings.'}
           </p>
+          {digest?.available ? (
+            <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-sky-600 dark:text-sky-400">
+              <Sparkles className="h-3 w-3" />
+              AI digest · {digest.mode}
+            </p>
+          ) : null}
         </div>
         <Link
           href="/explore?type=Payments"

@@ -1,7 +1,13 @@
 import { useSnackPresistStore, useUserPresistStore } from '@/lib'
-import { PRODUCT_TYPE } from '@/packages/constants'
+import { DEFAULT_PRODUCT_TYPE, PRODUCT_TYPE } from '@/packages/constants'
 import { useState } from 'react'
-import { ProductImageType, ProductOptionType } from '@/utils/types'
+import {
+  ProductFaqType,
+  ProductHighlightType,
+  ProductImageType,
+  ProductOptionType,
+  ProductSpecType,
+} from '@/utils/types'
 import { uploadFiles } from '@/utils/upload'
 import { parseProductImport, pickImportField } from '@/utils/productImport'
 import { useRouter } from 'next/router'
@@ -13,6 +19,7 @@ import CreateImportPanel from './CreateImportPanel'
 import CreatePreview from './CreatePreview'
 import CreateOptionsCard from './CreateOptionsCard'
 import CreateDetailsCard from './CreateDetailsCard'
+import CreateAIAssist from './CreateAIAssist'
 import DeliveryConfigCard, {
   type DeliveryMode,
   type DeliveryType,
@@ -30,7 +37,7 @@ const Create = () => {
   const [title, setTitle] = useState('')
   const [slug, setSlug] = useState('')
   const [vendor, setVendor] = useState('')
-  const [productType, setProductType] = useState<string>(PRODUCT_TYPE.OPENSOURCE)
+  const [productType, setProductType] = useState<string>(DEFAULT_PRODUCT_TYPE)
   const [tags, setTags] = useState('')
   const [description, setDescription] = useState('')
   const [website, setWebsite] = useState('')
@@ -50,6 +57,9 @@ const Create = () => {
   const [parsing, setParsing] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [isPromote, setIsPromote] = useState(false)
+  const [highlights, setHighlights] = useState<ProductHighlightType[]>([])
+  const [specs, setSpecs] = useState<ProductSpecType[]>([])
+  const [faqs, setFaqs] = useState<ProductFaqType[]>([])
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('manual')
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('manual_note')
   const [deliveryConfig, setDeliveryConfig] = useState('')
@@ -299,6 +309,9 @@ const Create = () => {
         delivery_mode: deliveryMode,
         delivery_type: deliveryType,
         delivery_config: deliveryConfig || undefined,
+        highlights: highlights.filter((h) => h.title?.trim()),
+        specs: specs.filter((s) => s.label?.trim() && s.value?.trim()),
+        faqs: faqs.filter((f) => f.question?.trim() && f.answer?.trim()),
       })
       setSnackSeverity('success')
       setSnackMessage('Product created successfully')
@@ -339,6 +352,33 @@ const Create = () => {
             onParse={() => parseAndFill(importText)}
             onImportFile={handleImportFile}
             onClear={() => setImportText('')}
+          />
+
+          <CreateAIAssist
+            productType={productType}
+            isPromote={isPromote}
+            website={website}
+            title={title}
+            description={description}
+            tags={tags}
+            onNotify={(msg, sev) => (sev === 'error' ? showError(msg) : showSuccess(msg))}
+            onApply={(draft) => {
+              if (draft.title) setTitle(draft.title)
+              if (draft.slug) setSlug(draft.slug)
+              if (draft.vendor) setVendor(draft.vendor)
+              if (draft.tags) setTags(draft.tags)
+              if (draft.description) setDescription(draft.description)
+              if (draft.planImageCaption) setPlanImageCaption(draft.planImageCaption)
+              if (draft.highlights) setHighlights(draft.highlights)
+              if (draft.specs) setSpecs(draft.specs)
+              if (draft.faqs) setFaqs(draft.faqs)
+              if (draft.productType) {
+                const matched = Object.values(PRODUCT_TYPE).find(
+                  (v) => String(v).toLowerCase() === draft.productType!.toLowerCase()
+                )
+                if (matched) setProductType(matched as string)
+              }
+            }}
           />
 
           <CreateDetailsCard

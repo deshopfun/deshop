@@ -6,6 +6,7 @@ import {
   Loader2,
   Package,
   Search as SearchIcon,
+  Sparkles,
   UserRound,
   X,
 } from 'lucide-react'
@@ -14,10 +15,13 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
 import { useSearchTyped } from '@/hooks/queries/useSearch'
+import { useAISemanticSearch } from '@/hooks/queries/useAI'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import ContactSellerButton from '@/components/Chat/ContactSellerButton'
+import type { ProductType } from '@/utils/types'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 type Tab = 'products' | 'profiles'
 
@@ -43,13 +47,15 @@ const Search = () => {
 
   const [inputValue, setInputValue] = useState(q)
   const [tab, setTab] = useState<Tab>(initialTab)
+  const [aiProducts, setAiProducts] = useState<ProductType[] | null>(null)
+  const semantic = useAISemanticSearch()
 
   const searchQuery = useSearchTyped(q, tab, router.isReady && !!q.trim())
 
-  const products = useMemo(
-    () => searchQuery.data?.pages.flatMap((p) => p.products ?? []) ?? [],
-    [searchQuery.data]
-  )
+  const products = useMemo(() => {
+    if (aiProducts && tab === 'products') return aiProducts
+    return searchQuery.data?.pages.flatMap((p) => p.products ?? []) ?? []
+  }, [searchQuery.data, aiProducts, tab])
   const profiles = useMemo(
     () => searchQuery.data?.pages.flatMap((p) => p.profiles ?? []) ?? [],
     [searchQuery.data]
@@ -62,6 +68,7 @@ const Search = () => {
 
   useEffect(() => {
     setInputValue(q)
+    setAiProducts(null)
   }, [q])
 
   useEffect(() => {
@@ -106,7 +113,7 @@ const Search = () => {
         <input
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
-          placeholder="Search products, profiles…"
+          placeholder="Search listings, sellers…"
           className={cn(
             'h-12 w-full rounded-xl border border-border bg-muted/40 pl-11 pr-11 text-base text-foreground outline-none transition-colors',
             'placeholder:text-muted-foreground',
@@ -149,6 +156,51 @@ const Search = () => {
           </p>
         )}
       </div>
+
+      {q && tab === 'products' ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-xl gap-1.5"
+            disabled={semantic.isPending || !q.trim()}
+            onClick={async () => {
+              try {
+                const data = await semantic.mutateAsync({ q: q.trim(), limit: 20 })
+                setAiProducts(data.products || [])
+                setSnackSeverity(data.available ? 'success' : 'error')
+                setSnackMessage(
+                  data.available
+                    ? 'AI re-ranked results'
+                    : data.message || 'AI unavailable — showing keyword results'
+                )
+                setSnackOpen(true)
+              } catch (e) {
+                setSnackSeverity('error')
+                setSnackMessage(getErrorMessage(e, 'AI search failed — keyword results unchanged'))
+                setSnackOpen(true)
+              }
+            }}
+          >
+            {semantic.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            AI re-rank
+          </Button>
+          {aiProducts ? (
+            <button
+              type="button"
+              className="text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setAiProducts(null)}
+            >
+              Reset to keyword order
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mb-6 flex items-center gap-1 border-b border-border">
         {(['products', 'profiles'] as Tab[]).map((t) => (

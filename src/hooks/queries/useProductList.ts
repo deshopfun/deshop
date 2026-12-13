@@ -9,12 +9,14 @@ const PAGE_SIZE = 20
 
 type ProductListParams = {
   productType?: string
+  /** Comma-separated leaf types for L1 aisle browse */
+  productTypes?: string
   excludeId?: number
   pageSize?: number
 }
 
 async function fetchProductPage(
-  { productType, excludeId, pageSize = PAGE_SIZE }: ProductListParams,
+  { productType, productTypes, excludeId, pageSize = PAGE_SIZE }: ProductListParams,
   pageNum: number
 ): Promise<ProductType[]> {
   const params: Record<string, string | number> = {
@@ -22,7 +24,9 @@ async function fetchProductPage(
     offset: (pageNum - 1) * pageSize,
   }
 
-  if (productType && productType !== 'ALL') {
+  if (productTypes && productTypes.trim()) {
+    params.product_types = productTypes
+  } else if (productType && productType !== 'ALL') {
     params.product_type = productType
   }
   if (excludeId) {
@@ -53,10 +57,19 @@ export function useHomeShowcase(limit = 8) {
   })
 }
 
-export function useProductListInfinite(productType: string) {
+export function useProductListInfinite(filter: {
+  productType?: string
+  productTypes?: string
+  key?: string
+}) {
+  const cacheKey = filter.key || filter.productTypes || filter.productType || 'ALL'
   return useInfiniteQuery({
-    queryKey: queryKeys.products.infinite(productType),
-    queryFn: ({ pageParam }) => fetchProductPage({ productType }, pageParam),
+    queryKey: queryKeys.products.infinite(cacheKey),
+    queryFn: ({ pageParam }) =>
+      fetchProductPage(
+        { productType: filter.productType, productTypes: filter.productTypes },
+        pageParam
+      ),
     initialPageParam: 1,
     getNextPageParam: (lastPage, _pages, lastPageParam) =>
       lastPage.length >= PAGE_SIZE ? lastPageParam + 1 : undefined,

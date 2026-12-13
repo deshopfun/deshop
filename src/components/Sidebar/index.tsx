@@ -3,72 +3,36 @@ import { useRouter } from 'next/router'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import {
-  House,
-  CircleEllipsis,
   PanelLeftClose,
   PanelLeftOpen,
-  Compass,
-  Radius,
-  MessageCircleMore,
   X,
-  Heart,
-  History,
+  Package,
+  ShoppingBag,
+  ArrowLeftRight,
+  Wallet,
   Bell,
-  FileText,
-  Scale,
-  BadgeDollarSign,
-  LifeBuoy,
-  Shield,
+  Settings,
+  LineChart,
+  Store,
+  Plus,
 } from 'lucide-react'
 import SidebarHeader from './SidebarHeader'
-import SidebarFooter from './SidebarFooter'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { MANAGE_TAB_DATAS } from '@/packages/constants'
 import { useUserPresistStore } from '@/lib'
 import { useShallow } from 'zustand/react/shallow'
-import { useChatUnreadTotal } from '@/hooks/queries/useChat'
-import { useNotifications } from '@/hooks/queries/useNotifications'
+import { useUserSetting } from '@/hooks/queries/useUserSetting'
+import { goCreateProduct } from '@/utils/authRoute'
+import { Button } from '@/components/ui/button'
 
-type NavItem = {
-  label: string
-  href: string
-  icon: typeof House
-  loginOnly?: boolean
-}
-
-const primaryNav: NavItem[] = [
-  { label: 'Home', href: '/', icon: House },
-  { label: 'Explore', href: '/explore', icon: Compass },
-  { label: 'Chat', href: '/chat', icon: MessageCircleMore },
-  { label: 'Favorites', href: '/collect', icon: Heart, loginOnly: true },
-  { label: 'History', href: '/history', icon: History, loginOnly: true },
-  { label: 'Notifications', href: '/notification', icon: Bell, loginOnly: true },
-]
-
-const moreItems: {
-  label: string
-  href: string
-  icon: typeof House
-  external?: boolean
-}[] = [
-  { label: 'Blockchain', href: '/blockchain', icon: Radius },
-  { label: 'Help Center', href: '/support', icon: LifeBuoy },
-  { label: 'Fees', href: '/docs/fees', icon: BadgeDollarSign },
-  { label: 'Documentation', href: 'https://docs.deshop.space', icon: FileText, external: true },
-  { label: 'Privacy Policy', href: '/docs/privacy-policy', icon: Shield },
-  { label: 'Terms of Use', href: '/docs/terms-and-conditions', icon: Scale },
-  {
-    label: 'Status',
-    href: 'https://deshop.instatus.com',
-    icon: CircleEllipsis,
-    external: true,
-  },
-]
+const TAB_ICONS = {
+  products: Package,
+  orders: ShoppingBag,
+  transactions: ArrowLeftRight,
+  wallets: Wallet,
+  notifications: Bell,
+  rates: LineChart,
+  settings: Settings,
+} as const
 
 interface HomeSidebarProps {
   collapsed: boolean
@@ -77,6 +41,7 @@ interface HomeSidebarProps {
   onMobileOpenChange?: (open: boolean) => void
 }
 
+/** Seller workspace nav — only rendered on /manage. */
 const HomeSidebar = ({
   collapsed,
   onCollapsedChange,
@@ -89,22 +54,14 @@ const HomeSidebar = ({
       isLogin: state.isLogin,
     }))
   )
-  const { unreadTotal } = useChatUnreadTotal(isLogin)
-  const notificationsQuery = useNotifications(isLogin)
-  const notifUnread = useMemo(
-    () => (notificationsQuery.data ?? []).filter((n) => n.is_read === 'false').length,
-    [notificationsQuery.data]
-  )
+  const userSettingQuery = useUserSetting(isLogin)
+  const username = userSettingQuery.data?.username || ''
 
-  const navItems = useMemo(
-    () => primaryNav.filter((item) => !item.loginOnly || isLogin),
-    [isLogin]
-  )
-
-  const isActive = (href: string) => {
-    if (href === '/') return router.pathname === '/'
-    return router.pathname === href || router.pathname.startsWith(href + '/')
-  }
+  const manageBase = username ? `/manage/${username}` : '/manage'
+  const activeTab =
+    typeof router.query.tab === 'string' && router.query.tab
+      ? router.query.tab
+      : 'products'
 
   useEffect(() => {
     const close = () => onMobileOpenChange?.(false)
@@ -121,40 +78,40 @@ const HomeSidebar = ({
     }
   }, [mobileOpen])
 
-  const openMoreLink = (href: string, external?: boolean) => {
-    onMobileOpenChange?.(false)
-    if (external || href.startsWith('http')) {
-      window.open(href, '_blank', 'noopener,noreferrer')
-      return
-    }
-    void router.push(href)
+  const tabHref = (tabId: string) => `${manageBase}?tab=${tabId}`
+
+  const isTabActive = (tabId: string) => {
+    if (!router.pathname.startsWith('/manage')) return false
+    return activeTab === tabId
   }
+
+  const items = useMemo(
+    () =>
+      MANAGE_TAB_DATAS.map((item) => ({
+        ...item,
+        icon: TAB_ICONS[item.tabId as keyof typeof TAB_ICONS] ?? Package,
+      })),
+    []
+  )
 
   const renderNav = (opts: { iconOnly: boolean; showCollapse: boolean }) => (
     <>
       <SidebarHeader collapsed={opts.iconOnly} />
 
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 py-3">
-        {navItems.map((item) => {
-          const active = isActive(item.href)
-          const chatUnread = item.href === '/chat' && isLogin && unreadTotal > 0
-          const bellUnread = item.href === '/notification' && isLogin && notifUnread > 0
-          const badgeCount = chatUnread ? unreadTotal : bellUnread ? notifUnread : 0
-          const unreadLabel = badgeCount > 99 ? '99+' : String(badgeCount)
-          const showBadge = badgeCount > 0
+        {!opts.iconOnly ? (
+          <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Seller
+          </p>
+        ) : null}
 
+        {items.map((item) => {
+          const active = isTabActive(item.tabId)
           return (
             <Link
-              key={item.href}
-              href={item.href}
-              title={
-                opts.iconOnly
-                  ? showBadge
-                    ? `${item.label} (${unreadLabel} unread)`
-                    : item.label
-                  : undefined
-              }
-              aria-label={showBadge ? `${item.label}, ${unreadLabel} unread` : undefined}
+              key={item.tabId}
+              href={tabHref(item.tabId)}
+              title={opts.iconOnly ? item.title : undefined}
               onClick={() => onMobileOpenChange?.(false)}
             >
               <div
@@ -166,27 +123,16 @@ const HomeSidebar = ({
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 )}
               >
-                <span className="relative shrink-0">
-                  <item.icon
-                    className={cn(
-                      'h-5 w-5',
-                      active ? 'text-sky-500 dark:text-sky-300' : 'text-muted-foreground'
-                    )}
-                  />
-                  {showBadge && opts.iconOnly ? (
-                    <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-0.5 text-[9px] font-semibold leading-none text-white">
-                      {unreadLabel}
-                    </span>
-                  ) : null}
-                </span>
+                <item.icon
+                  className={cn(
+                    'h-5 w-5 shrink-0',
+                    active ? 'text-sky-500 dark:text-sky-300' : 'text-muted-foreground'
+                  )}
+                />
                 {!opts.iconOnly && (
                   <>
-                    <span className="truncate">{item.label}</span>
-                    {showBadge ? (
-                      <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white">
-                        {unreadLabel}
-                      </span>
-                    ) : active ? (
+                    <span className="truncate">{item.title}</span>
+                    {active ? (
                       <div className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-sky-500" />
                     ) : null}
                   </>
@@ -196,36 +142,20 @@ const HomeSidebar = ({
           )
         })}
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              title={opts.iconOnly ? 'More' : undefined}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-xl text-sm font-medium transition-all duration-150',
-                opts.iconOnly ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5',
-                'text-muted-foreground hover:bg-muted hover:text-foreground'
-              )}
-            >
-              <CircleEllipsis className="h-5 w-5 shrink-0 text-muted-foreground" />
-              {!opts.iconOnly && <span>More</span>}
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="right" align="end" className="w-52">
-            {moreItems.map((item, index) => (
-              <div key={item.href}>
-                {index === 2 ? <DropdownMenuSeparator /> : null}
-                <DropdownMenuItem
-                  className="gap-2"
-                  onClick={() => openMoreLink(item.href, item.external)}
-                >
-                  <item.icon className="h-4 w-4 text-muted-foreground" />
-                  {item.label}
-                </DropdownMenuItem>
-              </div>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className={cn('my-2 border-t border-border', opts.iconOnly ? 'mx-2' : 'mx-3')} />
+
+        <Link href="/" onClick={() => onMobileOpenChange?.(false)}>
+          <div
+            className={cn(
+              'flex cursor-pointer items-center gap-3 rounded-xl text-sm font-medium text-muted-foreground transition-all duration-150 hover:bg-muted hover:text-foreground',
+              opts.iconOnly ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'
+            )}
+            title={opts.iconOnly ? 'Storefront' : undefined}
+          >
+            <Store className="h-5 w-5 shrink-0" />
+            {!opts.iconOnly && <span>Storefront</span>}
+          </div>
+        </Link>
       </nav>
 
       {opts.showCollapse && (
@@ -248,7 +178,19 @@ const HomeSidebar = ({
         </div>
       )}
 
-      <SidebarFooter collapsed={opts.iconOnly} />
+      <div className={cn('border-t border-border p-3', opts.iconOnly && 'px-2')}>
+        <Button
+          className={cn(
+            'h-11 gap-2 bg-sky-500 font-semibold text-white hover:bg-sky-600',
+            opts.iconOnly ? 'w-full px-0' : 'w-full'
+          )}
+          title="Create listing"
+          onClick={() => goCreateProduct(router, isLogin)}
+        >
+          <Plus className="h-5 w-5 shrink-0" />
+          {!opts.iconOnly && <span>Create listing</span>}
+        </Button>
+      </div>
     </>
   )
 

@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, GitCompareArrows, Loader2, Tags } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, GitCompareArrows, Loader2, Sparkles, Tags } from 'lucide-react'
 import { PAYMENTS_COMPARE_SPEC_LABELS } from '@/packages/constants/promotePlaybook'
 import { useProductCompare } from '@/hooks/queries/useProductCompare'
+import { useAICompareInsight } from '@/hooks/queries/useAI'
 import { Button } from '@/components/ui/button'
 import { recordOutboundClick } from '@/hooks/queries/useProductUpdates'
 import { stripHtml } from '@/utils/storyTime'
@@ -19,6 +21,24 @@ function specValue(
 const PaymentsCompare = () => {
   const query = useProductCompare('Payments', 12)
   const products = query.data ?? []
+  const insight = useAICompareInsight()
+
+  useEffect(() => {
+    if (!query.isSuccess || products.length === 0) return
+    insight.mutate(
+      {
+        product_type: 'Payments',
+        slugs: products.map((p) => p.slug),
+      },
+      {
+        // Soft-fail: compare table remains usable without AI insight
+        onError: () => undefined,
+      }
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.isSuccess, products.map((p) => p.slug).join(',')])
+
+  const insightData = insight.data
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8">
@@ -46,6 +66,46 @@ const PaymentsCompare = () => {
           </Button>
         </div>
       </header>
+
+      {insight.isPending ? (
+        <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Generating AI compare insight…
+        </div>
+      ) : insightData ? (
+        <section className="rounded-2xl border border-sky-500/20 bg-sky-500/[0.04] p-5">
+          <div className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300">
+            <Sparkles className="h-3.5 w-3.5" />
+            AI insight · {insightData.mode}
+          </div>
+          <p className="text-sm leading-relaxed text-foreground">{insightData.summary}</p>
+          {insightData.verdict ? (
+            <p className="mt-2 text-sm font-medium text-foreground">{insightData.verdict}</p>
+          ) : null}
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Best for
+              </p>
+              <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
+                {(insightData.best_for || []).map((t) => (
+                  <li key={t}>· {t}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Watch outs
+              </p>
+              <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
+                {(insightData.watch_outs || []).map((t) => (
+                  <li key={t}>· {t}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {query.isLoading ? (
         <div className="flex min-h-[240px] items-center justify-center text-muted-foreground">

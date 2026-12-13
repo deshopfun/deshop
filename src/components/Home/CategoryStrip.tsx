@@ -1,22 +1,17 @@
 import Link from 'next/link'
-import { PRODUCT_TYPE } from '@/packages/constants'
+import {
+  HOME_CATEGORY_STRIP_IDS,
+  PRODUCT_CATEGORY_TREE,
+  findCategoryById,
+} from '@/packages/constants'
 import { GetImgSrcByProductType } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { ArrowRight } from 'lucide-react'
 
-const FEATURED_TYPES = [
-  PRODUCT_TYPE.OPENSOURCE,
-  PRODUCT_TYPE.AI,
-  PRODUCT_TYPE.DEVTOOLS,
-  PRODUCT_TYPE.DEFI,
-  PRODUCT_TYPE.PAYMENTS,
-  PRODUCT_TYPE.SECURITY,
-  PRODUCT_TYPE.PRODUCTIVITY,
-  PRODUCT_TYPE.DATA,
-]
-
 const CategoryStrip = () => {
-  const entries = Object.entries(PRODUCT_TYPE).filter(([, value]) => FEATURED_TYPES.includes(value))
+  const entries = HOME_CATEGORY_STRIP_IDS.map((id) => findCategoryById(id)).filter(
+    Boolean
+  ) as typeof PRODUCT_CATEGORY_TREE
 
   return (
     <section className="flex flex-col gap-4">
@@ -26,7 +21,7 @@ const CategoryStrip = () => {
             Shop by category
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Find the right shelf for your product — or discover something new.
+            Gift cards, top-ups, subscriptions, and tool guides — pick a shelf.
           </p>
         </div>
         <Link
@@ -39,15 +34,15 @@ const CategoryStrip = () => {
       </div>
 
       <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-4 sm:overflow-visible lg:grid-cols-8">
-        {entries.map(([key, value]) => (
+        {entries.map((node) => (
           <Link
-            key={key}
-            href={`/explore?type=${key}`}
+            key={node.id}
+            href={`/explore?type=${node.id}`}
             className="group relative min-w-[7.5rem] shrink-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md sm:min-w-0"
           >
             <div className="relative aspect-[5/4] overflow-hidden">
               <RemoteImage
-                src={GetImgSrcByProductType(value)}
+                src={GetImgSrcByProductType(node.id)}
                 alt=""
                 fill
                 sizes="120px"
@@ -55,7 +50,7 @@ const CategoryStrip = () => {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
               <p className="absolute inset-x-0 bottom-0 px-2.5 pb-2.5 text-xs font-semibold leading-tight text-white">
-                {value}
+                {node.label}
               </p>
             </div>
           </Link>
