@@ -1,14 +1,15 @@
 import BindAddressDialog from '@/components/Dialog/BindAddressDialog'
 import LightningWallet from '@/components/Manage/LightningWallet'
+import CurrencySwitcher from '@/components/Currency/CurrencySwitcher'
 import { useSnackPresistStore } from '@/lib'
 import Image from 'next/image'
 import { BLOCKCHAINNAMES, CHAINIDS, COINS } from '@/packages/constants'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { OmitMiddleString } from '@/utils/strings'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Wallet, CheckCircle2, Plus, Star, Trash2, Pencil } from 'lucide-react'
+import { Wallet, CheckCircle2, Plus, Star, Trash2, Pencil, RefreshCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -16,11 +17,13 @@ import {
   useUpdateWalletCoin,
   useUpdateWalletAddress,
   useDeleteWalletAddress,
+  useWalletBalances,
   manageKeys,
 } from '@/hooks/queries/useManage'
+import { useDisplayCurrency } from '@/hooks/useDisplayCurrency'
 import { useQueryClient } from '@tanstack/react-query'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
-import type { WalletAddressType } from '@/utils/types'
+import type { WalletAddressType, WalletBalanceRowType } from '@/utils/types'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,6 +45,21 @@ type DialogState = {
   isDefault?: boolean
 }
 
+function formatFiat(symbol: string, amount: string) {
+  const n = Number(amount)
+  if (!Number.isFinite(n)) return `${symbol}${amount || '0'}`
+  return `${symbol}${n.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`
+}
+
+function trimAmount(amount: string) {
+  const s = String(amount || '0')
+  if (!s.includes('.')) return s
+  return s.replace(/\.?0+$/, '') || '0'
+}
+
 const ManageWallet = () => {
   const [dialog, setDialog] = useState<DialogState>({
     open: false,
@@ -50,12 +68,53 @@ const ManageWallet = () => {
   })
   const [pendingDelete, setPendingDelete] = useState<WalletAddressType | null>(null)
   const queryClient = useQueryClient()
+  const { currency, symbol } = useDisplayCurrency()
   const walletsQuery = useManageWallets()
+  const balancesQuery = useWalletBalances(currency, true)
   const updateCoin = useUpdateWalletCoin()
   const updateAddress = useUpdateWalletAddress()
   const deleteAddress = useDeleteWalletAddress()
   const wallets = walletsQuery.data ?? []
   const loading = walletsQuery.isLoading
+  const balanceRows = balancesQuery.data?.rows ?? []
+  const totalFiat = balancesQuery.data?.total_fiat ?? '0'
+  const fiatSymbol = balancesQuery.data?.currency_symbol || symbol
+
+  const balancesByAddress = useMemo(() => {
+    const map = new Map<string, WalletBalanceRowType[]>()
+    for (const row of balanceRows) {
+      const key = `${row.chain_id}:${row.address}`
+      const list = map.get(key) ?? []
+      list.push(row)
+      map.set(key, list)
+    }
+    return map
+  }, [balanceRows])
+
+  const chainFiatTotal = useMemo(() => {
+    const map = new Map<number, number>()
+    for (const row of balanceRows) {
+      const n = Number(row.fiat_balance)
+      if (!Number.isFinite(n) || n <= 0) continue
+      map.set(row.chain_id, (map.get(row.chain_id) || 0) + n)
+    }
+    return map
+  }, [balanceRows])
+
+  /** Aggregate qty + fiat per chain+coin (sum across receive addresses). */
+  const balancesByChainCoin = useMemo(() => {
+    const map = new Map<string, { amount: number; fiat: number }>()
+    for (const row of balanceRows) {
+      const key = `${row.chain_id}:${String(row.coin).toUpperCase()}`
+      const amount = Number(row.amount)
+      const fiat = Number(row.fiat_balance)
+      const cur = map.get(key) ?? { amount: 0, fiat: 0 }
+      if (Number.isFinite(amount) && amount > 0) cur.amount += amount
+      if (Number.isFinite(fiat) && fiat > 0) cur.fiat += fiat
+      map.set(key, cur)
+    }
+    return map
+  }, [balanceRows])
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
     useShallow((state) => ({
@@ -135,6 +194,7 @@ const ManageWallet = () => {
   const handleCloseDialog = async () => {
     setDialog((prev) => ({ ...prev, open: false }))
     await queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+    await queryClient.invalidateQueries({ queryKey: ['manage', 'wallet-balances'] })
   }
 
   const openCreate = (chainId: CHAINIDS) => {
@@ -186,17 +246,49 @@ const ManageWallet = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
-          <Wallet className="h-4 w-4" />
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+            <Wallet className="h-4 w-4" />
+          </div>
+          <div>
+            <h3 className="font-semibold text-foreground">Wallet Setup</h3>
+            <p className="text-xs text-muted-foreground">
+              Multi-chain receive addresses, balances, and Lightning
+            </p>
+          </div>
         </div>
-        <div>
-          <h3 className="font-semibold text-foreground">Wallet Setup</h3>
-          <p className="text-xs text-muted-foreground">
-            Multi-chain receive addresses, coin selection, and Lightning
-          </p>
-        </div>
+        <CurrencySwitcher compact />
       </div>
+
+      <Card className="overflow-hidden rounded-2xl border-border shadow-sm">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Total balance
+            </p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+              {balancesQuery.isLoading ? '…' : formatFiat(fiatSymbol, totalFiat)}
+              <span className="ml-2 text-sm font-medium text-muted-foreground">{currency}</span>
+            </p>
+            {!!balancesQuery.data?.partial_errors && (
+              <p className="mt-1 text-xs text-amber-700">
+                Some chains could not be priced right now
+              </p>
+            )}
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 gap-1.5"
+            disabled={balancesQuery.isFetching}
+            onClick={() => void balancesQuery.refetch()}
+          >
+            <RefreshCcw className={cn('h-3.5 w-3.5', balancesQuery.isFetching && 'animate-spin')} />
+            Refresh
+          </Button>
+        </CardContent>
+      </Card>
 
       <LightningWallet />
 
@@ -214,6 +306,7 @@ const ManageWallet = () => {
           const addresses = getAddresses(item.chainId)
           const hasAddress = addresses.length > 0
           const defaultAddr = addresses.find((a) => a.is_default === 'true') || addresses[0]
+          const chainTotal = chainFiatTotal.get(item.chainId) || 0
 
           return (
             <Card key={index} className="overflow-hidden rounded-2xl border-border shadow-sm">
@@ -245,6 +338,9 @@ const ManageWallet = () => {
                         <p className="mt-0.5 text-xs text-emerald-600">
                           {addresses.length} receive address{addresses.length > 1 ? 'es' : ''}
                           {defaultAddr ? ` · default ${OmitMiddleString(defaultAddr.address)}` : ''}
+                          {chainTotal > 0
+                            ? ` · ${formatFiat(fiatSymbol, String(chainTotal))}`
+                            : ''}
                         </p>
                       ) : (
                         <p className="mt-0.5 text-xs text-muted-foreground">No receive address</p>
@@ -270,11 +366,14 @@ const ManageWallet = () => {
                     <div className="flex flex-col gap-2">
                       {addresses.map((addr) => {
                         const isDefault = addr.is_default === 'true'
+                        const rows =
+                          balancesByAddress.get(`${item.chainId}:${addr.address}`) ?? []
                         return (
                           <div
                             key={addr.address_id || addr.address}
-                            className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5"
+                            className="rounded-xl border border-border px-3 py-2.5"
                           >
+                            <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <p className="truncate text-sm font-medium text-foreground">
@@ -328,6 +427,28 @@ const ManageWallet = () => {
                                 </>
                               )}
                             </div>
+                            </div>
+                            {rows.length > 0 ? (
+                              <div className="mt-2 flex flex-col gap-1 border-t border-border/70 pt-2">
+                                {rows.map((row) => (
+                                  <div
+                                    key={`${row.coin}-${row.address_id || row.address}`}
+                                    className="flex items-center justify-between gap-2 text-xs"
+                                  >
+                                    <span className="font-medium text-foreground">
+                                      {trimAmount(row.amount)} {row.coin}
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                      {formatFiat(fiatSymbol, row.fiat_balance)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : balancesQuery.isLoading || balancesQuery.isFetching ? (
+                              <p className="mt-2 text-[11px] text-muted-foreground">Loading balance…</p>
+                            ) : (
+                              <p className="mt-2 text-[11px] text-muted-foreground">No balance yet</p>
+                            )}
                           </div>
                         )
                       })}
@@ -338,15 +459,19 @@ const ManageWallet = () => {
                 <div className="divide-y divide-border">
                   {item.coins.map((coinItem, ci) => {
                     const enabled = isCoinEnabled(item.chainId, coinItem.name)
+                    const bal = balancesByChainCoin.get(
+                      `${item.chainId}:${String(coinItem.name).toUpperCase()}`
+                    )
+                    const hasBal = !!bal && (bal.amount > 0 || bal.fiat > 0)
                     return (
                       <div
                         key={ci}
                         className={cn(
-                          'flex items-center justify-between px-5 py-3 transition-colors',
+                          'flex items-center justify-between gap-3 px-5 py-3 transition-colors',
                           (!hasAddress || !enabled) && 'opacity-50'
                         )}
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-card">
                             <Image
                               src={coinItem.icon}
@@ -356,7 +481,7 @@ const ManageWallet = () => {
                               style={{ width: 'auto', height: 'auto' }}
                             />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-sm font-medium text-foreground">{coinItem.name}</p>
                             <p
                               className={cn(
@@ -372,11 +497,29 @@ const ManageWallet = () => {
                             </p>
                           </div>
                         </div>
-                        <Switch
-                          checked={enabled}
-                          disabled={!hasAddress || updateCoin.isPending}
-                          onCheckedChange={() => onChangeCoin(item.chainId, coinItem.name)}
-                        />
+                        <div className="flex shrink-0 items-center gap-3">
+                          {hasAddress && (
+                            <div className="min-w-[5.5rem] text-right">
+                              {balancesQuery.isLoading && !hasBal ? (
+                                <p className="text-xs text-muted-foreground">…</p>
+                              ) : (
+                                <>
+                                  <p className="text-sm font-semibold tabular-nums text-foreground">
+                                    {formatFiat(fiatSymbol, String(bal?.fiat ?? 0))}
+                                  </p>
+                                  <p className="text-[11px] tabular-nums text-muted-foreground">
+                                    {trimAmount(String(bal?.amount ?? 0))} {coinItem.name}
+                                  </p>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          <Switch
+                            checked={enabled}
+                            disabled={!hasAddress || updateCoin.isPending}
+                            onCheckedChange={() => onChangeCoin(item.chainId, coinItem.name)}
+                          />
+                        </div>
                       </div>
                     )
                   })}

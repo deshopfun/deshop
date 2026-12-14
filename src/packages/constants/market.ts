@@ -76,6 +76,11 @@ export const PROFILE_TAB_DATAS: TAB_DATA[] = [
     title: 'Followers',
     tabId: 'followers',
   },
+  {
+    id: 3,
+    title: 'Following',
+    tabId: 'following',
+  },
 ]
 
 export const PRODUCT_TAB_DATAS: TAB_DATA[] = [

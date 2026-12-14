@@ -37,6 +37,8 @@ export class Http {
   static product_update_list = this.httpPath + '/client/product-update-list'
   static outbound_click = this.httpPath + '/client/outbound-click'
   static advisor_chat = this.httpPath + '/client/advisor-chat'
+  static advisor_sessions = this.httpPath + '/client/user/advisor-sessions'
+  static advisor_session_messages = this.httpPath + '/client/user/advisor-session-messages'
 
   // AI (soft-fail; UI should tolerate available=false)
   static ai_compare_insight = this.httpPath + '/client/ai/compare-insight'
@@ -104,6 +106,7 @@ export class Http {
 
   // wallet
   static wallet = this.httpPath + '/client/wallet/wallet'
+  static wallet_balances = this.httpPath + '/client/wallet/balances'
   static wallet_address = this.httpPath + '/client/wallet/address'
   static wallet_lightning = this.httpPath + '/client/wallet/lightning'
   static wallet_lightning_enabled = this.httpPath + '/client/wallet/lightning-enabled'

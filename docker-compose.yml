@@ -1,6 +1,6 @@
 services:
   app:
-    image: viper00/deshop:0.0.1
+    image: viper00/deshop:0.0.6
     # build:
     #   context: .
     #   dockerfile: Dockerfile

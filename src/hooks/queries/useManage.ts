@@ -8,6 +8,7 @@ import type {
   ProductType,
   TransactionType,
   UserType,
+  WalletBalancesType,
   WalletLightningType,
   WalletType,
 } from '@/utils/types'
@@ -17,6 +18,7 @@ import { toUserMessage } from '@/utils/http/toUserMessage'
 export const manageKeys = {
   products: ['manage', 'products'] as const,
   wallets: ['manage', 'wallets'] as const,
+  walletBalances: (currency: string) => ['manage', 'wallet-balances', currency] as const,
   lightning: ['manage', 'lightning'] as const,
   orders: (kind: string) => ['manage', 'orders', kind] as const,
   addresses: (kind: string) => ['manage', 'addresses', kind] as const,
@@ -44,6 +46,33 @@ export function useManageWallets(enabled = true) {
       const response = (await axios.get(Http.wallet)) as ApiResponse<WalletType[]>
       if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load wallets'))
       return response.data ?? []
+    },
+  })
+}
+
+export function useWalletBalances(currency: string, enabled = true) {
+  const vs = String(currency || 'USD').trim().toUpperCase() || 'USD'
+  return useQuery({
+    queryKey: manageKeys.walletBalances(vs),
+    enabled: enabled && !!vs,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const response = (await axios.get(Http.wallet_balances, {
+        params: { currency: vs },
+      })) as ApiResponse<WalletBalancesType>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Failed to load wallet balances'))
+      }
+      return (
+        response.data ?? {
+          currency: vs,
+          currency_symbol: '$',
+          total_fiat: '0',
+          rows: [],
+          partial_errors: 0,
+        }
+      )
     },
   })
 }
@@ -181,7 +210,8 @@ export function useUpdateWalletCoin() {
       return response
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+      void queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'wallet-balances'] })
     },
   })
 }
@@ -199,6 +229,7 @@ export function useBindWalletAddress() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'wallet-balances'] })
     },
   })
 }
@@ -222,6 +253,7 @@ export function useCreateWalletAddress() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'wallet-balances'] })
     },
   })
 }
@@ -243,6 +275,7 @@ export function useUpdateWalletAddress() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'wallet-balances'] })
     },
   })
 }
@@ -261,6 +294,7 @@ export function useDeleteWalletAddress() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: manageKeys.wallets })
+      void queryClient.invalidateQueries({ queryKey: ['manage', 'wallet-balances'] })
     },
   })
 }

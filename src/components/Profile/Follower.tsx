@@ -2,64 +2,109 @@ import { ProfileType } from '@/utils/types'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import Link from 'next/link'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Users } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Loader2, UserMinus, Users } from 'lucide-react'
+import { useToggleFollow } from '@/hooks/queries/useFollow'
+import { useSnackPresistStore } from '@/lib'
+import { useShallow } from 'zustand/react/shallow'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 interface Props {
-  uuid?: string
-  followers?: ProfileType[]
+  title: string
+  emptyTitle: string
+  emptyHint: string
+  users?: ProfileType[]
+  /** Show unfollow on each row (own Following tab). */
+  canUnfollow?: boolean
 }
 
-const ProfileFollower = ({ followers }: Props) => {
+const ProfileFollower = ({ title, emptyTitle, emptyHint, users, canUnfollow }: Props) => {
+  const toggleFollow = useToggleFollow()
+  const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
+    useShallow((state) => ({
+      setSnackSeverity: state.setSnackSeverity,
+      setSnackMessage: state.setSnackMessage,
+      setSnackOpen: state.setSnackOpen,
+    }))
+  )
+
+  const onUnfollow = async (uuid: string) => {
+    if (!uuid || toggleFollow.isPending) return
+    try {
+      await toggleFollow.mutateAsync(uuid)
+    } catch (e) {
+      setSnackSeverity('error')
+      setSnackMessage(getErrorMessage(e, 'Something went wrong. Please try again.'))
+      setSnackOpen(true)
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          Followers
-        </h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {followers?.length
-            ? `${followers.length} follower${followers.length === 1 ? '' : 's'}`
-            : 'No followers yet'}
+          {users?.length
+            ? `${users.length} ${users.length === 1 ? 'person' : 'people'}`
+            : emptyTitle}
         </p>
       </div>
 
-      {followers && followers.length > 0 ? (
+      {users && users.length > 0 ? (
         <div className="overflow-hidden rounded-2xl border border-border bg-card">
           <div className="divide-y divide-border">
-            {followers.map((u) => (
-              <Link
+            {users.map((u) => (
+              <div
                 key={u.uuid}
-                href={`/profile/${u.username}`}
                 className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:px-5"
               >
-                <Avatar className="size-11 shrink-0 overflow-hidden border border-border">
-                  <AvatarImage
-                    src={GetAbosolutePathByRelative(u.avatar_url, 'avatar')}
-                    alt={u.username}
-                  />
-                  <AvatarFallback className="bg-muted text-sm font-medium">
-                    {(u.username || '?')[0]?.toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">{u.username}</p>
-                  {u.bio ? (
-                    <p className="truncate text-xs text-muted-foreground">{u.bio}</p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">View profile</p>
-                  )}
-                </div>
-              </Link>
+                <Link
+                  href={`/profile/${u.username}`}
+                  className="flex min-w-0 flex-1 items-center gap-3"
+                >
+                  <Avatar className="size-11 shrink-0 overflow-hidden border border-border">
+                    <AvatarImage
+                      src={GetAbosolutePathByRelative(u.avatar_url, 'avatar')}
+                      alt={u.username}
+                    />
+                    <AvatarFallback className="bg-muted text-sm font-medium">
+                      {(u.username || '?')[0]?.toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">{u.username}</p>
+                    {u.bio ? (
+                      <p className="truncate text-xs text-muted-foreground">{u.bio}</p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">View profile</p>
+                    )}
+                  </div>
+                </Link>
+                {canUnfollow && u.uuid ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 gap-1.5"
+                    disabled={toggleFollow.isPending && toggleFollow.variables === u.uuid}
+                    onClick={() => void onUnfollow(u.uuid)}
+                  >
+                    {toggleFollow.isPending && toggleFollow.variables === u.uuid ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <UserMinus className="h-3.5 w-3.5" />
+                    )}
+                    Unfollow
+                  </Button>
+                ) : null}
+              </div>
             ))}
           </div>
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-border bg-muted/20 px-6 py-14 text-center">
           <Users className="mx-auto h-8 w-8 text-muted-foreground/50" />
-          <p className="mt-3 text-sm font-medium text-foreground">No followers yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            People who follow this profile will appear here.
-          </p>
+          <p className="mt-3 text-sm font-medium text-foreground">{emptyTitle}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{emptyHint}</p>
         </div>
       )}
     </div>

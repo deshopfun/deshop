@@ -35,7 +35,7 @@ import WhoToFollow from './WhoToFollow'
 import { useShallow } from 'zustand/react/shallow'
 import { SOCIALS, ResolvedSocial, resolveSocial, pickSocials } from '@/utils/social'
 import ShareProfileDialog from '../Dialog/Shareprofiledialog'
-import { useToggleFollow } from '@/hooks/queries/useFollow'
+import { useRecommendToFollow, useToggleFollow } from '@/hooks/queries/useFollow'
 import { goLogin } from '@/utils/authRoute'
 
 const chipClass =
@@ -287,9 +287,12 @@ const ProfileDetails = () => {
     uuid && user?.followers?.some((f) => f.uuid === uuid)
   )
   const toggleFollow = useToggleFollow()
+  const recommendQuery = useRecommendToFollow(5, isLogin)
   const wallets = user?.wallets ?? []
   const canTip = !isOwnProfile && wallets.length > 0
-  const showSidebar = isLogin
+  // Only reserve the side column when there are (or may soon be) suggestions.
+  const showSidebar =
+    isLogin && (recommendQuery.isLoading || (recommendQuery.data?.length ?? 0) > 0)
 
   if (loading) {
     return (
@@ -421,7 +424,11 @@ const ProfileDetails = () => {
                   label="Followers"
                   onClick={() => handleTabChange('followers')}
                 />
-                <StatCell value={user?.followings?.length || 0} label="Following" />
+                <StatCell
+                  value={user?.followings?.length || 0}
+                  label="Following"
+                  onClick={() => handleTabChange('following')}
+                />
                 <StatCell
                   value={user?.stats?.product_count ?? user?.products?.length ?? 0}
                   label="Products"
@@ -458,7 +465,22 @@ const ProfileDetails = () => {
             </TabsContent>
 
             <TabsContent value="followers" className="mt-0">
-              <ProfileFollower uuid={user?.profile?.uuid} followers={user?.followers} />
+              <ProfileFollower
+                title="Followers"
+                emptyTitle="No followers yet"
+                emptyHint="People who follow this profile will appear here."
+                users={user?.followers}
+              />
+            </TabsContent>
+
+            <TabsContent value="following" className="mt-0">
+              <ProfileFollower
+                title="Following"
+                emptyTitle="Not following anyone yet"
+                emptyHint="Accounts this profile follows will appear here."
+                users={user?.followings}
+                canUnfollow={isOwnProfile}
+              />
             </TabsContent>
           </Tabs>
         </div>

@@ -358,6 +358,27 @@ export interface WalletType {
   addresses?: WalletAddressType[]
 }
 
+export interface WalletBalanceRowType {
+  chain_id: number
+  chain_name: string
+  address_id: number
+  address: string
+  label: string
+  coin: string
+  amount: string
+  fiat_balance: string
+  price: string
+  error?: string
+}
+
+export interface WalletBalancesType {
+  currency: string
+  currency_symbol: string
+  total_fiat: string
+  rows: WalletBalanceRowType[]
+  partial_errors: number
+}
+
 export interface TransactionType {
   select: string
   transaction_id: number

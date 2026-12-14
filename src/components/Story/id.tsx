@@ -108,6 +108,10 @@ const StoryDetails = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storyQuery.isError, loadState])
 
+  // Must stay above the loading / error returns. Calling this only after
+  // the story arrives changes the hook count and React throws error #310.
+  const toggleCollect = useToggleCollect()
+
   const onRetry = () => {
     void storyQuery.refetch()
   }
@@ -197,8 +201,6 @@ const StoryDetails = () => {
       /* user cancelled native share */
     }
   }
-
-  const toggleCollect = useToggleCollect()
 
   const onBookmark = async () => {
     if (!isLogin || !uuid) {
