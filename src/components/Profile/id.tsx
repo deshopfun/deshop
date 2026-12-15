@@ -1,5 +1,6 @@
 import { useSnackPresistStore, useUserPresistStore } from '@/lib'
 import { useRouter } from 'next/router'
+import Link from 'next/link'
 import { PROFILE_TAB_DATAS } from '@/packages/constants'
 import { useEffect, useState } from 'react'
 import { useProfileByUsername } from '@/hooks/queries/useProfile'
@@ -10,6 +11,7 @@ import TipDialog from '@/components/Dialog/TipDialog'
 import ProfileReply from './Reply'
 import ProfileFollower from './Follower'
 
+import { AccountBadge, isSpecialAccount } from '@/components/AccountBadge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -37,6 +39,7 @@ import { SOCIALS, ResolvedSocial, resolveSocial, pickSocials } from '@/utils/soc
 import ShareProfileDialog from '../Dialog/Shareprofiledialog'
 import { useRecommendToFollow, useToggleFollow } from '@/hooks/queries/useFollow'
 import { goLogin } from '@/utils/authRoute'
+import { toPlainSnippet } from '@/utils/storyTime'
 
 const chipClass =
   'inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-3 text-sm text-muted-foreground transition-colors hover:border-sky-500/40 hover:text-sky-500'
@@ -265,6 +268,17 @@ const ProfileDetails = () => {
     }
   }, [tab])
 
+  useEffect(() => {
+    if (loading || !user) return
+    const hash = typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '') : ''
+    if (!hash.startsWith('collection-')) return
+    setActiveTab('products')
+    const t = window.setTimeout(() => {
+      document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 80)
+    return () => window.clearTimeout(t)
+  }, [loading, user, id])
+
   const handleTabChange = (value: string) => {
     router.replace({
       pathname: router.pathname,
@@ -293,6 +307,7 @@ const ProfileDetails = () => {
   // Only reserve the side column when there are (or may soon be) suggestions.
   const showSidebar =
     isLogin && (recommendQuery.isLoading || (recommendQuery.data?.length ?? 0) > 0)
+  const bioPlain = toPlainSnippet(user?.profile?.bio)
 
   if (loading) {
     return (
@@ -335,15 +350,18 @@ const ProfileDetails = () => {
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 pb-1">
-                    <h1 className="truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                      {user?.profile?.username || '—'}
-                    </h1>
-                    {user?.profile?.email && (
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <h1 className="truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                        {user?.profile?.username || '—'}
+                      </h1>
+                      <AccountBadge type={user?.profile?.account_type} />
+                    </div>
+                    {user?.profile?.email && !isSpecialAccount(user?.profile?.account_type) ? (
                       <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
                         <Mail className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{user.profile.email}</span>
                       </p>
-                    )}
+                    ) : null}
                   </div>
                 </div>
 
@@ -410,11 +428,11 @@ const ProfileDetails = () => {
                 </div>
               </div>
 
-              {user?.profile?.bio && (
+              {bioPlain ? (
                 <p className="mt-5 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                  {user.profile.bio}
+                  {bioPlain}
                 </p>
-              )}
+              ) : null}
 
               <SocialLinks profile={user?.profile} onCopy={onCopyText} />
 
@@ -457,7 +475,12 @@ const ProfileDetails = () => {
             </TabsList>
 
             <TabsContent value="products" className="mt-0">
-              <ProfileProduct uuid={user?.profile?.uuid} products={user?.products} />
+              <ProfileProduct
+                uuid={user?.profile?.uuid}
+                username={user?.profile?.username}
+                products={user?.products}
+                collections={user?.collections}
+              />
             </TabsContent>
 
             <TabsContent value="replies" className="mt-0">
@@ -473,7 +496,17 @@ const ProfileDetails = () => {
               />
             </TabsContent>
 
-            <TabsContent value="following" className="mt-0">
+            <TabsContent value="following" className="mt-0 space-y-3">
+              {isOwnProfile ? (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-sky-500/20 bg-sky-500/5 px-3.5 py-3">
+                  <p className="text-sm text-muted-foreground">
+                    See new listings from people you follow.
+                  </p>
+                  <Button asChild size="sm" variant="outline" className="h-8 shrink-0 rounded-lg">
+                    <Link href="/following">Open feed</Link>
+                  </Button>
+                </div>
+              ) : null}
               <ProfileFollower
                 title="Following"
                 emptyTitle="Not following anyone yet"
@@ -514,7 +547,7 @@ const ProfileDetails = () => {
         onOpenChange={setOpenShareDialog}
         username={user?.profile?.username}
         avatarUrl={user?.profile?.avatar_url}
-        bio={user?.profile?.bio}
+        bio={bioPlain}
         followers={user?.followers?.length ?? 0}
         followings={user?.followings?.length ?? 0}
         products={user?.products?.length ?? 0}

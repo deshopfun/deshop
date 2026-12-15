@@ -16,3 +16,13 @@ export function stripHtml(html: string) {
     .replace(/\s+/g, ' ')
     .trim()
 }
+
+/** Card/list snippet: strip HTML + light Markdown markers. */
+export function toPlainSnippet(raw?: string | null) {
+  return stripHtml(raw || '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/[`*_~>#]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}

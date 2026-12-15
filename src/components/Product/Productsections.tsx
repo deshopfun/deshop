@@ -12,12 +12,14 @@ import ProductPromoteCta from './ProductPromoteCta'
 const Shell = ({
   id,
   title,
+  subtitle,
   editTarget,
   editLabel,
   children,
 }: {
   id: string
   title: string
+  subtitle?: string
   editTarget?: OwnerEditTarget
   editLabel?: string
   children: ReactNode
@@ -26,8 +28,13 @@ const Shell = ({
     id={id}
     className="scroll-mt-32 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7"
   >
-    <div className="mb-5 flex items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
+    <div className="mb-5 flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
+        {subtitle ? (
+          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+        ) : null}
+      </div>
       {editTarget ? <SectionEditButton target={editTarget} label={editLabel} /> : null}
     </div>
     {children}
@@ -137,42 +144,63 @@ export const PlansSection = ({
   onOpen: (src: string) => void
 }) => {
   const src = image ? GetAbosolutePathByRelative(image) : ''
+  const hasOutbound = Boolean(website || productWebsite)
   return (
-    <Shell id="plans" title="Plans & Pricing" editTarget="plans">
+    <Shell
+      id="plans"
+      title="Plans & Pricing"
+      subtitle="Pricing snapshot from the seller — tap the image to enlarge"
+      editTarget="plans"
+    >
       {!image ? (
         <EmptyOwnerHint>No plan image yet. Click Edit to upload pricing visuals.</EmptyOwnerHint>
       ) : (
-        <>
-          <button
-            type="button"
-            onClick={() => onOpen(src)}
-            className="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl border border-border bg-muted"
-          >
-            <RemoteImage
-              src={src}
-              alt="Plans and pricing"
-              width={1200}
-              height={675}
-              className="h-auto w-full object-contain"
-              sizes="(max-width: 768px) 100vw, 720px"
-            />
-            <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100">
-              <ZoomIn className="h-3.5 w-3.5" /> Click to enlarge
-            </span>
-          </button>
-          {(website || productWebsite) && (
-            <ProductPromoteCta
-              className="mt-4"
-              productId={productId}
-              website={productWebsite}
-              pricingUrl={website}
-              pricingCaption={caption}
-            />
-          )}
-          {!website && !productWebsite && caption ? (
-            <p className="mt-3 text-center text-xs text-muted-foreground">{caption}</p>
-          ) : null}
-        </>
+        <div className="grid items-start gap-5 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <button
+              type="button"
+              onClick={() => onOpen(src)}
+              className="group relative mx-auto flex max-h-[min(22rem,48vh)] w-full max-w-xl cursor-zoom-in items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/30 p-3 sm:p-4"
+            >
+              <RemoteImage
+                src={src}
+                alt="Plans and pricing"
+                width={960}
+                height={540}
+                className="max-h-[min(20rem,44vh)] w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                sizes="(max-width: 1024px) 90vw, 480px"
+              />
+              <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white opacity-90 shadow-sm backdrop-blur-sm transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                <ZoomIn className="h-3.5 w-3.5" /> Enlarge
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-3 lg:col-span-5 lg:pt-1">
+            {caption ? (
+              <div className="rounded-xl border border-border bg-muted/30 px-3.5 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Snapshot note
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-foreground">{caption}</p>
+              </div>
+            ) : (
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Confirm live pricing and plan limits on the official page before you buy or
+                integrate.
+              </p>
+            )}
+
+            {hasOutbound ? (
+              <ProductPromoteCta
+                productId={productId}
+                website={productWebsite}
+                pricingUrl={website}
+                pricingCaption={caption}
+              />
+            ) : null}
+          </div>
+        </div>
       )}
     </Shell>
   )

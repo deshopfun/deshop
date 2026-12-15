@@ -23,8 +23,9 @@ export default function PromoteListingGuide({ productType }: Props) {
         <div>
           <p className="text-sm font-semibold text-foreground">Featured listing checklist</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Help buyers compare tools. Turn on Promote, fill pricing + official links, then publish a
-            Story for SEO. Verify every fee against the live official page.
+            Help buyers compare tools. Enable Featured on the listing, fill pricing + official links,
+            then publish a Story for SEO. Verify every fee against the live official page. (Paid
+            Explore boosts are separate — Manage → Promote.)
           </p>
         </div>
       </div>

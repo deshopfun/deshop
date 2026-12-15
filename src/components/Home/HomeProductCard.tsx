@@ -3,18 +3,11 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { GetAbosolutePathByRelative } from '@/utils/image'
-import { stripHtml } from '@/utils/storyTime'
+import { toPlainSnippet } from '@/utils/storyTime'
 import type { ProductType } from '@/utils/types'
 import { Sparkles } from 'lucide-react'
 import DisplayMoney from '@/components/Currency/DisplayMoney'
-
-const toPlainSnippet = (raw: string) =>
-  stripHtml(raw || '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/[`*_~>#]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+import ProductBoostBadge from '@/components/Product/ProductBoostBadge'
 
 type HomeProductCardProps = {
   product: ProductType
@@ -53,7 +46,14 @@ const HomeProductCard = ({ product, priority = false }: HomeProductCardProps) =>
               <Sparkles className="h-3 w-3" />
               Featured
             </Badge>
-          ) : null}
+          ) : (
+            <ProductBoostBadge
+              boostWeight={product.boost_weight}
+              boostKind={product.boost_kind}
+              boostEndsAt={product.boost_ends_at}
+              showCountdown
+            />
+          )}
         </div>
 
         <CardContent className="flex flex-col gap-1.5 p-3">
@@ -65,7 +65,11 @@ const HomeProductCard = ({ product, priority = false }: HomeProductCardProps) =>
             <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{snippet}</p>
           ) : null}
 
-          {variant ? (
+          {isFeatured ? (
+            <p className="mt-auto pt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+              Compare plans · open listing
+            </p>
+          ) : variant ? (
             <div className="mt-auto flex items-end justify-between gap-2 pt-1">
               <div>
                 {variant.option ? (

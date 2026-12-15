@@ -8,6 +8,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useRecommendToFollow, useToggleFollow } from '@/hooks/queries/useFollow'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 import ContactSellerButton from '@/components/Chat/ContactSellerButton'
+import { toPlainSnippet } from '@/utils/storyTime'
 
 const SKELETON_ROWS = 3
 
@@ -93,6 +94,7 @@ const WhoToFollow = () => {
             ))
           : users.map((u, idx) => {
               const isFollowing = followingUuids.has(u.uuid)
+              const bio = toPlainSnippet(u.bio)
               return (
                 <div
                   key={u.uuid}
@@ -117,8 +119,8 @@ const WhoToFollow = () => {
                       <p className="truncate text-sm font-medium text-foreground group-hover:text-sky-500">
                         {u.username}
                       </p>
-                      {u.bio ? (
-                        <p className="truncate text-xs text-muted-foreground">{u.bio}</p>
+                      {bio ? (
+                        <p className="truncate text-xs text-muted-foreground">{bio}</p>
                       ) : null}
                     </div>
                   </Link>

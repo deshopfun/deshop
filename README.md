@@ -25,7 +25,7 @@ Live demo: **[deshop.space](https://deshop.space)**
 
 - 🔗 **Multi-chain wallet connection** — One-click wallet connection for EVM chains (MetaMask, OKX Wallet, etc.) via [Reown AppKit](https://reown.com/appkit) (formerly WalletConnect) + [wagmi](https://wagmi.sh/) / [viem](https://viem.sh/)
 - 🌐 **Multi-chain payments & explorers** — Checkout and order flows support addresses / QR across EVM, Solana, TON, Bitcoin, Tron, XRP, and more; EVM transfers use AppKit + wagmi
-- 📡 **Real-time market data** — Built-in WebSocket connection for live price feeds and order status updates
+- 📡 **Live order & chat updates** — Payment pages poll order status; chat uses WebSocket. Crypto prices refresh via HTTP (not a market-data WebSocket)
 - 🎨 **Modern UI** — Tailwind CSS 4 + shadcn/ui + Radix UI, complemented by `lucide-react` icons and `swiper` carousels
 - 🗂️ **Lightweight state management** — [Zustand](https://zustand-demo.pmnd.rs/) for global state, [TanStack Query](https://tanstack.com/query) for async data fetching and caching
 - 🌍 **Localization-ready** — Ships with `country-flag-icons` for easy multi-region/multi-language expansion

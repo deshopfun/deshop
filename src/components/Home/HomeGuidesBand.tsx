@@ -41,6 +41,12 @@ const HomeGuidesBand = () => {
             >
               Payments compare
             </Link>
+            <Link
+              href="/compare/open-source"
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white/70 px-5 text-sm font-semibold text-slate-800 transition hover:bg-white"
+            >
+              Open Source pricing
+            </Link>
           </div>
         </div>
       </div>

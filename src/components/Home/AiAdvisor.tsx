@@ -429,8 +429,16 @@ function AdvisorTurnBubble({ turn }: { turn: ChatTurn }) {
 
 function AdvisorExtras({ data }: { data?: AdvisorChatResult }) {
   if (!data) return null
+  const mode = (data.mode || '').toLowerCase()
   return (
     <>
+      {mode && mode !== 'llm' ? (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {mode === 'grounded' || mode === 'keyword'
+            ? 'Catalog-matched suggestions (LLM optional / not configured).'
+            : `Advisor mode: ${data.mode}`}
+        </p>
+      ) : null}
       {data.recommendations?.length ? (
         <div className="mt-3 space-y-2 border-t border-border/50 pt-3">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">

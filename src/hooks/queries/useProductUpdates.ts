@@ -17,6 +17,9 @@ export type ProductUpdateItem = {
   body_html: string
   source_url: string
   published_at: number
+  boost_weight?: number
+  boost_ends_at?: number
+  boost_kind?: string
 }
 
 export function useProductUpdateList(limit = 12, productId?: number) {
@@ -67,10 +70,21 @@ export function recordOutboundClick(payload: {
   kind: 'pricing' | 'website' | 'other'
   url: string
   referer?: string
+  ref?: string
 }) {
+  // Lazy import avoids circular deps with pages that also use updates hooks.
+  let ref = payload.ref
+  if (!ref && typeof window !== 'undefined') {
+    try {
+      ref = sessionStorage.getItem('deshop_ref') || undefined
+    } catch {
+      ref = undefined
+    }
+  }
   return axios
     .post(Http.outbound_click, {
       ...payload,
+      ref: ref || undefined,
       referer:
         payload.referer ||
         (typeof window !== 'undefined' ? window.location.href : ''),

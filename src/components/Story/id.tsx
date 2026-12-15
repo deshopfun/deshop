@@ -19,7 +19,7 @@ import { useSnackPresistStore, useUserPresistStore } from '@/lib'
 import { useShallow } from 'zustand/react/shallow'
 import ImageLightbox from '../Image/ImageLightbox'
 import { useStoryBySlug } from '@/hooks/queries/useStories'
-import { stripHtml, toStoryDate } from '@/utils/storyTime'
+import { stripHtml, toPlainSnippet, toStoryDate } from '@/utils/storyTime'
 import { cn } from '@/lib/utils'
 import { goLogin } from '@/utils/authRoute'
 import { COLLECT_TYPE } from '@/packages/constants'
@@ -229,10 +229,32 @@ const StoryDetails = () => {
     setLightboxOpen(true)
   }
 
+  const isFeatured = story.stats?.is_promote === 'true'
+
   return (
     <>
-      <article className="mx-auto w-full max-w-3xl">
-        <div className="mb-6 sm:mb-8">
+      <div className="relative -mx-3 -mt-4 min-h-[40vh] overflow-hidden border-b border-border bg-[radial-gradient(ellipse_at_top,rgba(14,165,233,0.12),transparent_55%),linear-gradient(180deg,hsl(var(--card)),hsl(var(--background)))] sm:-mx-4 sm:-mt-5 lg:-mx-6 lg:-mt-6">
+        {coverSrc ? (
+          <button
+            type="button"
+            className="absolute inset-0 block w-full focus-visible:outline-none"
+            onClick={() => openLightbox([coverSrc])}
+            aria-label="Open cover image"
+          >
+            <RemoteImage
+              src={coverSrc}
+              alt=""
+              aria-hidden
+              fill
+              sizes="100vw"
+              className="object-cover opacity-35 blur-2xl"
+              priority
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-background/55 to-background" />
+          </button>
+        ) : null}
+
+        <div className="relative mx-auto w-full max-w-3xl px-4 pb-10 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
           <button
             type="button"
             onClick={() => {
@@ -246,96 +268,110 @@ const StoryDetails = () => {
               }
               void router.push('/')
             }}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
             {hasProduct ? 'Back to product' : 'Back'}
           </button>
-        </div>
 
-        <header className="space-y-5 sm:space-y-6">
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+          <header className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {isFeatured ? (
+                <Badge className="rounded-full bg-amber-500/15 text-amber-700 hover:bg-amber-500/15">
+                  Featured guide
+                </Badge>
+              ) : null}
               {tags.slice(0, 4).map((tag) => (
                 <Badge key={tag} variant="secondary" className="rounded-full px-3 py-1 font-normal">
                   {tag}
                 </Badge>
               ))}
             </div>
-          )}
 
-          <div className="space-y-3">
-            <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight leading-[1.15] text-foreground">
-              {story.title}
-            </h1>
-            {story.sub_title && (
-              <p className="text-lg sm:text-xl leading-relaxed text-muted-foreground">
-                {story.sub_title}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-y border-border py-4">
-            <button
-              type="button"
-              className="flex min-w-0 items-center gap-3 text-left group"
-              onClick={() => void router.push(`/profile/${story.username}`)}
-            >
-              <Avatar className="size-11 shrink-0 overflow-hidden border border-border">
-                {avatarSrc ? <AvatarImage src={avatarSrc} alt={story.username || 'Author'} /> : null}
-                <AvatarFallback className="bg-muted text-sm font-medium">
-                  {(story.username || 'D')[0]?.toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground group-hover:text-sky-500 transition-colors">
-                  {story.username || 'DESHOP'}
+            <div className="space-y-3">
+              <h1 className="text-3xl font-bold leading-[1.12] tracking-tight text-foreground sm:text-4xl lg:text-[2.85rem]">
+                {story.title}
+              </h1>
+              {story.sub_title ? (
+                <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
+                  {story.sub_title}
                 </p>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  {createdAt && (
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      <time dateTime={createdAt.toISOString()}>{formatStoryDate(createdAt)}</time>
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1">
-                    <Clock3 className="h-3.5 w-3.5" />
-                    {minutes} min read
-                  </span>
-                </div>
-              </div>
-            </button>
-
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                onClick={onBookmark}
-              >
-                <Bookmark className="h-4 w-4" />
-                Save
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                onClick={onShare}
-              >
-                <Share2 className="h-4 w-4" />
-                Share
-              </Button>
+              ) : null}
             </div>
-          </div>
-        </header>
 
-        {coverSrc && (
-          <figure className="mt-8 sm:mt-10">
+            <div className="flex flex-col gap-4 border-t border-border/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <button
+                type="button"
+                className="group flex min-w-0 items-center gap-3 text-left"
+                onClick={() => void router.push(`/profile/${story.username}`)}
+              >
+                <Avatar className="size-11 shrink-0 overflow-hidden border border-border shadow-sm">
+                  {avatarSrc ? (
+                    <AvatarImage src={avatarSrc} alt={story.username || 'Author'} />
+                  ) : null}
+                  <AvatarFallback className="bg-muted text-sm font-medium">
+                    {(story.username || 'D')[0]?.toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-sky-500">
+                    {story.username || 'DESHOP'}
+                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    {createdAt ? (
+                      <span className="inline-flex items-center gap-1">
+                        <CalendarDays className="h-3.5 w-3.5" />
+                        <time dateTime={createdAt.toISOString()}>
+                          {formatStoryDate(createdAt)}
+                        </time>
+                      </span>
+                    ) : null}
+                    <span className="inline-flex items-center gap-1">
+                      <Clock3 className="h-3.5 w-3.5" />
+                      {minutes} min read
+                    </span>
+                    {updatedAt &&
+                    createdAt &&
+                    updatedAt.getTime() - createdAt.getTime() > 60_000 ? (
+                      <span>Updated {formatStoryDate(updatedAt)}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-1.5 rounded-xl bg-background/70"
+                  onClick={onBookmark}
+                >
+                  <Bookmark className="h-4 w-4" />
+                  Save
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-1.5 rounded-xl bg-background/70"
+                  onClick={onShare}
+                >
+                  <Share2 className="h-4 w-4" />
+                  Share
+                </Button>
+              </div>
+            </div>
+          </header>
+        </div>
+      </div>
+
+      <article className="mx-auto w-full max-w-3xl">
+        {coverSrc ? (
+          <figure className="-mt-6 sm:-mt-8">
             <button
               type="button"
-              className="relative block w-full overflow-hidden rounded-2xl border border-border bg-muted aspect-[2/1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              className="relative block aspect-[2/1] w-full overflow-hidden rounded-2xl border border-border bg-muted shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
               onClick={() => openLightbox([coverSrc])}
               aria-label="Open cover image"
             >
@@ -348,16 +384,16 @@ const StoryDetails = () => {
                 priority
               />
             </button>
-            {story.cover_image_caption?.trim() && (
-              <figcaption className="mt-3 text-center text-sm text-muted-foreground leading-relaxed">
+            {story.cover_image_caption?.trim() ? (
+              <figcaption className="mt-3 text-center text-sm leading-relaxed text-muted-foreground">
                 {story.cover_image_caption}
               </figcaption>
-            )}
+            ) : null}
           </figure>
-        )}
+        ) : null}
 
         {sectionNav.length > 1 ? (
-          <nav className="sticky top-0 z-20 -mx-4 mt-8 border-b border-border bg-background/90 px-4 py-2.5 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-3">
+          <nav className="sticky top-0 z-20 mt-8 border-b border-border bg-background/90 py-2.5 backdrop-blur sm:rounded-xl sm:border sm:px-3">
             <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {sectionNav.map((item) => (
                 <button
@@ -453,9 +489,12 @@ const StoryDetails = () => {
               >
                 {story.username || 'DESHOP'}
               </button>
-              {story.user_bio && (
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{story.user_bio}</p>
-              )}
+              {(() => {
+                const bio = toPlainSnippet(story.user_bio)
+                return bio ? (
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{bio}</p>
+                ) : null
+              })()}
               <Button
                 variant="outline"
                 size="sm"

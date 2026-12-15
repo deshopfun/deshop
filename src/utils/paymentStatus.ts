@@ -3,7 +3,10 @@ export const CONFIRMING_TX_STATUS = 'pending blockchain'
 export const SUCCESS_TX_STATUS = 'success'
 export const FAILED_TX_STATUSES = new Set(['failure', 'error'])
 export const VOIDED_STATUSES = ['voided']
-export const REFUNDED_STATUSES = ['refunded', 'partially_refunded']
+/** Fully refunded — treat as closed for checkout / completion UX. */
+export const REFUNDED_STATUSES = ['refunded']
+/** Partial refund — order stays open for further settlement or completion. */
+export const PARTIAL_REFUND_STATUSES = ['partially_refunded']
 export const FAILED_STEP = -1
 export const POLL_INTERVAL_MS = 10000
 
@@ -18,4 +21,8 @@ export function statusToStep(status: string | undefined): number {
 
 export function isTerminalStep(step: number) {
   return step === 3 || step === FAILED_STEP
+}
+
+export function isPartialRefundStatus(status: string | undefined): boolean {
+  return !!status && PARTIAL_REFUND_STATUSES.includes(status)
 }

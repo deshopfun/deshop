@@ -19,9 +19,11 @@ import { CartSkuInfo } from '@/utils/types'
 import { cn } from '@/lib/utils'
 import { fetchCartSkus } from '@/hooks/queries/useCartSkus'
 import { useCreateOrder } from '@/hooks/queries/useOrder'
+import { usePreviewCoupon } from '@/hooks/queries/usePromote'
 import { getSiteOrigin } from '@/utils/seo'
 import OrderFlowStepper from '@/components/Order/OrderFlowStepper'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
+import Decimal from 'decimal.js'
 
 interface MergedLine extends CartLineType {
   sku?: CartSkuInfo
@@ -38,7 +40,14 @@ const CheckoutDetails = () => {
   const [error, setError] = useState(false)
   const [sweepEnabled, setSweepEnabled] = useState<boolean | null>(null)
   const [sweepMessage, setSweepMessage] = useState('')
+  const [couponInput, setCouponInput] = useState('')
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string
+    discount: string
+  } | null>(null)
+  const [couponHint, setCouponHint] = useState('')
   const createOrder = useCreateOrder()
+  const previewCoupon = usePreviewCoupon()
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore((s) => s)
   const { getIsLogin } = useUserPresistStore((s) => s)
@@ -97,6 +106,9 @@ const CheckoutDetails = () => {
       }))
   )
   const { subtotal: subTotal, tax, tip, discount, total } = amounts
+  const couponExtra = appliedCoupon ? new Decimal(appliedCoupon.discount || 0) : new Decimal(0)
+  const displayDiscount = discount.plus(couponExtra)
+  const displayTotal = Decimal.max(total.minus(couponExtra), 0)
 
   const hasBlockingIssues = lines.some((l) => l.isUnavailable || l.exceedsStock)
   // Digital-only marketplace — treat all checkouts as virtual.
@@ -156,10 +168,22 @@ const CheckoutDetails = () => {
         quantity: l.quantity,
       }))
 
+      const referral =
+        typeof window !== 'undefined'
+          ? (() => {
+              try {
+                return sessionStorage.getItem('deshop_ref') || undefined
+              } catch {
+                return undefined
+              }
+            })()
+          : undefined
       const data = await createOrder.mutateAsync({
         seller_uuid: id,
         items,
         landing_site: getSiteOrigin(),
+        referral_code: referral,
+        coupon_code: appliedCoupon?.code || couponInput.trim() || undefined,
       })
       setCart(getCart().filter((c) => c.uuid !== id))
       void router.push(`/payment/${data.order_id}`)
@@ -382,10 +406,13 @@ const CheckoutDetails = () => {
                 </div>
               )}
 
-              {discount.gt(0) && (
+              {displayDiscount.gt(0) && (
                 <div className="flex justify-between text-sm text-emerald-600">
-                  <span>Discount</span>
-                  <span className="tabular-nums">−{fmt(discount.toString())}</span>
+                  <span>
+                    Discount
+                    {appliedCoupon?.code ? ` · ${appliedCoupon.code}` : ''}
+                  </span>
+                  <span className="tabular-nums">−{fmt(displayDiscount.toString())}</span>
                 </div>
               )}
 
@@ -394,8 +421,76 @@ const CheckoutDetails = () => {
               <div className="flex justify-between items-baseline">
                 <span className="font-semibold">Total</span>
                 <span className="text-xl font-bold tracking-tight tabular-nums text-sky-600">
-                  {fmt(total.toString())}
+                  {fmt(displayTotal.toString())}
                 </span>
+              </div>
+
+              <div className="rounded-xl border border-border bg-muted/30 p-3">
+                <p className="text-xs font-medium text-foreground">Coupon code</p>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    className="h-9 flex-1 rounded-lg border border-input bg-background px-3 text-sm uppercase tracking-wide"
+                    placeholder="SAVE10"
+                    value={couponInput}
+                    onChange={(e) => {
+                      setCouponInput(e.target.value.toUpperCase())
+                      setCouponHint('')
+                      if (appliedCoupon) setAppliedCoupon(null)
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9 shrink-0 rounded-lg"
+                    disabled={previewCoupon.isPending || !couponInput.trim()}
+                    onClick={async () => {
+                      try {
+                        const productIds = [
+                          ...new Set(
+                            lines
+                              .filter((l) => l.sku && !l.isUnavailable)
+                              .map((l) => l.productId)
+                          ),
+                        ].join(',')
+                        const res = await previewCoupon.mutateAsync({
+                          seller_uuid: id,
+                          code: couponInput.trim(),
+                          subtotal: subTotal.toString(),
+                          product_ids: productIds,
+                        })
+                        if (!res.valid) {
+                          setAppliedCoupon(null)
+                          setCouponHint(res.message || 'Invalid coupon')
+                          return
+                        }
+                        setAppliedCoupon({
+                          code: res.code,
+                          discount: res.discount_applied || '0',
+                        })
+                        setCouponHint(res.message || 'Coupon applied')
+                      } catch (e) {
+                        setAppliedCoupon(null)
+                        setCouponHint(getErrorMessage(e, 'Could not validate coupon'))
+                      }
+                    }}
+                  >
+                    {previewCoupon.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      'Apply'
+                    )}
+                  </Button>
+                </div>
+                {couponHint ? (
+                  <p
+                    className={cn(
+                      'mt-2 text-xs',
+                      appliedCoupon ? 'text-emerald-600' : 'text-muted-foreground'
+                    )}
+                  >
+                    {couponHint}
+                  </p>
+                ) : null}
               </div>
 
               {isVirtualOrder && (
@@ -411,9 +506,18 @@ const CheckoutDetails = () => {
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
                 <AlertTitle>Payment monitoring unavailable</AlertTitle>
-                <AlertDescription>
-                  {sweepMessage ||
-                    'Block scanning is not enabled. Incoming on-chain payments cannot be detected, so orders cannot be created until monitoring is turned on.'}
+                <AlertDescription className="space-y-2">
+                  <p>
+                    {sweepMessage ||
+                      'Block scanning is not enabled. Incoming on-chain payments cannot be detected, so checkout is blocked until monitoring is on.'}
+                  </p>
+                  <p className="text-xs">
+                    Ask the seller to confirm their wallets are monitored, try again later, or open{' '}
+                    <Link href="/support" className="underline underline-offset-2">
+                      Support
+                    </Link>
+                    . Lightning checkout also needs monitoring for other chains on the seller’s store.
+                  </p>
                 </AlertDescription>
               </Alert>
             )}

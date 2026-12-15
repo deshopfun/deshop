@@ -6,7 +6,7 @@ import { useProductCompare } from '@/hooks/queries/useProductCompare'
 import { useAICompareInsight } from '@/hooks/queries/useAI'
 import { Button } from '@/components/ui/button'
 import { recordOutboundClick } from '@/hooks/queries/useProductUpdates'
-import { stripHtml } from '@/utils/storyTime'
+import { toPlainSnippet } from '@/utils/storyTime'
 import { cn } from '@/lib/utils'
 
 function specValue(
@@ -135,7 +135,7 @@ const PaymentsCompare = () => {
                       {p.vendor || p.title}
                     </Link>
                     <p className="mt-1 line-clamp-2 text-xs font-normal text-muted-foreground">
-                      {stripHtml(p.body_html).slice(0, 90) || p.title}
+                      {toPlainSnippet(p.body_html).slice(0, 90) || p.title}
                     </p>
                   </th>
                 ))}

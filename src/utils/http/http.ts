@@ -4,6 +4,7 @@ export class Http {
   static privacy_policy_md = '/docs/privacy_policy.md'
   static terms_and_conditions_md = '/docs/terms_and_conditions.md'
   static fees_md = '/docs/fees.md'
+  static referral_md = '/docs/referral.md'
 
   static baseHttpPath = IS_DEVELOPMENT ? 'http://127.0.0.1:8899' : 'https://api.deshop.space'
   static baseWsHttpPath = IS_DEVELOPMENT ? 'ws://127.0.0.1:8899' : 'wss://api.deshop.space'
@@ -32,6 +33,18 @@ export class Http {
   static home_stat = this.httpPath + '/client/home-stat'
   static report = this.httpPath + '/client/report'
   static support = this.httpPath + '/client/support'
+
+  // ops (official / support)
+  static ops_summary = this.httpPath + '/client/ops/summary'
+  static ops_tickets = this.httpPath + '/client/ops/tickets'
+  static ops_ticket = this.httpPath + '/client/ops/ticket'
+  static ops_reports = this.httpPath + '/client/ops/reports'
+  static ops_product_delist = this.httpPath + '/client/ops/product/delist'
+  static ops_product_relist = this.httpPath + '/client/ops/product/relist'
+  static ops_user_ban = this.httpPath + '/client/ops/user/ban'
+  static ops_user_unban = this.httpPath + '/client/ops/user/unban'
+  static ops_late_payments = this.httpPath + '/client/ops/late-payments'
+  static ops_late_payment = this.httpPath + '/client/ops/late-payment'
   static blockchainOrder = this.httpPath + '/client/blockchain-order'
   static product_compare = this.httpPath + '/client/product-compare'
   static product_update_list = this.httpPath + '/client/product-update-list'
@@ -51,6 +64,7 @@ export class Http {
   static ai_classify = this.httpPath + '/client/ai/classify'
   static ai_listing_quality = this.httpPath + '/client/ai/listing-quality'
   static ai_risk_blurb = this.httpPath + '/client/ai/risk-blurb'
+  static ai_product_summary = this.httpPath + '/client/ai/product-summary'
   static ai_order_help = this.httpPath + '/client/ai/order-help'
   static ai_support_draft = this.httpPath + '/client/ai/support-draft'
   static ai_pricing_check = this.httpPath + '/client/ai/pricing-check'
@@ -66,10 +80,14 @@ export class Http {
   static user_setting = this.httpPath + '/client/user/user-setting'
   static authenticator_setup = this.httpPath + '/client/user/authenticator/setup'
   static authenticator_enable = this.httpPath + '/client/user/authenticator/enable'
+  static authenticator_recovery = this.httpPath + '/client/user/authenticator/recovery'
   static authenticator_disable = this.httpPath + '/client/user/authenticator/disable'
   static user_notification_setting = this.httpPath + '/client/user/user-notification-setting'
+  static user_telegram_test = this.httpPath + '/client/user/user-telegram-test'
+  static user_alert_webhook_test = this.httpPath + '/client/user/user-alert-webhook-test'
+  static delivery_webhook_test = this.httpPath + '/client/product/delivery-webhook-test'
+  static user_discord_test = this.httpPath + '/client/user/user-discord-test'
   static user_notification = this.httpPath + '/client/user/user-notification'
-  static user_balance = this.httpPath + '/client/user/user-balance'
   static user_manage = this.httpPath + '/client/user/user-manage'
 
   // product
@@ -86,11 +104,19 @@ export class Http {
   static product_story = this.httpPath + '/client/product/product-story'
   static product_update = this.httpPath + '/client/product/product-update'
   static promote_stats = this.httpPath + '/client/product/promote-stats'
+  static promote_dashboard = this.httpPath + '/client/promote/dashboard'
+  static promote_credits_buy = this.httpPath + '/client/promote/credits/buy'
+  static promote_boost_activate = this.httpPath + '/client/promote/boost/activate'
+  static promote_boost_extend = this.httpPath + '/client/promote/boost/extend'
+  static promote_referral = this.httpPath + '/client/promote/referral'
+  static promote_collection = this.httpPath + '/client/promote/collection'
+  static store_collection = this.httpPath + '/client/store-collection'
+  static promote_coupon = this.httpPath + '/client/promote/coupon'
+  static promote_coupon_preview = this.httpPath + '/client/promote/coupon/preview'
 
   // order
   static order = this.httpPath + '/client/order/order'
   static order_confirm_payment = this.httpPath + '/client/order/confirm-payment'
-  static order_confirm_shipping = this.httpPath + '/client/order/confirm-shipping'
   static order_confirm = this.httpPath + '/client/order/confirm'
   static order_deliver = this.httpPath + '/client/order/deliver'
   static order_confirm_receipt = this.httpPath + '/client/order/confirm-receipt'
@@ -112,10 +138,6 @@ export class Http {
   static wallet_lightning_enabled = this.httpPath + '/client/wallet/lightning-enabled'
   static lightning_refresh = this.httpPath + '/client/transaction/lightning-refresh'
 
-  // address
-  static address = this.httpPath + '/client/address/address'
-  static address_by_uuid = this.httpPath + '/client/address/address-by-uuid'
-
   // collect
   static collect = this.httpPath + '/client/collect/collect'
 
@@ -125,6 +147,7 @@ export class Http {
   // follow
   static follow = this.httpPath + '/client/follow/follow'
   static recommend_to_follow = this.httpPath + '/client/follow/recommend-to-follow'
+  static follow_feed = this.httpPath + '/client/follow/feed'
 
   // block
   static block = this.httpPath + '/client/block/block'

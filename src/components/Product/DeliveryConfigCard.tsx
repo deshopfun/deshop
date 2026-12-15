@@ -123,9 +123,31 @@ export default function DeliveryConfigCard({
   const [codeStats, setCodeStats] = useState({ available: 0, assigned: 0 })
   const [codes, setCodes] = useState<CodeItem[]>([])
   const [uploadingFile, setUploadingFile] = useState(false)
+  const [testingWebhook, setTestingWebhook] = useState(false)
 
   const updateCfg = (patch: Partial<DeliveryConfigData>) => {
     onChangeConfig(JSON.stringify({ ...cfg, ...patch }))
+  }
+
+  const handleTestWebhook = async () => {
+    const url = (cfg.webhook_url || '').trim()
+    if (!url) {
+      onNotify?.('Enter a webhook URL to test', 'error')
+      return
+    }
+    setTestingWebhook(true)
+    try {
+      const res = (await axios.post(Http.delivery_webhook_test, {
+        webhook_url: url,
+        webhook_secret: (cfg.webhook_secret || '').trim(),
+      })) as ApiResponse<unknown>
+      if (!res.result) throw new Error(res.message || 'Webhook test failed')
+      onNotify?.('Test POST sent — check your webhook receiver (event=order.payment_confirmed.test)', 'success')
+    } catch (e) {
+      onNotify?.(getErrorMessage(e, 'Delivery webhook test failed'), 'error')
+    } finally {
+      setTestingWebhook(false)
+    }
   }
 
   const fetchCodes = async () => {
@@ -426,8 +448,20 @@ export default function DeliveryConfigCard({
             </div>
             <p className="text-[11px] text-muted-foreground">
               Return JSON <code>{'{"note":"...", "url":"https://...", "codes":["..."]}'}</code> with
-              HTTP 200 to auto-deliver to the buyer.
+              HTTP 200 to auto-deliver to the buyer. Failed live calls retry 3 times, then notify you
+              on the order timeline.
             </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="rounded-xl"
+              disabled={testingWebhook || !(cfg.webhook_url || '').trim()}
+              onClick={() => void handleTestWebhook()}
+            >
+              {testingWebhook ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+              Send test POST
+            </Button>
           </div>
         )}
       </CardContent>

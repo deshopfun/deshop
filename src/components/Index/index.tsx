@@ -10,6 +10,7 @@ import { useSnackPresistStore, useUserPresistStore } from '@/lib'
 import { cn } from '@/lib/utils'
 import { CheckCircle2, XCircle, AlertCircle, Info, X } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
+import { captureReferralFromQuery } from '@/utils/referral'
 
 const snackIcons = {
   success: { icon: CheckCircle2, className: 'text-green-500' },
@@ -68,6 +69,11 @@ const Index = () => {
   useEffect(() => {
     setSnackOpen(false)
   }, [setSnackOpen])
+
+  useEffect(() => {
+    if (!router.isReady) return
+    captureReferralFromQuery(router.query.ref)
+  }, [router.isReady, router.query.ref])
 
   useEffect(() => {
     if (!snackOpen) return

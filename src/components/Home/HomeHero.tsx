@@ -118,6 +118,14 @@ const HomeHero = () => {
                 <Search className="h-4 w-4 opacity-80" />
                 Game top-up
               </Link>
+              <Link
+                href="/welcome"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-white/65 transition hover:text-white"
+                style={{ fontFamily: 'var(--font-deshop-body), sans-serif' }}
+              >
+                How it works
+                <ArrowRight className="h-3.5 w-3.5 opacity-70" />
+              </Link>
             </div>
           </div>
         </div>

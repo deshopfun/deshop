@@ -9,8 +9,9 @@ import { OmitMiddleString } from '@/utils/strings'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Wallet, CheckCircle2, Plus, Star, Trash2, Pencil, RefreshCcw } from 'lucide-react'
+import { Wallet, CheckCircle2, Plus, Star, Trash2, Pencil, RefreshCcw, Zap, Link2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ZoneSwitcher } from '@/components/Manage/ZoneSwitcher'
 import { useShallow } from 'zustand/react/shallow'
 import {
   useManageWallets,
@@ -67,6 +68,7 @@ const ManageWallet = () => {
     chain: CHAINIDS.BITCOIN,
   })
   const [pendingDelete, setPendingDelete] = useState<WalletAddressType | null>(null)
+  const [zone, setZone] = useState<'lightning' | 'onchain'>('onchain')
   const queryClient = useQueryClient()
   const { currency, symbol } = useDisplayCurrency()
   const walletsQuery = useManageWallets()
@@ -290,9 +292,30 @@ const ManageWallet = () => {
         </CardContent>
       </Card>
 
-      <LightningWallet />
+      <ZoneSwitcher
+        value={zone}
+        onChange={setZone}
+        options={[
+          {
+            id: 'onchain',
+            label: 'On-chain',
+            icon: Link2,
+            accent: 'sky',
+            description: 'Multi-chain receive addresses and coin toggles for payouts.',
+          },
+          {
+            id: 'lightning',
+            label: 'Lightning',
+            icon: Zap,
+            accent: 'amber',
+            description: 'Lightning Network wallet for instant BTC payments.',
+          },
+        ]}
+      />
 
-      {loading ? (
+      {zone === 'lightning' ? (
+        <LightningWallet />
+      ) : loading ? (
         <div className="flex flex-col gap-4" aria-busy>
           {Array.from({ length: 3 }).map((_, i) => (
             <div

@@ -286,7 +286,9 @@ const PaymentDetails = () => {
   }
 
   const displayTx = activeStep === 1 ? pendingTx ?? activeTx : activeTx ?? pendingTx
-  const showCountdown = !orderClosed && order.financial_status === 'pending'
+  const showCountdown =
+    !orderClosed &&
+    (order.financial_status === 'pending' || order.financial_status === 'partially_paid')
   const paymentExpired =
     expired || (showCountdown && getPaymentExpireAt(order) <= Date.now())
   const hasDetectedPayment = detectedTxs.length > 0

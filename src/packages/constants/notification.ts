@@ -19,8 +19,9 @@ export const NOTIFICATIONS: NOTIFICATION[] = [
   {
     id: 3,
     uniqueId: 'product',
-    title: 'Store & reviews',
-    description: 'New reviews on your products and other store attention items.',
+    title: 'Products & following',
+    description:
+      'Reviews on your listings; channel broadcasts when a listing goes active (Telegram / Discord / webhook); plus alerts when sellers you follow publish.',
   },
   {
     id: 4,

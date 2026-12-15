@@ -37,12 +37,12 @@ const FeaturedRail = () => {
             {mode === 'featured' ? 'Featured listings' : 'Fresh on the market'}
           </div>
           <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            {mode === 'featured' ? 'Promoted by creators' : 'Latest products'}
+            {mode === 'featured' ? 'Featured guides from creators' : 'Latest products'}
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {mode === 'featured'
-              ? 'Higher-visibility listings that creators chose to promote — a proven way to get discovered.'
-              : 'New listings from the marketplace. Promote yours to appear in the Featured shelf.'}
+              ? 'Editorial Featured / Guides listings for comparison shopping — not paid Promote ads.'
+              : 'New listings from the marketplace. Mark a listing Featured to appear in Guides.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -51,7 +51,7 @@ const FeaturedRail = () => {
             onClick={() => goCreateProduct(router, isLogin)}
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-3.5 text-sm font-medium text-sky-700 transition-colors hover:bg-sky-500/15 dark:text-sky-300"
           >
-            Promote your product
+            List a Featured guide
           </button>
           <Link
             href="/explore"

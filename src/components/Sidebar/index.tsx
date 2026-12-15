@@ -15,6 +15,7 @@ import {
   LineChart,
   Store,
   Plus,
+  Megaphone,
 } from 'lucide-react'
 import SidebarHeader from './SidebarHeader'
 import { MANAGE_TAB_DATAS } from '@/packages/constants'
@@ -30,6 +31,7 @@ const TAB_ICONS = {
   transactions: ArrowLeftRight,
   wallets: Wallet,
   notifications: Bell,
+  promote: Megaphone,
   rates: LineChart,
   settings: Settings,
 } as const

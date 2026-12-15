@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { useRouter } from 'next/router'
 import dynamic from 'next/dynamic'
 import ProductRatingsDialog from '@/components/Dialog/ProductRatingsDialog'
 import RefundPolicyDialog from '@/components/Dialog/RefundPolicyDialog'
+import ShareProductDialog from '@/components/Dialog/ShareProductDialog'
+import { getStoredReferral } from '@/utils/referral'
 import {
   SectionNav,
   HighlightsSection,
@@ -13,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
+import { AccountBadge } from '@/components/AccountBadge'
 import OwnerTabs from './OwnerTabs'
 import { OwnerEditProvider } from './OwnerEditContext'
 import SectionEditButton from './SectionEditButton'
@@ -41,6 +45,7 @@ import {
   Share2,
 } from 'lucide-react'
 import ProductPromoteCta from './ProductPromoteCta'
+import ProductAISummary from './ProductAISummary'
 import ContactSellerButton from '@/components/Chat/ContactSellerButton'
 import { openChatWithPeer } from '@/utils/chatNavigate'
 import { cn } from '@/lib/utils'
@@ -69,6 +74,7 @@ const ProductGallery = dynamic(() => import('./ProductGallery'), {
 const ProductDetails = () => {
   const router = useRouter()
   const id = typeof router.query.id === 'string' ? router.query.id : ''
+  const [shareOpen, setShareOpen] = useState(false)
 
   const {
     product,
@@ -160,10 +166,17 @@ const ProductDetails = () => {
         })
       : null
   const compareAt = Number(currentProductVariant?.compare_at_price || 0)
+  const saleEndsAt = Number(currentProductVariant?.sale_ends_at || 0)
+  const saleActive = !saleEndsAt || saleEndsAt > Date.now()
   const showCompareAt =
     !!currentProductVariant &&
     compareAt > 0 &&
-    compareAt > Number(currentProductVariant.price || 0)
+    compareAt > Number(currentProductVariant.price || 0) &&
+    saleActive
+  const saleHoursLeft =
+    showCompareAt && saleEndsAt > Date.now()
+      ? Math.max(1, Math.ceil((saleEndsAt - Date.now()) / 3600000))
+      : 0
 
   const variantReady = Boolean(currentProductVariant)
   const canBuy =
@@ -220,7 +233,7 @@ const ProductDetails = () => {
             </div>
           )}
 
-          <div className="relative overflow-hidden rounded-2xl border border-border bg-muted/40 shadow-sm">
+          <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-muted/50 to-muted/20 shadow-sm">
             <div className="absolute right-3 top-3 z-10">
               <SectionEditButton target="images" label="Edit images" />
             </div>
@@ -235,8 +248,12 @@ const ProductDetails = () => {
         </div>
 
         <div className="lg:col-span-6">
-          <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
-            <div className="flex items-center justify-between gap-3">
+          <div className="relative flex flex-col gap-5 overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-sky-500/[0.08] via-sky-500/[0.03] to-transparent"
+            />
+            <div className="relative flex items-center justify-between gap-3">
               <button
                 type="button"
                 className="group flex min-w-0 items-center gap-2.5"
@@ -251,8 +268,11 @@ const ProductDetails = () => {
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex min-w-0 flex-col items-start">
-                  <span className="truncate text-sm font-semibold transition-colors group-hover:text-sky-500">
-                    {product.username}
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold transition-colors group-hover:text-sky-500">
+                      {product.username}
+                    </span>
+                    <AccountBadge type={product.user_account_type} compact />
                   </span>
                   <span className="text-[11px] text-muted-foreground">Seller</span>
                 </div>
@@ -286,18 +306,7 @@ const ProductDetails = () => {
                   aria-label="Share product"
                   title="Share"
                   className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-sky-500/40 hover:text-sky-500"
-                  onClick={async () => {
-                    const url = typeof window !== 'undefined' ? window.location.href : ''
-                    try {
-                      if (navigator.share) {
-                        await navigator.share({ title: product.title, url })
-                      } else {
-                        await navigator.clipboard.writeText(url)
-                      }
-                    } catch {
-                      /* cancelled */
-                    }
-                  }}
+                  onClick={() => setShareOpen(true)}
                 >
                   <Share2 className="h-4 w-4" />
                 </button>
@@ -341,6 +350,7 @@ const ProductDetails = () => {
               </div>
             </div>
 
+            <div className="relative space-y-5">
             {isOwner ? (
               <OwnerTabs
                 productId={product.product_id}
@@ -373,7 +383,7 @@ const ProductDetails = () => {
               />
             ) : null}
 
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 {product.product_type && (
                   <Badge variant="secondary" className="text-xs font-medium">
@@ -404,9 +414,23 @@ const ProductDetails = () => {
                     Manual Delivery
                   </Badge>
                 )}
+                {product.boost_weight && product.boost_weight > 0 ? (
+                  <Badge
+                    className={
+                      product.boost_kind === 'aisle'
+                        ? 'gap-1 border-0 bg-violet-600/95 text-xs font-medium text-white hover:bg-violet-600'
+                        : 'gap-1 border-0 bg-sky-500/95 text-xs font-medium text-white hover:bg-sky-500'
+                    }
+                  >
+                    {product.boost_kind === 'aisle' ? 'Aisle boost' : 'Boosted'}
+                    {product.boost_ends_at && product.boost_ends_at > Date.now()
+                      ? ` · ${Math.max(1, Math.ceil((product.boost_ends_at - Date.now()) / 3600000))}h left`
+                      : ''}
+                  </Badge>
+                ) : null}
               </div>
 
-              <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">
+              <h1 className="text-2xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-[1.85rem]">
                 {product.website ? (
                   <a
                     href={product.website}
@@ -449,12 +473,14 @@ const ProductDetails = () => {
               )}
             </div>
 
+            <ProductAISummary productId={product.product_id} />
+
             {highlights.length > 0 && (
-              <ul className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3.5">
+              <ul className="flex flex-col gap-2.5 rounded-xl border border-sky-500/15 bg-gradient-to-br from-sky-500/[0.05] to-muted/20 p-4">
                 {highlights.map((text) => (
-                  <li key={text} className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <li key={text} className="flex items-start gap-2.5 text-sm text-foreground/90">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
-                    <span>{text}</span>
+                    <span className="leading-snug">{text}</span>
                   </li>
                 ))}
               </ul>
@@ -473,16 +499,21 @@ const ProductDetails = () => {
 
                 <div className="flex flex-col gap-5">
                   {currentProductVariant && isSelectOption && lineAmounts ? (
-                    <Card className="rounded-2xl border border-border bg-muted/30 shadow-none">
+                    <Card className="rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-500/[0.07] via-card to-card shadow-none">
                       <CardContent className="space-y-3 p-5">
                         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                          <span className="text-3xl font-bold tracking-tight text-foreground">
+                          <span className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                             <DisplayMoney
                               amount={currentProductVariant.price}
                               fromCurrency={product.currency}
                               showOriginal
                             />
                           </span>
+                          {showCompareAt && saleHoursLeft > 0 ? (
+                            <Badge className="border-0 bg-rose-500/90 text-[10px] font-semibold text-white hover:bg-rose-500">
+                              Sale · {saleHoursLeft}h left
+                            </Badge>
+                          ) : null}
                           {showCompareAt ? (
                             <span className="text-base tabular-nums text-muted-foreground line-through">
                               <DisplayMoney
@@ -607,6 +638,7 @@ const ProductDetails = () => {
                 </Button>
               )}
             </div>
+            </div>
           </div>
         </div>
       </div>
@@ -684,6 +716,23 @@ const ProductDetails = () => {
         rating_histogram={product.rating_histogram}
       />
       <RefundPolicyDialog openDialog={openRefundPolicy} setOpenDialog={setOpenRefundPolicy} />
+
+      <ShareProductDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        title={product.title}
+        slug={product.slug || String(product.product_id)}
+        sellerUsername={product.username}
+        coverSrc={product.images?.[0]?.src}
+        priceLabel={
+          currentProductVariant?.price
+            ? `${product.currency || 'USD'} ${currentProductVariant.price}`
+            : ''
+        }
+        referralCode={
+          isOwner ? product.username : getStoredReferral() || undefined
+        }
+      />
 
       <ImageLightbox
         images={lightboxImages}

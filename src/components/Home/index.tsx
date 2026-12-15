@@ -2,10 +2,13 @@ import HomeHero from '@/components/Home/HomeHero'
 import HomeAisleNav from '@/components/Home/HomeAisleNav'
 import HomeShelf from '@/components/Home/HomeShelf'
 import HomeGuidesBand from '@/components/Home/HomeGuidesBand'
+import FeaturedRail from '@/components/Home/FeaturedRail'
 import AiAdvisor from '@/components/Home/AiAdvisor'
+import StoryRail from '@/components/Home/StoryRail'
+import UpdatesRail from '@/components/Home/UpdatesRail'
 
 /**
- * C-end mall home: compact hero → advisor → aisles → shelves.
+ * C-end mall home: compact hero → advisor → aisles → shelves → content rails.
  */
 const Home = () => {
   return (
@@ -14,6 +17,8 @@ const Home = () => {
 
       <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-10 sm:gap-12 lg:gap-14">
         <AiAdvisor />
+
+        <FeaturedRail />
 
         <HomeAisleNav />
 
@@ -42,12 +47,16 @@ const Home = () => {
         <HomeGuidesBand />
 
         <HomeShelf
-          title="Trending now"
-          subtitle="Fresh listings across every aisle."
+          title="Picked this week"
+          subtitle="Home shelf pins and fresh listings across every aisle."
           href="/explore"
           tone="ink"
           limit={8}
+          preferHomeBoost
         />
+
+        <StoryRail />
+        <UpdatesRail />
       </div>
     </div>
   )

@@ -11,6 +11,34 @@ export const SESSION_EXPIRED = 'Your session expired. Please sign in again.'
 const EXACT: Record<string, string> = {
   // Generic backend stubs
   'not support': "This action isn't available right now.",
+  'you cannot buy from your own store': 'You cannot buy from your own store.',
+  'featured guide listings cannot be purchased — open the listing for official pricing':
+    'Featured guide listings are not for sale here — open the listing for official pricing.',
+  'product is not available for purchase': 'This product is not available for purchase.',
+  'partial refund requires amount': 'Enter the partial refund amount.',
+  'invalid refund amount': 'Enter a valid refund amount greater than zero.',
+  'refund amount exceeds order total': 'Refund amount cannot exceed the order total.',
+  'refund amount exceeds remaining refundable total':
+    'Refund amount cannot exceed what is still refundable on this order.',
+  'invalid order total': 'This order total is invalid. Please contact support.',
+  'account suspended': 'This account is suspended. Contact Support if you need a review.',
+  'ops access requires an official or support account':
+    'Ops console is only available to official or support accounts.',
+  'OpenNode requires system.public-api-url for payment webhooks — set it to your public API base (e.g. https://api.deshop.space)':
+    'Lightning (OpenNode) is not configured for webhooks yet. Please try again later or use on-chain payment.',
+  'invalid authenticator code': 'That authenticator or recovery code is invalid.',
+  'setup expired, please start again': 'Authenticator setup expired. Please start again.',
+  'authenticator already enabled': 'Authenticator is already enabled on this account.',
+  'authenticator is not enabled': 'Authenticator is not enabled on this account.',
+  'only voided orders can be force-reopened':
+    'Only voided orders can be force-reopened after a late payment.',
+  'invalid late payment action': 'That late-payment action is not supported.',
+  'invalid collection slug':
+    'Collection slug must use lowercase letters, numbers, and hyphens.',
+  'collection not found': "We couldn't find that collection.",
+  'collection can include at most 24 products': 'A collection can include at most 24 products.',
+  'one or more products are not yours': 'One or more selected products are not yours.',
+  'title required': 'Please enter a collection title.',
   'no support': "This action isn't available right now.",
   'not found': "We couldn't find what you're looking for.",
   'something wrong': GENERIC_ERROR,
@@ -32,17 +60,17 @@ const EXACT: Record<string, string> = {
 
   // Orders / payment
   'order must contain at least one item': 'Your cart is empty.',
-  'invalid shipping type': 'Please choose a valid shipping method.',
-  'invalid shipping address': 'Please choose a valid shipping address.',
+  'invalid shipping type': 'This checkout step is no longer used for digital goods.',
+  'invalid shipping address': 'Physical shipping addresses are not used on DeShop.',
   'invalid confirmation number': "Confirmation text doesn't match. Please try again.",
   'payment already confirmed': 'Payment was already confirmed.',
   'order already paid': 'This order is already paid.',
   'transaction not successful': "That transaction isn't confirmed on-chain yet.",
   'order state has changed, please refresh and try again':
     'This order changed. Refresh the page and try again.',
-  'shipping already confirmed': 'This step was already completed.',
+  'shipping already confirmed': 'Delivery was already marked as ready.',
   'payment not confirmed yet': 'Payment still needs to be confirmed first.',
-  'shipping not confirmed yet': 'Payment confirmation is still processing. Please try again.',
+  'shipping not confirmed yet': 'Delivery is still processing. Please try again shortly.',
   'order already confirmed': 'This order is already complete.',
   'not support the coin': "This cryptocurrency isn't supported here.",
   'not support the address': "That wallet address isn't valid for this network.",

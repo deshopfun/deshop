@@ -3,7 +3,6 @@ import axios from '@/utils/http/axios'
 import { Http } from '@/utils/http/http'
 import type { ApiResponse } from '@/utils/http/types'
 import type {
-  AddressType,
   OrderType,
   ProductType,
   TransactionType,
@@ -21,7 +20,6 @@ export const manageKeys = {
   walletBalances: (currency: string) => ['manage', 'wallet-balances', currency] as const,
   lightning: ['manage', 'lightning'] as const,
   orders: (kind: string) => ['manage', 'orders', kind] as const,
-  addresses: (kind: string) => ['manage', 'addresses', kind] as const,
   transactions: ['manage', 'transactions'] as const,
   user: ['manage', 'user'] as const,
 }
@@ -34,6 +32,25 @@ export function useManageProducts(enabled = true) {
       const response = (await axios.get(Http.product)) as ApiResponse<ProductType[]>
       if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load products'))
       return response.data ?? []
+    },
+  })
+}
+
+export function useToggleProfilePin() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { product_id: number; profile_pinned: boolean }) => {
+      const response = (await axios.put(Http.product_base, {
+        product_id: input.product_id,
+        profile_pinned: input.profile_pinned,
+      })) as ApiResponse<unknown>
+      if (!response.result) {
+        throw new Error(toUserMessage(response.message, 'Could not update pin'))
+      }
+      return response
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: manageKeys.products })
     },
   })
 }
@@ -152,20 +169,6 @@ export function useManageOrders(kind: 'buy' | 'sell', enabled = true) {
         params: { kind },
       })) as ApiResponse<OrderType[]>
       if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load orders'))
-      return response.data ?? []
-    },
-  })
-}
-
-export function useManageAddresses(kind: 'received' | 'delivery', enabled = true) {
-  return useQuery({
-    queryKey: manageKeys.addresses(kind),
-    enabled,
-    queryFn: async () => {
-      const response = (await axios.get(Http.address, {
-        params: { kind },
-      })) as ApiResponse<AddressType[]>
-      if (!response.result) throw new Error(toUserMessage(response.message, 'Failed to load addresses'))
       return response.data ?? []
     },
   })
@@ -299,77 +302,3 @@ export function useDeleteWalletAddress() {
   })
 }
 
-export function useSetDefaultAddress(kind: 'received' | 'delivery') {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (payload: { address_id: number; is_default: string }) => {
-      const response = (await axios.put(Http.address, payload)) as ApiResponse<unknown>
-      if (!response.result) throw new Error(toUserMessage(response.message, 'Update failed'))
-      return response
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: manageKeys.addresses(kind) })
-    },
-  })
-}
-
-export function useDeleteAddress(kind: 'received' | 'delivery') {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (address_id: number) => {
-      const response = (await axios.delete(Http.address, {
-        params: { address_id },
-      })) as ApiResponse<unknown>
-      if (!response.result) throw new Error(toUserMessage(response.message, 'Delete failed'))
-      return response
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: manageKeys.addresses(kind) })
-    },
-  })
-}
-
-export type AddressPayload = {
-  first_name: string
-  last_name: string
-  email: string
-  company: string
-  phone: string
-  country: string
-  country_code: string
-  city: string
-  province: string
-  province_code: string
-  zip: string
-  address_one: string
-  address_two: string
-}
-
-export function useSaveAddress(kind: 'received' | 'delivery') {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (input: {
-      handle: 1 | 2
-      address_id?: number
-      payload: AddressPayload
-    }) => {
-      let response: ApiResponse<unknown>
-      if (input.handle === 1) {
-        response = (await axios.post(Http.address, {
-          ...input.payload,
-          kind,
-        })) as ApiResponse<unknown>
-      } else {
-        response = (await axios.put(Http.address, {
-          ...input.payload,
-          address_id: input.address_id,
-        })) as ApiResponse<unknown>
-      }
-      if (!response.result) throw new Error(toUserMessage(response.message, 'Save failed'))
-      return response
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: manageKeys.addresses(kind) })
-    },
-  })
-}

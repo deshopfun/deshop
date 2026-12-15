@@ -169,18 +169,22 @@ export default function ProductPurchasePanel({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Button
-                className="h-12 gap-2 rounded-xl bg-sky-500 font-semibold text-white shadow-sm shadow-sky-500/20 hover:bg-sky-600"
-                onClick={onAddToCart}
-              >
-                <ShoppingCart className="h-4 w-4" /> Add to cart
-              </Button>
-              <Button
-                className="h-12 gap-2 rounded-xl bg-foreground font-semibold text-background hover:opacity-90"
+                className="h-12 gap-2 rounded-xl bg-sky-500 text-base font-semibold text-white shadow-md shadow-sky-500/25 transition hover:bg-sky-600 hover:shadow-lg hover:shadow-sky-500/30"
                 onClick={onBuyNow}
               >
                 <Zap className="h-4 w-4" /> Buy now
               </Button>
+              <Button
+                variant="outline"
+                className="h-12 gap-2 rounded-xl border-sky-500/30 bg-sky-500/5 font-semibold text-sky-700 hover:border-sky-500/50 hover:bg-sky-500/10 dark:text-sky-300"
+                onClick={onAddToCart}
+              >
+                <ShoppingCart className="h-4 w-4" /> Add to cart
+              </Button>
             </div>
+            <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+              Crypto checkout · Digital delivery · Pay the seller directly
+            </p>
           </div>
         ) : !variantReady ? (
           <div className="flex flex-col gap-3 border-t border-border pt-5">

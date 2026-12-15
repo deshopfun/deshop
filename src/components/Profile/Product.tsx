@@ -3,16 +3,91 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { Badge } from '../ui/badge'
 import Link from 'next/link'
-import { Package } from 'lucide-react'
+import { Package, Pin } from 'lucide-react'
+
+type StoreCollection = {
+  id: number
+  title: string
+  slug: string
+  description?: string
+  product_ids?: number[]
+}
 
 interface Props {
   uuid?: string
+  username?: string
   products?: ProductType[]
+  collections?: StoreCollection[]
 }
 
-const ProfileProduct = ({ products }: Props) => {
+const ProfileProduct = ({ username, products, collections }: Props) => {
+  const byId = new Map((products ?? []).map((p) => [p.product_id, p]))
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
+      {(collections ?? []).length > 0 ? (
+        <div className="space-y-4">
+          <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Collections
+          </h2>
+          {(collections ?? []).map((col) => {
+            const items = (col.product_ids ?? [])
+              .map((id) => byId.get(id))
+              .filter(Boolean) as ProductType[]
+            if (items.length === 0) return null
+            return (
+              <div
+                key={col.id}
+                id={col.slug ? `collection-${col.slug}` : undefined}
+                className="scroll-mt-24 space-y-3"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-semibold text-foreground">
+                      {username && col.slug ? (
+                        <Link
+                          href={`/collection/${encodeURIComponent(username)}/${encodeURIComponent(col.slug)}`}
+                          className="hover:text-sky-600 hover:underline"
+                        >
+                          {col.title}
+                        </Link>
+                      ) : (
+                        col.title
+                      )}
+                    </h3>
+                    {col.description ? (
+                      <p className="text-sm text-muted-foreground">{col.description}</p>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {items.map((item) => (
+                    <Link
+                      key={`${col.id}-${item.product_id}`}
+                      href={`/products/${item.slug || item.product_id}`}
+                      className="group block overflow-hidden rounded-xl border border-border"
+                    >
+                      <div className="relative aspect-[16/10] bg-muted">
+                        {item.images?.[0]?.src ? (
+                          <RemoteImage
+                            src={GetAbosolutePathByRelative(item.images[0].src)}
+                            alt={item.title}
+                            fill
+                            sizes="33vw"
+                            className="object-cover"
+                          />
+                        ) : null}
+                      </div>
+                      <p className="line-clamp-2 p-2 text-xs font-medium">{item.title}</p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
+
+      <div className="space-y-5">
       <div className="flex items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
@@ -28,7 +103,9 @@ const ProfileProduct = ({ products }: Props) => {
 
       {products && products.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {products.map((item, index) => (
+          {[...products]
+            .sort((a, b) => Number(!!b.profile_pinned) - Number(!!a.profile_pinned))
+            .map((item, index) => (
             <Link
               key={item.product_id ?? index}
               href={`/products/${item.slug || item.product_id}`}
@@ -49,6 +126,12 @@ const ProfileProduct = ({ products }: Props) => {
                       <Package className="h-8 w-8 opacity-40" />
                     </div>
                   )}
+                  {item.profile_pinned ? (
+                    <Badge className="absolute left-3 top-3 gap-1 border-0 bg-sky-600/95 text-white hover:bg-sky-600">
+                      <Pin className="h-3 w-3" />
+                      Pinned
+                    </Badge>
+                  ) : null}
                   {item.product_status === 'active' && (
                     <Badge className="absolute right-3 top-3 border-0 bg-emerald-500/90 text-white hover:bg-emerald-500/90">
                       Active
@@ -100,6 +183,7 @@ const ProfileProduct = ({ products }: Props) => {
           </p>
         </div>
       )}
+      </div>
     </div>
   )
 }

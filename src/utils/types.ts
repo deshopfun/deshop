@@ -38,20 +38,33 @@ export interface ProfileStatsType {
   product_count: number
 }
 
+export interface StoreCollectionType {
+  id: number
+  title: string
+  slug: string
+  description?: string
+  product_ids?: number[]
+  position?: number
+}
+
 export interface UserType {
   profile: ProfileType
   products: ProductType[]
+  collections?: StoreCollectionType[]
   followers: ProfileType[]
   followings: ProfileType[]
   wallets: WalletType[]
   stats?: ProfileStatsType
 }
 
+export type AccountType = 'user' | 'official' | 'support' | string
+
 export interface ProfileType {
   uuid: string
   avatar_url: string
   bio: string
   username: string
+  account_type?: AccountType
   email: string
   invitation_code: string
   currency: string
@@ -71,6 +84,7 @@ export interface ProductType {
   user_uuid: string
   user_email: string
   username: string
+  user_account_type?: AccountType
   user_avatar_url: string
   title: string
   slug: string
@@ -104,6 +118,10 @@ export interface ProductType {
   rating_count?: number
   rating_histogram?: number[]
   story: ProductStoryType
+  boost_weight?: number
+  boost_ends_at?: number
+  boost_kind?: string
+  profile_pinned?: boolean
 }
 
 export interface ProductStoryStatsType {
@@ -145,6 +163,7 @@ export interface ProductStoryType {
   user_uuid: string
   user_email: string
   username: string
+  user_account_type?: AccountType
   user_bio: string
   user_avatar_url: string
   currency: string
@@ -169,6 +188,9 @@ export interface ProductStoryType {
   story_status: string
   create_time: number
   update_time: number
+  boost_weight?: number
+  boost_ends_at?: number
+  boost_kind?: string
   variants: ProductVariantType[]
   images?: ProductImageType[]
   highlights?: ProductHighlightType[]
@@ -209,6 +231,7 @@ export interface ProductVariantType {
   title: string
   barcode: string
   compare_at_price: string
+  sale_ends_at?: number
   image: string
   inventory_policy: string
   inventory_quantity: number
@@ -219,8 +242,6 @@ export interface ProductVariantType {
   taxable: string
   tax: string
   tip: string
-  // shippable: string;
-  // shipping: string;
   is_virtual: string
   sku: string
   weight: string
@@ -281,7 +302,6 @@ export interface OrderType {
   total_price: string
   total_tax: string
   total_tip: string
-  // total_shipping: string;
   currency: string
   cancel_reason: string
   cancel_reason_type: string
@@ -314,7 +334,8 @@ export interface OrderType {
     max_downloads: number
   }
   buyer_received_at?: number
-  refund_status?: '' | 'requested' | 'refunded' | 'declined'
+  refund_status?: '' | 'requested' | 'refunded' | 'declined' | 'partial'
+  refund_amount?: string
   refund_reason_type?: string
   refund_tx_hash?: string
   refund_note?: string
@@ -325,7 +346,6 @@ export interface OrderType {
   ratings: RatingType[]
   wallets: WalletType[]
   transactions: TransactionType[]
-  shipping: AddressType
   detect_transaction: string
   paid_crypto_amount?: string
   remaining_crypto_amount?: string
@@ -453,25 +473,6 @@ export interface StatType {
   variant_number: number
 }
 
-export interface AddressType {
-  address_id: number
-  first_name: string
-  last_name: string
-  phone: string
-  email: string
-  company: string
-  country: string
-  country_code: string
-  city: string
-  province: string
-  province_code: string
-  address_one: string
-  address_two: string
-  zip: string
-  // shipping_type: string
-  is_default: string
-}
-
 export interface CollectType {
   bind_id: number
   slug: string
@@ -542,6 +543,7 @@ export interface Conversation {
   conversation_id: number
   peer_uuid: string
   peer_username: string
+  peer_account_type?: AccountType
   peer_avatar_url: string
   peer_online: string
   peer_following?: string

@@ -1,4 +1,5 @@
 import { formatCount } from '@/utils/formatCount'
+import { toPlainSnippet } from '@/utils/storyTime'
 
 export const SHARE_CARD_W = 1080
 export const SHARE_CARD_H = 1400
@@ -180,10 +181,11 @@ export const paintShareCard = (canvas: HTMLCanvasElement, o: PaintShareCardOptio
   }
   ctx.fillText(o.username, cx, 440)
 
-  if (o.bio.trim()) {
+  const bioText = toPlainSnippet(o.bio)
+  if (bioText) {
     ctx.fillStyle = '#64748b'
     ctx.font = `400 34px ${FONT}`
-    const lines = wrapText(ctx, o.bio, 780, 3)
+    const lines = wrapText(ctx, bioText, 780, 3)
     lines.forEach((ln, i) => ctx.fillText(ln, cx, 505 + i * 48))
   }
 

@@ -30,21 +30,14 @@ import {
   Sparkles,
   Star,
   Tags,
+  Users,
 } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { useProductListInfinite } from '@/hooks/queries/useProductList'
 import RemoteImage from '@/components/Image/RemoteImage'
-import { stripHtml } from '@/utils/storyTime'
-
-/** Card snippet: strip HTML + light Markdown markers for readable previews. */
-const toPlainSnippet = (raw: string) =>
-  stripHtml(raw || '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/[`*_~>#]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+import { toPlainSnippet } from '@/utils/storyTime'
+import ProductBoostBadge from '@/components/Product/ProductBoostBadge'
 
 const Explore = () => {
   const router = useRouter()
@@ -100,10 +93,15 @@ const Explore = () => {
     fetchNextPage,
   } = useProductListInfinite(listFilter)
 
+  const aisleFilterActive = Boolean(selectedLeaf || l1Id)
   const products = useMemo(() => {
     const flat = data?.pages.flatMap((page) => page) ?? []
     const score = (item: (typeof flat)[number]) => {
       let s = item.is_promote === 'true' ? 2 : 0
+      if (item.boost_weight && item.boost_weight > 0) s += Math.min(item.boost_weight, 100)
+      // Category / leaf filters: aisle boosts get an extra lift on that surface.
+      if (aisleFilterActive && item.boost_kind === 'aisle') s += 25
+      if (item.boost_kind === 'home') s += 15
       if (item.slug && affinity.slugs.has(item.slug)) s += 8
       if (item.username && affinity.sellers.has(item.username.toLowerCase())) s += 4
       return s
@@ -113,7 +111,7 @@ const Explore = () => {
       if (diff !== 0) return diff
       return Number(b.create_time || 0) - Number(a.create_time || 0)
     })
-  }, [data, affinity])
+  }, [data, affinity, aisleFilterActive])
 
   const handleL1Click = (id: string) => {
     void router.push(
@@ -152,6 +150,16 @@ const Explore = () => {
             Shop by aisle — gift cards, U-cards, game top-ups, skins, subscriptions, keys — or open
             Guides to compare tools.
           </p>
+          {isLogin ? (
+            <div className="pt-1">
+              <Button asChild size="sm" variant="outline" className="rounded-xl">
+                <Link href="/following">
+                  <Users className="h-3.5 w-3.5" />
+                  Following feed
+                </Link>
+              </Button>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -337,7 +345,14 @@ const Explore = () => {
                             <Sparkles className="h-3 w-3" />
                             Pricing guide
                           </Badge>
-                        ) : null}
+                        ) : (
+                          <ProductBoostBadge
+                            boostWeight={item.boost_weight}
+                            boostKind={item.boost_kind}
+                            boostEndsAt={item.boost_ends_at}
+                            showCountdown
+                          />
+                        )}
                       </div>
 
                       <CardContent className="space-y-2 p-3 sm:p-4">

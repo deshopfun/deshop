@@ -136,6 +136,41 @@ export function useAIRiskBlurb(productId?: number, enabled = true) {
   })
 }
 
+export type AIProductSummary = AIMeta & {
+  overview: string
+  pros: string[]
+  cons: string[]
+  value_note: string
+  best_for: string
+}
+
+export function useAIProductSummary(productId?: number, enabled = true) {
+  return useQuery({
+    queryKey: ['ai', 'product-summary', productId],
+    enabled: enabled && !!productId,
+    staleTime: 180_000,
+    retry: false,
+    queryFn: async () => {
+      try {
+        return await getAI<AIProductSummary>(Http.ai_product_summary, {
+          product_id: productId!,
+        })
+      } catch {
+        return {
+          available: false,
+          mode: 'disabled',
+          overview: '',
+          pros: [],
+          cons: [],
+          value_note: '',
+          best_for: '',
+          message: 'AI product summary unavailable',
+        } satisfies AIProductSummary
+      }
+    },
+  })
+}
+
 export function useAIListingQuality() {
   return useMutation({
     mutationFn: (product_id: number) =>

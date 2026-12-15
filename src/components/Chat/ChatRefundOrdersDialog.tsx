@@ -11,7 +11,11 @@ import { RotateCcw, ShoppingBag, ExternalLink } from 'lucide-react'
 import { useManageOrders, manageKeys } from '@/hooks/queries/useManage'
 import { useQueryClient } from '@tanstack/react-query'
 import type { OrderType } from '@/utils/types'
-import { REFUNDED_STATUSES, VOIDED_STATUSES } from '@/utils/paymentStatus'
+import {
+  isPartialRefundStatus,
+  REFUNDED_STATUSES,
+  VOIDED_STATUSES,
+} from '@/utils/paymentStatus'
 import RequestRefundDialog from '@/components/Dialog/RequestRefundDialog'
 import ConfirmRefundDialog from '@/components/Dialog/ConfirmRefundDialog'
 import Link from 'next/link'
@@ -79,7 +83,15 @@ export default function ChatRefundOrdersDialog({
             <div className="max-h-96 space-y-2.5 overflow-y-auto pr-1">
               {buyOrders.map((o) => {
                 const isRefunded = REFUNDED_STATUSES.includes(o.financial_status)
+                const isPartial = isPartialRefundStatus(o.financial_status)
                 const isRequested = o.refund_status === 'requested'
+                const refundLabel = isRefunded
+                  ? 'Refunded'
+                  : isPartial
+                    ? 'Partially refunded'
+                    : isRequested
+                      ? 'In progress'
+                      : 'Request refund'
                 return (
                   <div
                     key={`buy-${o.order_id}`}
@@ -90,6 +102,14 @@ export default function ChatRefundOrdersDialog({
                         <Badge variant="outline" className="text-[10px]">
                           Bought
                         </Badge>
+                        {isPartial ? (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700"
+                          >
+                            Partial refund
+                          </Badge>
+                        ) : null}
                         <Link
                           href={`/order/${o.order_id}`}
                           className="inline-flex items-center gap-1 font-mono text-xs text-sky-600 hover:underline"
@@ -100,7 +120,8 @@ export default function ChatRefundOrdersDialog({
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {o.currency} {o.total_price}
-                        {o.refund_status ? ` · refund: ${o.refund_status}` : ''}
+                        {o.refund_amount ? ` · refunded ${o.refund_amount}` : ''}
+                        {o.refund_status ? ` · ${o.refund_status}` : ''}
                       </p>
                     </div>
                     <Button
@@ -111,7 +132,7 @@ export default function ChatRefundOrdersDialog({
                       onClick={() => setReqOrder(o)}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      {isRefunded ? 'Refunded' : isRequested ? 'In progress' : 'Request refund'}
+                      {refundLabel}
                     </Button>
                   </div>
                 )
@@ -119,6 +140,12 @@ export default function ChatRefundOrdersDialog({
 
               {sellOrders.map((o) => {
                 const isRefunded = REFUNDED_STATUSES.includes(o.financial_status)
+                const isPartial = isPartialRefundStatus(o.financial_status)
+                const actionLabel = isRefunded
+                  ? 'Refunded'
+                  : isPartial
+                    ? 'Refund remainder'
+                    : 'Process refund'
                 return (
                   <div
                     key={`sell-${o.order_id}`}
@@ -129,6 +156,14 @@ export default function ChatRefundOrdersDialog({
                         <Badge variant="outline" className="text-[10px]">
                           Sold
                         </Badge>
+                        {isPartial ? (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700"
+                          >
+                            Partial refund
+                          </Badge>
+                        ) : null}
                         <Link
                           href={`/order/${o.order_id}`}
                           className="inline-flex items-center gap-1 font-mono text-xs text-sky-600 hover:underline"
@@ -139,7 +174,8 @@ export default function ChatRefundOrdersDialog({
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {o.currency} {o.total_price}
-                        {o.refund_status ? ` · refund: ${o.refund_status}` : ''}
+                        {o.refund_amount ? ` · refunded ${o.refund_amount}` : ''}
+                        {o.refund_status ? ` · ${o.refund_status}` : ''}
                       </p>
                     </div>
                     <Button
@@ -149,7 +185,7 @@ export default function ChatRefundOrdersDialog({
                       onClick={() => setConfirmOrder(o)}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      {isRefunded ? 'Refunded' : 'Process refund'}
+                      {actionLabel}
                     </Button>
                   </div>
                 )
@@ -175,6 +211,9 @@ export default function ChatRefundOrdersDialog({
           orderId={confirmOrder.order_id}
           cancelReason={confirmOrder.cancel_reason}
           refundStatus={confirmOrder.refund_status}
+          refundAmount={confirmOrder.refund_amount}
+          totalPrice={confirmOrder.total_price}
+          currency={confirmOrder.currency}
           openDialog={!!confirmOrder}
           handleCloseDialog={async () => {
             setConfirmOrder(null)

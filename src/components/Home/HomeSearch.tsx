@@ -7,6 +7,7 @@ import { useSnackPresistStore } from '@/lib'
 import { useShallow } from 'zustand/react/shallow'
 import { useSearchAll } from '@/hooks/queries/useSearch'
 import { cn } from '@/lib/utils'
+import { toPlainSnippet } from '@/utils/storyTime'
 
 type Tab = 'products' | 'profiles'
 
@@ -462,7 +463,10 @@ const HomeSearch = ({ autoFocus = false, className, onNavigate }: Props) => {
                     <span className="block truncate text-sm text-foreground">{p.username}</span>
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                       @{p.username}
-                      {p.bio ? ` · ${p.bio}` : ''}
+                      {(() => {
+                        const bio = toPlainSnippet(p.bio)
+                        return bio ? ` · ${bio}` : ''
+                      })()}
                     </span>
                   </span>
                 </button>

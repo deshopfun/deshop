@@ -1,6 +1,7 @@
 import { ProfileType } from '@/utils/types'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import Link from 'next/link'
+import { AccountBadge } from '@/components/AccountBadge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Loader2, UserMinus, Users } from 'lucide-react'
@@ -8,6 +9,7 @@ import { useToggleFollow } from '@/hooks/queries/useFollow'
 import { useSnackPresistStore } from '@/lib'
 import { useShallow } from 'zustand/react/shallow'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
+import { toPlainSnippet } from '@/utils/storyTime'
 
 interface Props {
   title: string
@@ -53,7 +55,9 @@ const ProfileFollower = ({ title, emptyTitle, emptyHint, users, canUnfollow }: P
       {users && users.length > 0 ? (
         <div className="overflow-hidden rounded-2xl border border-border bg-card">
           <div className="divide-y divide-border">
-            {users.map((u) => (
+            {users.map((u) => {
+              const bio = toPlainSnippet(u.bio)
+              return (
               <div
                 key={u.uuid}
                 className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:px-5"
@@ -72,9 +76,12 @@ const ProfileFollower = ({ title, emptyTitle, emptyHint, users, canUnfollow }: P
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">{u.username}</p>
-                    {u.bio ? (
-                      <p className="truncate text-xs text-muted-foreground">{u.bio}</p>
+                    <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold text-foreground">
+                      <span className="truncate">{u.username}</span>
+                      <AccountBadge type={u.account_type} compact />
+                    </p>
+                    {bio ? (
+                      <p className="truncate text-xs text-muted-foreground">{bio}</p>
                     ) : (
                       <p className="text-xs text-muted-foreground">View profile</p>
                     )}
@@ -97,7 +104,8 @@ const ProfileFollower = ({ title, emptyTitle, emptyHint, users, canUnfollow }: P
                   </Button>
                 ) : null}
               </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       ) : (

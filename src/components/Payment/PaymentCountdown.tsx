@@ -5,7 +5,10 @@ import { formatCountdown, getPaymentExpireAt } from '@/utils/paymentExpire'
 import type { OrderType } from '@/utils/types'
 
 type Props = {
-  order: Pick<OrderType, 'create_time' | 'payment_expire_time' | 'payment_timeout_ms'>
+  order: Pick<
+    OrderType,
+    'create_time' | 'payment_expire_time' | 'payment_timeout_ms' | 'financial_status'
+  >
   /** When false, still compute expiry but hide the chip (e.g. success step). */
   visible?: boolean
   className?: string
@@ -18,6 +21,7 @@ export default function PaymentCountdown({
   className,
   onExpired,
 }: Props) {
+  const partialGrace = order.financial_status === 'partially_paid'
   const expireAt = getPaymentExpireAt(order)
   const [now, setNow] = useState(() => Date.now())
   const firedExpire = useRef(false)
@@ -56,14 +60,26 @@ export default function PaymentCountdown({
       )}
       role="timer"
       aria-live="polite"
-      aria-label={expired ? 'Payment window expired' : `Time left to pay ${formatCountdown(remaining)}`}
+      aria-label={
+        expired
+          ? partialGrace
+            ? 'Partial payment window expired'
+            : 'Payment window expired'
+          : partialGrace
+            ? `Partial payment grace left ${formatCountdown(remaining)}`
+            : `Time left to pay ${formatCountdown(remaining)}`
+      }
     >
       <Clock className="h-4 w-4 shrink-0" />
       {expired ? (
-        <span className="font-medium">Payment window expired</span>
+        <span className="font-medium">
+          {partialGrace ? 'Partial payment window expired' : 'Payment window expired'}
+        </span>
       ) : (
         <>
-          <span className="text-muted-foreground">Pay within</span>
+          <span className="text-muted-foreground">
+            {partialGrace ? 'Complete remaining payment within' : 'Pay within'}
+          </span>
           <span className="font-semibold tracking-tight">{formatCountdown(remaining)}</span>
         </>
       )}

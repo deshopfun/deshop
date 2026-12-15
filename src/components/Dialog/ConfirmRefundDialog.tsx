@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -19,23 +19,42 @@ interface Props {
   orderId: number
   cancelReason?: string
   refundStatus?: string
+  refundAmount?: string
+  totalPrice?: string
+  currency?: string
   openDialog: boolean
   handleCloseDialog: () => void | Promise<void>
+}
+
+function parseAmount(raw?: string): number {
+  const n = Number(String(raw ?? '').trim())
+  return Number.isFinite(n) && n > 0 ? n : 0
 }
 
 export default function ConfirmRefundDialog({
   orderId,
   cancelReason,
   refundStatus,
+  refundAmount,
+  totalPrice,
+  currency,
   openDialog,
   handleCloseDialog,
 }: Props) {
+  const alreadyRefunded = parseAmount(refundAmount)
+  const total = parseAmount(totalPrice)
+  const remaining =
+    total > 0 ? Math.max(0, Math.round((total - alreadyRefunded) * 100) / 100) : 0
   const [mode, setMode] = useState<'approve' | 'decline'>('approve')
   const [txHash, setTxHash] = useState('')
   const [note, setNote] = useState('')
+  const [partial, setPartial] = useState(false)
+  const [amount, setAmount] = useState('')
   const confirmRefund = useConfirmRefund()
   const declineRefund = useDeclineRefund()
   const pending = confirmRefund.isPending || declineRefund.isPending
+
+  const currencyLabel = useMemo(() => (currency ? ` ${currency}` : ''), [currency])
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
     useShallow((s) => ({
@@ -45,11 +64,17 @@ export default function ConfirmRefundDialog({
     }))
   )
 
+  useEffect(() => {
+    if (!openDialog) return
+    setMode('approve')
+    setTxHash('')
+    setNote('')
+    setPartial(alreadyRefunded > 0)
+    setAmount('')
+  }, [openDialog, orderId, alreadyRefunded])
+
   const onOpenChange = (open: boolean) => {
     if (!open) {
-      setMode('approve')
-      setTxHash('')
-      setNote('')
       void handleCloseDialog()
     }
   }
@@ -68,17 +93,32 @@ export default function ConfirmRefundDialog({
         setSnackSeverity('success')
         setSnackMessage('Refund request declined')
       } else {
+        if (partial && !amount.trim()) {
+          setSnackSeverity('error')
+          setSnackMessage('Enter the partial refund amount')
+          setSnackOpen(true)
+          return
+        }
+        if (partial && remaining > 0 && Number(amount) > remaining) {
+          setSnackSeverity('error')
+          setSnackMessage(`Amount cannot exceed remaining${currencyLabel} ${remaining}`)
+          setSnackOpen(true)
+          return
+        }
         await confirmRefund.mutateAsync({
           order_id: orderId,
           tx_hash: txHash.trim() || undefined,
           note: note.trim() || undefined,
+          partial,
+          amount: amount.trim() || undefined,
         })
         setSnackSeverity('success')
-        setSnackMessage('Order marked as refunded')
+        setSnackMessage(
+          partial
+            ? 'Partial refund recorded — amounts accumulate on the order'
+            : 'Order marked as refunded'
+        )
       }
-      setTxHash('')
-      setNote('')
-      setMode('approve')
       await handleCloseDialog()
       setSnackOpen(true)
     } catch (e) {
@@ -111,11 +151,22 @@ export default function ConfirmRefundDialog({
           <p className="mt-1 text-sm text-white/85">
             {mode === 'decline'
               ? 'Explain to the buyer why this refund request cannot be approved.'
-              : 'Mark this order refunded after you settle funds with the buyer.'}
+              : canDecline
+                ? 'Approve the buyer’s request after you settle funds on-chain.'
+                : 'Proactive refund: mark the order refunded after you settle funds with the buyer (no open request required).'}
           </p>
         </div>
 
         <div className="space-y-3 px-6 py-4">
+          {!canDecline && mode === 'approve' ? (
+            <div className="flex gap-2 rounded-xl border border-sky-500/20 bg-sky-500/5 px-3 py-2.5 text-xs text-sky-900 dark:text-sky-100">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                There is no pending buyer refund request. Use this only when you already sent (or will
+                send) a wallet refund and want the order marked refunded for both sides.
+              </span>
+            </div>
+          ) : null}
           {canDecline && (
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -154,11 +205,33 @@ export default function ConfirmRefundDialog({
 
           {mode === 'approve' ? (
             <>
+              {alreadyRefunded > 0 || total > 0 ? (
+                <div className="rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+                  {alreadyRefunded > 0 ? (
+                    <p>
+                      Already refunded:{' '}
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {alreadyRefunded}
+                        {currencyLabel}
+                      </span>
+                    </p>
+                  ) : null}
+                  {remaining > 0 ? (
+                    <p className={alreadyRefunded > 0 ? 'mt-1' : undefined}>
+                      Remaining refundable:{' '}
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {remaining}
+                        {currencyLabel}
+                      </span>
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="flex gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 text-xs text-amber-800">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   Confirm only after the crypto refund is sent. Including the transaction hash gives
-                  the buyer verifiable proof.
+                  the buyer verifiable proof. Multiple partial refunds accumulate on the order.
                 </span>
               </div>
               <div>
@@ -174,6 +247,37 @@ export default function ConfirmRefundDialog({
                   maxLength={255}
                 />
               </div>
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-xs">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={partial}
+                  onChange={(e) => setPartial(e.target.checked)}
+                />
+                <span>
+                  <span className="font-semibold text-foreground">Partial refund only</span>
+                  <span className="mt-0.5 block text-muted-foreground">
+                    Adds this amount to any previous partial refunds. Leave unchecked to settle the
+                    remaining balance and close the order as fully refunded.
+                  </span>
+                </span>
+              </label>
+              {partial ? (
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium" htmlFor="refund-amount">
+                    This refund amount <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    id="refund-amount"
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder={remaining > 0 ? `up to ${remaining}` : 'e.g. 12.50'}
+                    className="rounded-xl tabular-nums"
+                    maxLength={64}
+                  />
+                </div>
+              ) : null}
               <div>
                 <label className="mb-1.5 block text-sm font-medium" htmlFor="refund-note">
                   Settlement note (optional)
@@ -227,6 +331,8 @@ export default function ConfirmRefundDialog({
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : mode === 'decline' ? (
               'Decline refund'
+            ) : partial ? (
+              'Record partial refund'
             ) : (
               'Mark refunded'
             )}

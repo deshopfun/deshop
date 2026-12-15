@@ -11,6 +11,10 @@ import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
 import Link from 'next/link'
 import { useRecommendedProducts } from '@/hooks/queries/useProductList'
+import { toPlainSnippet } from '@/utils/storyTime'
+import ProductBoostBadge from '@/components/Product/ProductBoostBadge'
+import { Badge } from '@/components/ui/badge'
+import { Sparkles } from 'lucide-react'
 
 interface Props {
   productType?: string
@@ -36,14 +40,21 @@ const Recommended = ({ productType, excludeId, pageSize = PAGE_SIZE_DEFAULT }: P
   const products = useMemo(() => {
     const merged = productsQuery.data?.pages.flat() ?? []
     const seen = new Set<number>()
-    return merged.filter((item) => {
+    const unique = merged.filter((item) => {
       if (!item?.product_id) return false
       if (excludeId && item.product_id === excludeId) return false
       if (seen.has(item.product_id)) return false
       seen.add(item.product_id)
       return true
     })
-  }, [productsQuery.data, excludeId])
+    const score = (item: (typeof unique)[number]) => {
+      let s = item.is_promote === 'true' ? 2 : 0
+      if (item.boost_weight && item.boost_weight > 0) s += Math.min(item.boost_weight, 100)
+      if (productType && item.boost_kind === 'aisle') s += 25
+      return s
+    }
+    return [...unique].sort((a, b) => score(b) - score(a))
+  }, [productsQuery.data, excludeId, productType])
 
   const loading = productsQuery.isFetchingNextPage
   const initialLoading = productsQuery.isLoading
@@ -88,51 +99,69 @@ const Recommended = ({ productType, excludeId, pageSize = PAGE_SIZE_DEFAULT }: P
       </button>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-        {products.map((item, index) => (
-          <Link
-            key={item.product_id ?? index}
-            href={`/products/${item.slug || item.product_id}`}
-            className="block"
-          >
-            <Card className="h-full hover:shadow-md hover:-translate-y-1 transition-all duration-200 overflow-hidden group">
-              <div className="relative h-48">
-                <RemoteImage
-                  src={GetAbosolutePathByRelative(item.images?.[0]?.src)}
-                  alt={item.title}
-                  fill
-                  sizes="20vw"
-                  className="object-cover"
-                />
-              </div>
+        {products.map((item, index) => {
+          const promoteSnippet =
+            item.is_promote === 'true' ? toPlainSnippet(item.body_html || '') : ''
+          return (
+            <Link
+              key={item.product_id ?? index}
+              href={`/products/${item.slug || item.product_id}`}
+              className="block"
+            >
+              <Card className="h-full hover:shadow-md hover:-translate-y-1 transition-all duration-200 overflow-hidden group">
+                <div className="relative h-48">
+                  <RemoteImage
+                    src={GetAbosolutePathByRelative(item.images?.[0]?.src)}
+                    alt={item.title}
+                    fill
+                    sizes="20vw"
+                    className="object-cover"
+                  />
+                  {item.is_promote === 'true' ? (
+                    <Badge className="absolute left-2 top-2 gap-1 border-0 bg-amber-500/95 text-[10px] font-semibold text-white hover:bg-amber-500">
+                      <Sparkles className="h-3 w-3" />
+                      Featured
+                    </Badge>
+                  ) : (
+                    <ProductBoostBadge
+                      boostWeight={item.boost_weight}
+                      boostKind={item.boost_kind}
+                      boostEndsAt={item.boost_ends_at}
+                    />
+                  )}
+                </div>
 
-              <CardContent className="p-3 flex flex-col gap-1">
-                <p className="font-semibold text-sm line-clamp-2">{item.title}</p>
+                <CardContent className="p-3 flex flex-col gap-1">
+                  <p className="font-semibold text-sm line-clamp-2">{item.title}</p>
 
-                {item.is_promote === 'true' ? (
-                  <p className="text-muted-foreground text-sm line-clamp-3">{item.body_html}</p>
-                ) : (
-                  item.variants &&
-                  item.variants.length > 0 && (
-                    <>
-                      <p className="text-xs text-muted-foreground">{item.variants[0].option}</p>
-                      <div className="flex items-center justify-between mt-1">
-                        <p className="font-bold text-red-500 text-base">
-                          <DisplayMoney
-                            amount={item.variants[0].price}
-                            fromCurrency={item.currency}
-                          />
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.variants[0].inventory_quantity} in stock
-                        </p>
-                      </div>
-                    </>
-                  )
-                )}
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
+                  {item.is_promote === 'true' ? (
+                    promoteSnippet ? (
+                      <p className="text-muted-foreground text-sm line-clamp-3">{promoteSnippet}</p>
+                    ) : null
+                  ) : (
+                    item.variants &&
+                    item.variants.length > 0 && (
+                      <>
+                        <p className="text-xs text-muted-foreground">{item.variants[0].option}</p>
+                        <div className="flex items-center justify-between mt-1">
+                          <p className="font-bold text-red-500 text-base">
+                            <DisplayMoney
+                              amount={item.variants[0].price}
+                              fromCurrency={item.currency}
+                            />
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.variants[0].inventory_quantity} in stock
+                          </p>
+                        </div>
+                      </>
+                    )
+                  )}
+                </CardContent>
+              </Card>
+            </Link>
+          )
+        })}
       </div>
 
       {hasMore ? (

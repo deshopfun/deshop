@@ -11,13 +11,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Package, Plus, ExternalLink, PackageOpen, Search, X } from 'lucide-react'
+import { Package, Plus, ExternalLink, PackageOpen, Search, X, Pin } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
 import Link from 'next/link'
-import { useManageProducts } from '@/hooks/queries/useManage'
+import { useManageProducts, useToggleProfilePin } from '@/hooks/queries/useManage'
+import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 type StatusFilter = 'all' | 'active' | 'draft' | 'archived'
 type SortKey = 'newest' | 'oldest' | 'title'
@@ -43,6 +44,7 @@ const ManageProduct = () => {
   )
 
   const productsQuery = useManageProducts()
+  const togglePin = useToggleProfilePin()
   const products = productsQuery.data ?? []
   const loading = productsQuery.isLoading
 
@@ -247,7 +249,7 @@ const ManageProduct = () => {
                       sizes="(max-width: 640px) 100vw, 25vw"
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />
-                    <div className="absolute right-2 top-2">
+                    <div className="absolute right-2 top-2 flex flex-col items-end gap-1">
                       <span
                         className={cn(
                           'rounded-full border px-2 py-1 text-xs font-semibold',
@@ -256,6 +258,11 @@ const ManageProduct = () => {
                       >
                         {status.label}
                       </span>
+                      {item.profile_pinned ? (
+                        <span className="rounded-full border border-sky-500/30 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                          Pinned
+                        </span>
+                      ) : null}
                     </div>
                   </div>
 
@@ -294,9 +301,42 @@ const ManageProduct = () => {
                       </div>
                     )}
 
-                    <div className="mt-1 flex items-center gap-1 text-xs text-sky-600 opacity-0 transition-opacity group-hover:opacity-100">
-                      <ExternalLink className="h-3 w-3" />
-                      View product
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 text-xs text-sky-600 opacity-0 transition-opacity group-hover:opacity-100">
+                        <ExternalLink className="h-3 w-3" />
+                        View product
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 gap-1 rounded-lg text-xs"
+                        disabled={togglePin.isPending}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          void (async () => {
+                            try {
+                              await togglePin.mutateAsync({
+                                product_id: item.product_id,
+                                profile_pinned: !item.profile_pinned,
+                              })
+                              setSnackSeverity('success')
+                              setSnackMessage(
+                                item.profile_pinned ? 'Unpinned from storefront' : 'Pinned on storefront'
+                              )
+                              setSnackOpen(true)
+                            } catch (err) {
+                              setSnackSeverity('error')
+                              setSnackMessage(getErrorMessage(err, 'Pin update failed'))
+                              setSnackOpen(true)
+                            }
+                          })()
+                        }}
+                      >
+                        <Pin className="h-3 w-3" />
+                        {item.profile_pinned ? 'Unpin' : 'Pin'}
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>

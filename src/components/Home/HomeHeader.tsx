@@ -11,6 +11,7 @@ import { useNotifications } from '@/hooks/queries/useNotifications'
 import { OmitMiddleString } from '@/utils/strings'
 import { useUserSetting } from '@/hooks/queries/useUserSetting'
 import { Button } from '@/components/ui/button'
+import { AccountBadge, isSpecialAccount } from '@/components/AccountBadge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -37,6 +38,8 @@ import {
   MessageCircleMore,
   Bell,
   LayoutDashboard,
+  ShieldCheck,
+  Users,
 } from 'lucide-react'
 import { SiteLogo } from '@/components/Logo/SiteLogo'
 import {
@@ -309,7 +312,10 @@ const HomeHeader = ({
                       <AvatarFallback>{username?.[0]?.toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div className="flex min-w-0 flex-col">
-                      <p className="truncate text-sm font-medium">{username}</p>
+                      <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-medium">
+                        <span className="truncate">{username}</span>
+                        <AccountBadge type={userSettingQuery.data?.account_type} compact />
+                      </p>
                       <p className="text-xs text-muted-foreground">Account</p>
                     </div>
                   </div>
@@ -351,6 +357,14 @@ const HomeHeader = ({
                         Manage
                       </Link>
                     </DropdownMenuItem>
+                    {isSpecialAccount(userSettingQuery.data?.account_type) ? (
+                      <DropdownMenuItem asChild>
+                        <Link href="/ops" className="flex w-full items-center">
+                          <ShieldCheck className="mr-2 h-4 w-4" />
+                          Ops
+                        </Link>
+                      </DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuItem asChild>
                       <Link
                         href={`/manage/${username}?tab=settings`}
@@ -399,6 +413,12 @@ const HomeHeader = ({
                             {collectNumber > 99 ? '99+' : collectNumber}
                           </Badge>
                         ) : null}
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/following" className="flex w-full items-center">
+                        <Users className="mr-2 h-4 w-4" />
+                        Following
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>

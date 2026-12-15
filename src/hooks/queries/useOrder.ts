@@ -229,6 +229,8 @@ export type CreateOrderPayload = {
   seller_uuid: string
   items: { product_id: number; slug: string; option: string; quantity: number }[]
   landing_site: string
+  referral_code?: string
+  coupon_code?: string
 }
 
 export function useCreateOrder() {

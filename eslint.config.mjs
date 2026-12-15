@@ -28,6 +28,7 @@ const config = [
       'react-hooks/set-state-in-effect': 'off',
       'react-hooks/immutability': 'off',
       'react-hooks/refs': 'off',
+      'react-hooks/purity': 'off', // Date.now() in sale/boost countdowns; revisit with clock hooks
       'no-var': 'warn',
     },
   },

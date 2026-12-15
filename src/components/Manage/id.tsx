@@ -5,11 +5,13 @@ import { useEffect, useMemo, useState } from 'react'
 import ManageOrder from './Order'
 import ManageWallet from './Wallet'
 import ManageNotification from './Notification'
+import ManagePromote from './Promote'
 import ManageSetting from './Setting'
 import ManageProduct from './Product'
 import ManageRates from './Rates'
-import { Loader2, ShieldAlert, LayoutDashboard, Package, ShoppingBag, ArrowLeftRight, Wallet, Bell, Settings, LineChart } from 'lucide-react'
+import { Loader2, ShieldAlert, LayoutDashboard, Package, ShoppingBag, ArrowLeftRight, Wallet, Bell, Settings, LineChart, Megaphone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AccountBadge } from '@/components/AccountBadge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useShallow } from 'zustand/react/shallow'
 import ManageTransaction from './Transaction'
@@ -24,6 +26,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   transactions: ArrowLeftRight,
   wallets: Wallet,
   notifications: Bell,
+  promote: Megaphone,
   rates: LineChart,
   settings: Settings,
 }
@@ -34,8 +37,9 @@ const TAB_COMPONENTS: Record<string, React.ReactNode> = {
   '2': <ManageTransaction />,
   '3': <ManageWallet />,
   '4': <ManageNotification />,
-  '5': <ManageRates />,
-  '6': <ManageSetting />,
+  '5': <ManagePromote />,
+  '6': <ManageRates />,
+  '7': <ManageSetting />,
 }
 
 const ManageDetails = () => {
@@ -141,8 +145,9 @@ const ManageDetails = () => {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  @{user.profile.username}
+                <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold text-foreground">
+                  <span className="truncate">@{user.profile.username}</span>
+                  <AccountBadge type={user.profile.account_type} compact />
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
                   {user.profile.email || 'Signed in'}
@@ -160,7 +165,7 @@ const ManageDetails = () => {
         </div>
       ) : isOwner ? (
         <div className="flex flex-col gap-5">
-          <div className="mb-1 -mx-1 overflow-x-auto px-1 lg:hidden">
+          <div className="mb-1 -mx-1 overflow-x-auto overscroll-x-contain px-1 [-ms-overflow-style:none] [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
             <div className="flex w-max gap-1 rounded-xl border border-border bg-muted/50 p-1">
               {MANAGE_TAB_DATAS.map((item) => {
                 const Icon = TAB_ICONS[item.tabId] ?? Package
@@ -171,7 +176,7 @@ const ManageDetails = () => {
                     type="button"
                     onClick={() => handleTabChange(String(item.id))}
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                       selected
                         ? 'bg-card text-sky-600 shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
@@ -185,7 +190,9 @@ const ManageDetails = () => {
             </div>
           </div>
 
-          <section className="min-h-[50vh]">{TAB_COMPONENTS[tabValue]}</section>
+          <section className="min-h-[50vh] overflow-x-auto overscroll-x-contain">
+            <div className="min-w-0">{TAB_COMPONENTS[tabValue]}</div>
+          </section>
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-24 text-center">

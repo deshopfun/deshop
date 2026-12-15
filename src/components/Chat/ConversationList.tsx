@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AccountBadge } from '@/components/AccountBadge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -28,6 +29,7 @@ import { isFlagOnline } from '@/utils/chatNavigate'
 import { useSearchTyped } from '@/hooks/queries/useSearch'
 import { useBlockedUsers, useToggleBlock } from '@/hooks/queries/useBlock'
 import { Loader2, MessageCircleOff, Search, SquarePen, Trash2, Users } from 'lucide-react'
+import { toPlainSnippet } from '@/utils/storyTime'
 import { cn } from '@/lib/utils'
 import { formatRelativeTime } from './chatTime'
 
@@ -158,8 +160,10 @@ export default function ConversationList({
                           </Avatar>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">{u.username}</p>
-                            {u.bio ? (
-                              <p className="truncate text-xs text-muted-foreground">{u.bio}</p>
+                            {toPlainSnippet(u.bio) ? (
+                              <p className="truncate text-xs text-muted-foreground">
+                                {toPlainSnippet(u.bio)}
+                              </p>
                             ) : null}
                           </div>
                         </button>
@@ -190,8 +194,10 @@ export default function ConversationList({
                           </Avatar>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">{u.username}</p>
-                            {u.bio ? (
-                              <p className="truncate text-xs text-muted-foreground">{u.bio}</p>
+                            {toPlainSnippet(u.bio) ? (
+                              <p className="truncate text-xs text-muted-foreground">
+                                {toPlainSnippet(u.bio)}
+                              </p>
                             ) : null}
                           </div>
                         </button>
@@ -320,7 +326,10 @@ export default function ConversationList({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-sm font-semibold">{c.peer_username}</p>
+                        <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-semibold">
+                          <span className="truncate">{c.peer_username}</span>
+                          <AccountBadge type={c.peer_account_type} compact />
+                        </p>
                         {c.last_message_time ? (
                           <span className="shrink-0 text-[10px] text-muted-foreground">
                             {formatRelativeTime(c.last_message_time)}

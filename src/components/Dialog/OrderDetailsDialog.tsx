@@ -14,7 +14,11 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import { OmitMiddleString, OrderStatusText } from '@/utils/strings'
 import { deriveOrderProgress } from '@/utils/orderProgress'
 import { pickPaymentTransaction } from '@/utils/paymentTx'
-import { REFUNDED_STATUSES, VOIDED_STATUSES } from '@/utils/paymentStatus'
+import {
+  isPartialRefundStatus,
+  REFUNDED_STATUSES,
+  VOIDED_STATUSES,
+} from '@/utils/paymentStatus'
 import { getPaymentExpireAt } from '@/utils/paymentExpire'
 import {
   FileText,
@@ -259,8 +263,18 @@ export default function OrderDetailsDialog({
               text={progress.orderDone ? 'Completed' : 'Open'}
             />
             <StatusChip label="Finance" done={!isClosed} text={order.financial_status || '—'} />
-            {order.refund_requested === 'true' ? (
-              <StatusChip label="Refund" done={REFUNDED_STATUSES.includes(order.financial_status)} text={REFUNDED_STATUSES.includes(order.financial_status) ? 'Refunded' : 'Requested'} />
+            {order.refund_requested === 'true' || isPartialRefundStatus(order.financial_status) ? (
+              <StatusChip
+                label="Refund"
+                done={REFUNDED_STATUSES.includes(order.financial_status)}
+                text={
+                  REFUNDED_STATUSES.includes(order.financial_status)
+                    ? 'Refunded'
+                    : isPartialRefundStatus(order.financial_status)
+                      ? 'Partial'
+                      : 'Requested'
+                }
+              />
             ) : null}
           </div>
           {order.refund_requested === 'true' && order.cancel_reason ? (

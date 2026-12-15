@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { useProductListInfinite } from '@/hooks/queries/useProductList'
@@ -14,6 +15,8 @@ type Props = {
   href: string
   tone?: 'default' | 'ink' | 'sand'
   limit?: number
+  /** Prefer Home Shelf Pin boosts (kind=home) in ranking */
+  preferHomeBoost?: boolean
 }
 
 const toneClass: Record<NonNullable<Props['tone']>, string> = {
@@ -31,6 +34,7 @@ const HomeShelf = ({
   href,
   tone = 'default',
   limit = 8,
+  preferHomeBoost = false,
 }: Props) => {
   const types =
     productTypes ?? (aisleId ? productTypesForCategoryId(aisleId) : [])
@@ -38,9 +42,27 @@ const HomeShelf = ({
   const query = useProductListInfinite({
     productTypes: csv || undefined,
     productType: types.length === 1 ? types[0] : undefined,
-    key: `home-shelf:${aisleId || csv || 'all'}`,
+    key: `home-shelf:${aisleId || csv || 'all'}${preferHomeBoost ? ':home' : ''}`,
   })
-  const items = (query.data?.pages.flatMap((p) => p) ?? []).slice(0, limit)
+  const items = useMemo(() => {
+    const flat = query.data?.pages.flatMap((p) => p) ?? []
+    const score = (item: (typeof flat)[number]) => {
+      let s = item.is_promote === 'true' ? 2 : 0
+      const w = item.boost_weight || 0
+      if (w > 0) s += Math.min(w, 100)
+      // Aisle boosts get an extra push on category shelves.
+      if (aisleId && item.boost_kind === 'aisle') s += 25
+      if (preferHomeBoost && item.boost_kind === 'home') s += 50
+      return s
+    }
+    return [...flat]
+      .sort((a, b) => {
+        const diff = score(b) - score(a)
+        if (diff !== 0) return diff
+        return Number(b.create_time || 0) - Number(a.create_time || 0)
+      })
+      .slice(0, limit)
+  }, [query.data, aisleId, limit, preferHomeBoost])
   const ink = tone === 'ink'
 
   return (

@@ -1,5 +1,5 @@
 import { useRouter } from 'next/router'
-import { ArrowRight, FilePenLine, PackagePlus, Sparkles } from 'lucide-react'
+import { ArrowRight, FilePenLine, PackagePlus, Rocket } from 'lucide-react'
 import { goCreateProduct } from '@/utils/authRoute'
 import { useUserPresistStore } from '@/lib'
 import { useShallow } from 'zustand/react/shallow'
@@ -17,9 +17,9 @@ const STEPS = [
     body: 'A product story turns a listing into a campaign: cover, highlights, FAQ, and shareable SEO page.',
   },
   {
-    icon: Sparkles,
-    title: 'Go Featured',
-    body: 'Promote for higher visibility on the home shelf and Explore — get in front of buyers actively browsing.',
+    icon: Rocket,
+    title: 'Boost in Explore',
+    body: 'Earn or buy credits, then activate a time-boxed Explore / aisle boost — paid placement, separate from Featured guides.',
   },
 ]
 
@@ -44,8 +44,8 @@ const PromotePath = () => {
               Three steps to get your product discovered
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Listings alone are quiet. Pair a sharp product page with a story and Featured placement
-              so buyers can find — and trust — what you sell.
+              Listings alone are quiet. Pair a sharp product page with a story, then use Promote
+              credits to boost Discoverability in Explore — without platform commission.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -58,10 +58,10 @@ const PromotePath = () => {
               <ArrowRight className="h-4 w-4" />
             </button>
             <Link
-              href="/docs/fees"
+              href="/manage/promote"
               className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
             >
-              See fees
+              Open Promote
             </Link>
           </div>
         </div>

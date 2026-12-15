@@ -170,27 +170,3 @@ function getVoidedText(alignment: Alignment, cancelReasonType?: string): string 
   }
 }
 
-export function OrderShippingStatusText(
-  alignment: Alignment,
-  financialStatus: string,
-  shippingConfirm: boolean,
-  shippingType: number
-): string {
-  // 未付款或已取消/退款的订单，不显示发货相关状态
-  if (
-    financialStatus === FINANCIAL_STATUS.PENDING ||
-    financialStatus === FINANCIAL_STATUS.VOIDED ||
-    financialStatus === FINANCIAL_STATUS.REFUNDED
-  ) {
-    return ''
-  }
-
-  if (!shippingConfirm) {
-    if (shippingType === 1) {
-      return alignment === 'buy' ? 'Goods to be received' : 'Waiting for delivery'
-    }
-    return alignment === 'buy' ? 'To be picked up' : 'Waiting for buyers to pick up'
-  }
-
-  return 'Shipping transaction successful'
-}

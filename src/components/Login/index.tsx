@@ -75,8 +75,13 @@ const Login = () => {
 
     try {
       if (step === 'totp') {
-        if (!totp || !pendingToken) return showError('Please enter the authenticator code')
-        const data = await login2FA.mutateAsync({ pending_token: pendingToken, code: totp })
+        if (!totp.trim() || !pendingToken) {
+          return showError('Enter an authenticator or recovery code')
+        }
+        const data = await login2FA.mutateAsync({
+          pending_token: pendingToken,
+          code: totp.trim(),
+        })
         completeLogin(data.auth, data.uuid)
         return
       }
@@ -244,19 +249,21 @@ const Login = () => {
                   <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="totp"
-                    inputMode="numeric"
                     autoComplete="one-time-code"
                     value={totp}
-                    onChange={(e) => setTotp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    onChange={(e) =>
+                      setTotp(e.target.value.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 12).toUpperCase())
+                    }
                     onKeyDown={handleKeyDown}
-                    placeholder="123456"
+                    placeholder="123456 or ABCD-EFGH"
                     className="pl-9 h-11 tracking-widest font-mono"
-                    maxLength={6}
+                    maxLength={12}
                     autoFocus
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Open Google Authenticator (or Authy) and enter the current 6-digit code for Deshop.
+                  Enter your 6-digit authenticator code, or a one-time recovery code if you lost the
+                  app.
                 </p>
               </div>
             )}

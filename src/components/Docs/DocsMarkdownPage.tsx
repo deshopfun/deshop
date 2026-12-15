@@ -11,6 +11,7 @@ const DOC_NAV = [
   { href: '/docs/privacy-policy', label: 'Privacy' },
   { href: '/docs/terms-and-conditions', label: 'Terms' },
   { href: '/docs/fees', label: 'Fees' },
+  { href: '/docs/referral', label: 'Referral' },
 ] as const
 
 type Props = {

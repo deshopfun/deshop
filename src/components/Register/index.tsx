@@ -16,12 +16,20 @@ import ThemeCycleButton from '@/components/Theme/ThemeCycleButton'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const features = [
-  { icon: Globe, title: 'Decentralized', desc: 'No third-party constraints, fully open platform' },
-  { icon: Zap, title: 'Free Trading', desc: 'List and sell products with zero platform fees' },
+  {
+    icon: Globe,
+    title: 'Non-custodial',
+    desc: 'Wallet-to-wallet checkout — Deshop never holds your crypto',
+  },
+  {
+    icon: Zap,
+    title: 'Zero platform commission',
+    desc: 'No listing fee or checkout cut; optional Promote boosts are separate ads',
+  },
   {
     icon: ShieldCheck,
-    title: 'Crypto Payments',
-    desc: 'Receive payments directly in cryptocurrency',
+    title: 'Crypto payments',
+    desc: 'Multi-chain and Lightning payouts to wallets you control',
   },
 ]
 
@@ -103,9 +111,9 @@ const Register = () => {
                 </span>
               </h1>
               <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
-                Deshop is a Decentralized open source product display and trading platform where
-                anyone can list products, anyone can purchase products, with no third-party
-                constraints.
+                Deshop is a non-custodial digital marketplace: list virtual goods, get paid
+                wallet-to-wallet, and keep custody of your funds. Optional Promote credits are ads —
+                not a trading commission.
               </p>
             </div>
           </div>

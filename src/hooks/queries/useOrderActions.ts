@@ -28,19 +28,6 @@ export function useConfirmPayment() {
   })
 }
 
-export function useConfirmShipping() {
-  return useMutation({
-    mutationFn: async (payload: { order_id: number; confirm_number: string }) => {
-      const response = (await axios.put(
-        Http.order_confirm_shipping,
-        payload
-      )) as ApiResponse<unknown>
-      if (!response.result) throw new Error(toUserMessage(response.message, 'Confirmation failed'))
-      return response
-    },
-  })
-}
-
 export function useDeliverOrder() {
   return useMutation({
     mutationFn: async (payload: {
@@ -83,7 +70,13 @@ export function useRequestRefund() {
 
 export function useConfirmRefund() {
   return useMutation({
-    mutationFn: async (payload: { order_id: number; tx_hash?: string; note?: string }) => {
+    mutationFn: async (payload: {
+      order_id: number
+      tx_hash?: string
+      note?: string
+      partial?: boolean
+      amount?: string
+    }) => {
       const response = (await axios.put(Http.order_confirm_refund, payload)) as ApiResponse<unknown>
       if (!response.result) {
         throw new Error(toUserMessage(response.message, 'Could not confirm refund'))

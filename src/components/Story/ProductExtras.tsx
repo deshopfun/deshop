@@ -113,9 +113,17 @@ export function StoryTractionSection({
         />
         <MetricCard
           icon={BadgeCheck}
-          label="From"
-          value={formatMoney(stats.currency, stats.starting_price)}
-          hint={stats.is_promote === 'true' ? 'Featured product' : 'Listed price'}
+          label={stats.is_promote === 'true' ? 'Placement' : 'From'}
+          value={
+            stats.is_promote === 'true'
+              ? 'Featured'
+              : formatMoney(stats.currency, stats.starting_price)
+          }
+          hint={
+            stats.is_promote === 'true'
+              ? 'Guide listing · open product for plans'
+              : 'Listed price'
+          }
         />
       </div>
     </section>
@@ -154,9 +162,12 @@ export function StoryCompareSection({
         Number(stats.collect_count) >= Number(compare.featured_avg_collects || 0),
     },
     {
-      label: 'Starting price',
-      yours: formatMoney(stats.currency, stats.starting_price),
-      featured: formatMoney(stats.currency, compare.featured_avg_price),
+      label: stats.is_promote === 'true' ? 'Listing type' : 'Starting price',
+      yours:
+        stats.is_promote === 'true'
+          ? 'Featured guide'
+          : formatMoney(stats.currency, stats.starting_price),
+      featured: 'Featured avg',
       better: null as boolean | null,
     },
   ]
@@ -255,7 +266,7 @@ export function StoryFeaturedPeersSection({
                   {p.title}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {formatMoney(p.currency, p.starting_price)}
+                  Featured guide
                   {Number(p.rating_count) > 0
                     ? ` · ${p.rating_average}★ (${p.rating_count})`
                     : ''}
@@ -441,15 +452,28 @@ export function StoryProductCta({
   currency?: string
   isPromote?: string
 }) {
+  const featured = isPromote === 'true'
   return (
-    <section className="overflow-hidden rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-500/10 via-card to-card p-5 sm:p-6">
+    <section
+      className={cn(
+        'overflow-hidden rounded-2xl border p-5 sm:p-6',
+        featured
+          ? 'border-amber-500/25 bg-gradient-to-br from-amber-500/10 via-card to-card'
+          : 'border-sky-500/20 bg-gradient-to-br from-sky-500/10 via-card to-card'
+      )}
+    >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-sky-600">
-              Ready to buy
+            <p
+              className={cn(
+                'text-xs font-medium uppercase tracking-wide',
+                featured ? 'text-amber-700 dark:text-amber-300' : 'text-sky-600'
+              )}
+            >
+              {featured ? 'Featured guide' : 'Ready to buy'}
             </p>
-            {isPromote === 'true' ? (
+            {featured ? (
               <Badge className="rounded-full bg-amber-500/15 text-amber-700 hover:bg-amber-500/15">
                 Featured
               </Badge>
@@ -460,16 +484,24 @@ export function StoryProductCta({
           </h2>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Users className="h-3.5 w-3.5" />
-            Crypto checkout · digital delivery
-            {startingPrice
-              ? ` · from ${formatMoney(currency, startingPrice)}`
-              : ''}
+            {featured
+              ? 'Compare plans · open official pricing from the listing'
+              : `Crypto checkout · digital delivery${
+                  startingPrice ? ` · from ${formatMoney(currency, startingPrice)}` : ''
+                }`}
           </p>
         </div>
         <Link href={href} className="shrink-0">
-          <Button className="h-11 w-full gap-2 bg-sky-500 text-white hover:bg-sky-600 sm:w-auto">
+          <Button
+            className={cn(
+              'h-11 w-full gap-2 text-white sm:w-auto',
+              featured
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-sky-500 hover:bg-sky-600'
+            )}
+          >
             <ShoppingBag className="h-4 w-4" />
-            View product
+            {featured ? 'Open listing' : 'View product'}
           </Button>
         </Link>
       </div>

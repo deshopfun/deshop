@@ -8,7 +8,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useCollectList, useToggleCollect } from '@/hooks/queries/useCollect'
 import RemoteImage from '@/components/Image/RemoteImage'
 import Link from 'next/link'
-import { stripHtml } from '@/utils/storyTime'
+import { toPlainSnippet } from '@/utils/storyTime'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 const Collect = () => {
@@ -89,7 +89,7 @@ const Collect = () => {
       ) : collectProduct.length > 0 ? (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
           {collectProduct.map((item, index) => {
-            const plain = stripHtml(item.description || '').trim()
+            const plain = toPlainSnippet(item.description)
             return (
               <Card
                 key={item.bind_id ?? index}

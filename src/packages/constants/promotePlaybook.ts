@@ -324,3 +324,12 @@ export const PAYMENTS_COMPARE_SPEC_LABELS = [
   'Primary assets',
   'Best for',
 ] as const
+
+/** Spec rows for Open Source Featured guides (pricing / license compare). */
+export const OPEN_SOURCE_COMPARE_SPEC_LABELS = [
+  'License',
+  'Pricing',
+  'Self-host',
+  'Primary stack',
+  'Best for',
+] as const

@@ -22,6 +22,7 @@ import Link from 'next/link'
 import ContactSellerButton from '@/components/Chat/ContactSellerButton'
 import type { ProductType } from '@/utils/types'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
+import { toPlainSnippet } from '@/utils/storyTime'
 
 type Tab = 'products' | 'profiles'
 
@@ -345,7 +346,10 @@ const Search = () => {
                   <p className="truncate text-base font-medium text-foreground">{p.username}</p>
                   <div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
                     <span>@{p.username}</span>
-                    {p.bio && <span className="truncate">{p.bio}</span>}
+                    {(() => {
+                      const bio = toPlainSnippet(p.bio)
+                      return bio ? <span className="truncate">{bio}</span> : null
+                    })()}
                   </div>
                 </div>
 

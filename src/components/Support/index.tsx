@@ -285,8 +285,9 @@ const Support = () => {
               <p className="font-semibold text-foreground">Ticket submitted</p>
               <p className="max-w-sm text-sm text-muted-foreground">
                 Reference{' '}
-                <span className="font-mono font-medium text-foreground">{ticketNo}</span>. We&apos;ll
-                follow up at the email you provided.
+                <span className="font-mono font-medium text-foreground">{ticketNo}</span>. A
+                confirmation email is on the way; we typically reply within 24 hours at the address
+                you provided.
               </p>
               <Button
                 variant="outline"

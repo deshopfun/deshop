@@ -8,7 +8,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useBrowseHistoryList, useDeleteBrowseHistory } from '@/hooks/queries/useBrowseHistory'
 import RemoteImage from '@/components/Image/RemoteImage'
 import Link from 'next/link'
-import { stripHtml } from '@/utils/storyTime'
+import { toPlainSnippet } from '@/utils/storyTime'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 
 function formatViewedAt(ms?: number) {
@@ -124,7 +124,7 @@ const History = () => {
       ) : items.length > 0 ? (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
           {items.map((item, index) => {
-            const plain = stripHtml(item.description || '').trim()
+            const plain = toPlainSnippet(item.description)
             const viewed = formatViewedAt(item.viewed_at)
             return (
               <Card

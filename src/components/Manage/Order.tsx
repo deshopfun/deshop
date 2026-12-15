@@ -48,7 +48,11 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
 import OrderStepper from './OrderStepper'
-import { REFUNDED_STATUSES, VOIDED_STATUSES } from '@/utils/paymentStatus'
+import {
+  isPartialRefundStatus,
+  REFUNDED_STATUSES,
+  VOIDED_STATUSES,
+} from '@/utils/paymentStatus'
 import { deriveOrderProgress } from '@/utils/orderProgress'
 import OrderCancelledBanner from '@/components/Order/OrderCancelledBanner'
 import { listDetectedPaymentTxs, pickPaymentTransaction } from '@/utils/paymentTx'
@@ -407,17 +411,21 @@ const ManageOrder = () => {
                         'border-b border-border px-5 py-3 text-xs sm:px-6',
                         item.refund_status === 'refunded'
                           ? 'bg-emerald-500/5 text-emerald-800'
-                          : item.refund_status === 'declined'
-                            ? 'bg-red-500/5 text-red-800'
-                            : 'bg-orange-500/5 text-orange-800'
+                          : item.refund_status === 'partial'
+                            ? 'bg-sky-500/5 text-sky-800'
+                            : item.refund_status === 'declined'
+                              ? 'bg-red-500/5 text-red-800'
+                              : 'bg-orange-500/5 text-orange-800'
                       )}
                     >
                       <p className="font-semibold">
                         {item.refund_status === 'refunded'
                           ? 'Refund completed'
-                          : item.refund_status === 'declined'
-                            ? 'Refund declined by seller'
-                            : 'Refund in progress · waiting for seller response'}
+                          : item.refund_status === 'partial'
+                            ? 'Partial refund recorded · order still open'
+                            : item.refund_status === 'declined'
+                              ? 'Refund declined by seller'
+                              : 'Refund in progress · waiting for seller response'}
                       </p>
                       {item.refund_tx_hash ? (
                         <p className="mt-1 font-mono text-[11px] break-all">
@@ -467,6 +475,15 @@ const ManageOrder = () => {
                               className="rounded-lg border-emerald-500/30 bg-emerald-500/10 text-[11px] font-medium text-emerald-700"
                             >
                               Payment detected · awaiting seller confirmation
+                            </Badge>
+                          ) : null}
+                          {isPartialRefundStatus(item.financial_status) ? (
+                            <Badge
+                              variant="outline"
+                              className="rounded-lg border-amber-500/30 bg-amber-500/10 text-[11px] font-medium text-amber-700"
+                            >
+                              Partially refunded
+                              {item.refund_amount ? ` · ${item.refund_amount}` : ''}
                             </Badge>
                           ) : null}
                           {item.refund_requested === 'true' &&
@@ -976,6 +993,9 @@ const ManageOrder = () => {
             orderId={currentOrder.order_id}
             cancelReason={currentOrder.cancel_reason}
             refundStatus={currentOrder.refund_status}
+            refundAmount={currentOrder.refund_amount}
+            totalPrice={currentOrder.total_price}
+            currency={currentOrder.currency}
             openDialog={openConfirmRefundDialog}
             handleCloseDialog={refreshAndClose(setOpenConfirmRefundDialog)}
           />

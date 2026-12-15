@@ -9,14 +9,18 @@ import Explore from '@/components/Explore'
 import Live from '@/components/Live'
 import ProfileDetails from '@/components/Profile/id'
 import Support from '@/components/Support'
+import Ops from '@/components/Ops'
+import CollectionPage from '@/components/Collection'
 import ProductDetails from '@/components/Product/id'
 import DocsFees from '@/components/Docs/Fees'
+import DocsReferral from '@/components/Docs/Referral'
 import DocsPrivacyPolicy from '@/components/Docs/PrivacyPolicy'
 import DocsTermsAndConditions from '@/components/Docs/TermsAndConditions'
 import Blockchain from '@/components/Blockchain'
 import Search from '@/components/Search'
 import StoryDetails from '@/components/Story/id'
 import PaymentsCompare from '@/components/Compare/Payments'
+import OpenSourceCompare from '@/components/Compare/OpenSource'
 
 const PageLoading = () => (
   <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
@@ -35,7 +39,6 @@ function lazyPage(loader: () => Promise<{ default: ComponentType<object> }>) {
 const Login = lazyPage(() => import('@/components/Login'))
 const Register = lazyPage(() => import('@/components/Register'))
 const EmailConfirm = lazyPage(() => import('@/components/EmailConfirm'))
-const ForgotPassword = lazyPage(() => import('@/components/ForgotPassword'))
 const Notification = lazyPage(() => import('@/components/Notification'))
 const Chat = lazyPage(() => import('@/components/Chat'))
 const Create = lazyPage(() => import('@/components/Create'))
@@ -44,6 +47,7 @@ const Checkout = lazyPage(() => import('@/components/Checkout'))
 const CheckoutDetails = lazyPage(() => import('@/components/Checkout/id'))
 const PaymentDetails = lazyPage(() => import('@/components/Payment/id'))
 const Collect = lazyPage(() => import('@/components/Collect'))
+const Following = lazyPage(() => import('@/components/Following'))
 const History = lazyPage(() => import('@/components/History'))
 const OrderDetails = lazyPage(() => import('@/components/Order/id'))
 const Manage = lazyPage(() => import('@/components/Manage'))
@@ -66,8 +70,9 @@ export const routes: RouteType[] = [
   {
     path: '/welcome',
     name: 'Welcome',
-    title: 'Welcome',
-    description: 'Get started on Deshop — create your storefront and list virtual goods.',
+    title: 'How DeShop works',
+    description:
+      'Learn how buyers and sellers use DeShop — browse digital goods, pay wallet to wallet, and complete orders without custodial funds.',
     Component: Welcome,
     enableSidebar: false,
     enableHomeHeader: false,
@@ -108,17 +113,6 @@ export const routes: RouteType[] = [
     noIndex: true,
   },
   {
-    path: '/forgot-password',
-    name: 'ForgotPassword',
-    title: 'Forgot password',
-    Component: ForgotPassword,
-    enableSidebar: false,
-    enableHomeHeader: false,
-    enableHomeFooter: false,
-    needLogin: false,
-    noIndex: true,
-  },
-  {
     path: '/explore',
     name: 'Explore',
     title: 'Explore',
@@ -142,10 +136,22 @@ export const routes: RouteType[] = [
     needLogin: false,
   },
   {
+    path: '/compare/open-source',
+    name: 'CompareOpenSource',
+    title: 'Compare Open Source',
+    description:
+      'Side-by-side Featured guides for open-source tools — license, pricing, self-host, and fit.',
+    Component: OpenSourceCompare,
+    enableSidebar: false,
+    enableHomeHeader: true,
+    enableHomeFooter: true,
+    needLogin: false,
+  },
+  {
     path: '/live',
     name: 'Live',
-    title: 'Live',
-    description: 'Follow live marketplace activity and recent trades on Deshop.',
+    title: 'Live activity',
+    description: 'Recent wallet-to-wallet checkouts and marketplace activity on Deshop.',
     Component: Live,
     enableSidebar: false,
     enableHomeHeader: true,
@@ -186,6 +192,17 @@ export const routes: RouteType[] = [
     needLogin: false,
   },
   {
+    path: '/collection/[user]/[slug]',
+    name: 'Collection',
+    title: 'Collection',
+    description: 'Curated product collection from a DeShop seller store.',
+    Component: CollectionPage,
+    enableSidebar: false,
+    enableHomeHeader: true,
+    enableHomeFooter: true,
+    needLogin: false,
+  },
+  {
     path: '/support',
     name: 'Support',
     title: 'Help Center',
@@ -195,6 +212,18 @@ export const routes: RouteType[] = [
     enableHomeHeader: true,
     enableHomeFooter: true,
     needLogin: false,
+  },
+  {
+    path: '/ops',
+    name: 'Ops',
+    title: 'Ops console',
+    description: 'Official and support console for tickets, reports, and moderation.',
+    Component: Ops,
+    enableSidebar: false,
+    enableHomeHeader: true,
+    enableHomeFooter: true,
+    needLogin: true,
+    noIndex: true,
   },
   {
     path: '/create',
@@ -275,6 +304,18 @@ export const routes: RouteType[] = [
     noIndex: true,
   },
   {
+    path: '/following',
+    name: 'Following',
+    title: 'Following',
+    description: 'Listings from sellers you follow — updated when they publish.',
+    Component: Following,
+    enableSidebar: false,
+    enableHomeHeader: true,
+    enableHomeFooter: true,
+    needLogin: true,
+    noIndex: true,
+  },
+  {
     path: '/history',
     name: 'History',
     title: 'Browsing history',
@@ -324,6 +365,17 @@ export const routes: RouteType[] = [
     title: 'Fees',
     description: 'Deshop marketplace fees and pricing details.',
     Component: DocsFees,
+    enableSidebar: false,
+    enableHomeHeader: true,
+    enableHomeFooter: true,
+    needLogin: false,
+  },
+  {
+    path: '/docs/referral',
+    name: 'Referral',
+    title: 'Referral',
+    description: 'Campaign share links and attribution — no affiliate payouts on Deshop.',
+    Component: DocsReferral,
     enableSidebar: false,
     enableHomeHeader: true,
     enableHomeFooter: true,

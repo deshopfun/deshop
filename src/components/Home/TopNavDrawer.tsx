@@ -14,6 +14,7 @@ import {
   Shield,
   FileText,
   Radius,
+  Users,
 } from 'lucide-react'
 import { SiteLogo } from '@/components/Logo/SiteLogo'
 import { PRODUCT_CATEGORY_TREE, buildExploreCategoryHref } from '@/packages/constants'
@@ -80,6 +81,7 @@ const TopNavDrawer = ({ open, onOpenChange }: Props) => {
     ...(isLogin
       ? [
           { label: 'Favorites', href: '/collect', icon: Heart },
+          { label: 'Following', href: '/following', icon: Users },
           { label: 'History', href: '/history', icon: History },
           {
             label: 'Notifications',

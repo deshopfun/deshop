@@ -40,6 +40,7 @@ import {
   Radar,
   CalendarDays,
   Sparkles,
+  RotateCcw,
 } from 'lucide-react'
 import { useAIOrderHelp } from '@/hooks/queries/useAI'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
@@ -48,7 +49,11 @@ import { GetAbosolutePathByRelative } from '@/utils/image'
 import RemoteImage from '@/components/Image/RemoteImage'
 import { useShallow } from 'zustand/react/shallow'
 import type { LucideIcon } from 'lucide-react'
-import { REFUNDED_STATUSES, VOIDED_STATUSES } from '@/utils/paymentStatus'
+import {
+  isPartialRefundStatus,
+  REFUNDED_STATUSES,
+  VOIDED_STATUSES,
+} from '@/utils/paymentStatus'
 import { deriveOrderProgress } from '@/utils/orderProgress'
 import OrderFlowStepper from '@/components/Order/OrderFlowStepper'
 import PaymentCountdown from '@/components/Payment/PaymentCountdown'
@@ -62,6 +67,7 @@ import {
 import type { TransactionType } from '@/utils/types'
 import { CANCEL_REASON_TYPE } from '@/packages/constants/market'
 import { useConfirmReceipt } from '@/hooks/queries/useOrderActions'
+import RequestRefundDialog from '@/components/Dialog/RequestRefundDialog'
 
 const InfoRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="flex items-center justify-between gap-4 border-b border-dashed border-border py-2 last:border-0">
@@ -301,6 +307,8 @@ const OrderDetails = () => {
     void orderQuery.refetch()
   }, [orderQuery])
 
+  const [openRequestRefund, setOpenRequestRefund] = useState(false)
+
   const money = useFiatDisplay({ fromCurrencies: [order?.currency] })
 
   if (loading) {
@@ -336,6 +344,7 @@ const OrderDetails = () => {
 
   const isVoided = VOIDED_STATUSES.includes(order.financial_status)
   const isRefunded = REFUNDED_STATUSES.includes(order.financial_status)
+  const isPartialRefund = isPartialRefundStatus(order.financial_status)
   const isClosed = isVoided || isRefunded
 
   const { paymentDone, orderDone } = deriveOrderProgress(order)
@@ -617,6 +626,20 @@ const OrderDetails = () => {
         </CardContent>
       </Card>
 
+      {isSeller &&
+      !order.delivered_at &&
+      (order.events ?? []).some((ev) => ev.event_type === 'delivery_webhook_failed') ? (
+        <Card className="rounded-2xl border-amber-500/30 bg-amber-500/5">
+          <CardContent className="flex flex-col gap-2 p-6 text-sm">
+            <p className="font-semibold text-foreground">Delivery webhook failed</p>
+            <p className="text-xs text-muted-foreground">
+              Automatic retries exhausted. Fulfill this order manually from Manage → Orders, or fix
+              your webhook and wait for the next paid order. Check the timeline below for details.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {isParticipant && order.delivered_at ? (
         <Card className="rounded-2xl border-sky-500/30 bg-sky-500/5">
           <CardContent className="flex flex-col gap-3 p-6">
@@ -750,6 +773,41 @@ const OrderDetails = () => {
         </Card>
       ) : null}
 
+      {isBuyer &&
+      paymentDone &&
+      !isRefunded &&
+      !isVoided &&
+      (!order.refund_status ||
+        order.refund_status === 'declined' ||
+        order.refund_status === 'partial' ||
+        isPartialRefund) ? (
+        <Card className="rounded-2xl border-orange-500/25 bg-orange-500/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-6">
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {isPartialRefund ? 'Request remaining refund?' : 'Need a refund?'}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Deshop is non-custodial — requesting a refund opens a ticket for the seller to settle
+                on-chain. It does not move funds automatically.
+                {isPartialRefund
+                  ? ' A partial refund was already recorded; you can ask for the remainder.'
+                  : ''}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-1.5 rounded-xl"
+              onClick={() => setOpenRequestRefund(true)}
+            >
+              <RotateCcw className="h-4 w-4" />
+              {isPartialRefund ? 'Request remainder' : 'Request refund'}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {isParticipant && order.refund_status ? (
         <Card
           className={cn(
@@ -765,10 +823,18 @@ const OrderDetails = () => {
             <p className="font-semibold text-foreground">
               {order.refund_status === 'refunded'
                 ? 'Refund completed'
-                : order.refund_status === 'declined'
-                  ? 'Refund declined by seller'
-                  : 'Refund in progress · waiting for seller response'}
+                : order.refund_status === 'partial' || isPartialRefund
+                  ? 'Partial refund recorded · order still open'
+                  : order.refund_status === 'declined'
+                    ? 'Refund declined by seller'
+                    : 'Refund in progress · waiting for seller response'}
             </p>
+            {order.refund_amount ? (
+              <p className="text-xs text-foreground">
+                Amount: <span className="font-semibold tabular-nums">{order.refund_amount}</span>
+                {order.currency ? ` ${order.currency}` : ''}
+              </p>
+            ) : null}
             {order.refund_tx_hash ? (
               <p className="font-mono text-xs text-muted-foreground break-all">
                 Refund proof: {order.refund_tx_hash}
@@ -780,6 +846,15 @@ const OrderDetails = () => {
           </CardContent>
         </Card>
       ) : null}
+
+      <RequestRefundDialog
+        orderId={Number(order.order_id)}
+        openDialog={openRequestRefund}
+        handleCloseDialog={async () => {
+          setOpenRequestRefund(false)
+          await orderQuery.refetch()
+        }}
+      />
 
       {isParticipant && order.events && order.events.length > 0 ? (
         <Card className="rounded-2xl border-border bg-card">

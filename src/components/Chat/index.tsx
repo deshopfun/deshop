@@ -3,7 +3,7 @@ import { useRouter } from 'next/router'
 import { useSnackPresistStore, useUserPresistStore } from '@/lib'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { MessageCircle, Lock } from 'lucide-react'
+import { MessageCircle, Lock, WifiOff, Loader2 } from 'lucide-react'
 import { Conversation, ConversationMessage, ProfileType } from '@/utils/types'
 import { useChatSocket } from '@/hooks/useChatSocket'
 import { useShallow } from 'zustand/react/shallow'
@@ -245,7 +245,7 @@ const Chat = () => {
     }
   }
 
-  const { send: sendWs } = useChatSocket({
+  const { send: sendWs, status: wsStatus, retry: retryWs } = useChatSocket({
     enabled: isLogin,
 
     onAck: (payload) => {
@@ -642,6 +642,25 @@ const Chat = () => {
           </div>
         </div>
       </div>
+
+      {wsStatus === 'reconnecting' || wsStatus === 'connecting' ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-amber-900 dark:text-amber-100">
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+          Reconnecting realtime chat… messages still send over HTTP while we retry.
+        </div>
+      ) : null}
+      {wsStatus === 'failed' ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+          <span className="inline-flex items-center gap-2">
+            <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            Live chat disconnected. Refresh the page or retry — sending still works without the
+            socket.
+          </span>
+          <Button type="button" size="sm" variant="outline" className="h-7 rounded-lg" onClick={retryWs}>
+            Retry connection
+          </Button>
+        </div>
+      ) : null}
 
       <Card className="h-[75vh] overflow-hidden rounded-2xl border-border bg-card p-0">
         <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[320px_1fr]">

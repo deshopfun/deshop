@@ -77,6 +77,7 @@ const ProductVariant = (props: Props) => {
   const [image, setImage] = useState('')
   const [barcode, setBarcode] = useState('')
   const [compareAtPrice, setCompareAtPrice] = useState('')
+  const [saleEndsLocal, setSaleEndsLocal] = useState('') // datetime-local value
   const [inventoryPolicy, setInventoryPolicy] = useState(false)
   const [inventoryQuantity, setInventoryQuantity] = useState('')
   const [price, setPrice] = useState('')
@@ -172,6 +173,7 @@ const ProductVariant = (props: Props) => {
     setImage('')
     setBarcode('')
     setCompareAtPrice('')
+    setSaleEndsLocal('')
     setInventoryPolicy(false)
     setInventoryQuantity('')
     setPrice('')
@@ -188,6 +190,15 @@ const ProductVariant = (props: Props) => {
     setImage(d.image)
     setBarcode(d.barcode)
     setCompareAtPrice(d.compare_at_price)
+    if (d.sale_ends_at && d.sale_ends_at > 0) {
+      const dt = new Date(d.sale_ends_at)
+      const pad = (n: number) => String(n).padStart(2, '0')
+      setSaleEndsLocal(
+        `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`
+      )
+    } else {
+      setSaleEndsLocal('')
+    }
     setInventoryPolicy(d.inventory_policy === 'true')
     setInventoryQuantity(String(d.inventory_quantity ?? ''))
     setPrice(d.price)
@@ -293,6 +304,7 @@ const ProductVariant = (props: Props) => {
         price,
         currency,
         compare_at_price: compareAtPrice,
+        sale_ends_at: saleEndsLocal ? new Date(saleEndsLocal).getTime() : 0,
         tip,
         discounts,
         barcode: barcode.trim(),
@@ -647,6 +659,18 @@ const ProductVariant = (props: Props) => {
               placeholder="0.00"
               currencyCode={currencyCode}
             />
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-foreground">Sale ends (optional)</label>
+              <input
+                type="datetime-local"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={saleEndsLocal}
+                onChange={(e) => setSaleEndsLocal(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Shows a limited-time sale badge while compare-at is higher than price.
+              </p>
+            </div>
             <CurrencyInput
               label={`${SERVICE_FEE_LABEL} (optional)`}
               desc={PRICING_COPY.tip}

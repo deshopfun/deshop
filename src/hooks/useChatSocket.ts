@@ -61,6 +61,10 @@ interface UseChatSocketOptions {
 
 const HEARTBEAT_INTERVAL_MS = 25000
 const MAX_RECONNECT_DELAY_MS = 30000
+/** After this many failed reconnects, stop auto-retry and surface UI guidance. */
+const MAX_RECONNECT_ATTEMPTS = 8
+
+export type ChatSocketStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'failed'
 
 // Legacy fallback: only when NEXT_PUBLIC_WS_AUTH_IN_QUERY=true (tokens leak into access logs / Referer).
 // Forced off in production builds so a misconfigured env cannot re-enable query tokens.
@@ -89,6 +93,7 @@ function buildAuthProtocol(token: string): string {
 
 export function useChatSocket(options: UseChatSocketOptions) {
   const [connected, setConnected] = useState(false)
+  const [status, setStatus] = useState<ChatSocketStatus>('idle')
   const wsRef = useRef<WebSocket | null>(null)
   const reconnectAttemptRef = useRef(0)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout>>(null)
@@ -108,6 +113,8 @@ export function useChatSocket(options: UseChatSocketOptions) {
   const connect = useCallback(() => {
     if (!enabledRef.current) return
 
+    setStatus((prev) => (prev === 'connected' ? 'connected' : 'connecting'))
+
     const token = getAuthToken()
     const baseUrl = `${Http.baseWsHttpPath}/api/client/chat/ws`
     const url =
@@ -125,6 +132,7 @@ export function useChatSocket(options: UseChatSocketOptions) {
 
     ws.onopen = () => {
       setConnected(true)
+      setStatus('connected')
       reconnectAttemptRef.current = 0
 
       if (!AUTH_IN_QUERY && token && ws.readyState === WebSocket.OPEN) {
@@ -170,10 +178,19 @@ export function useChatSocket(options: UseChatSocketOptions) {
       setConnected(false)
       if (heartbeatTimerRef.current) clearInterval(heartbeatTimerRef.current)
 
-      if (!enabledRef.current) return // 组件卸载/登出，不用重连
+      if (!enabledRef.current) {
+        setStatus('idle')
+        return // 组件卸载/登出，不用重连
+      }
 
-      // 指数退避重连：1s, 2s, 4s, 8s... 封顶 30s，避免服务端刚重启就被大量客户端同时打爆重连请求
       const attempt = reconnectAttemptRef.current++
+      if (attempt >= MAX_RECONNECT_ATTEMPTS) {
+        setStatus('failed')
+        return
+      }
+
+      setStatus('reconnecting')
+      // 指数退避重连：1s, 2s, 4s, 8s... 封顶 30s
       const delay = Math.min(1000 * 2 ** attempt, MAX_RECONNECT_DELAY_MS)
       reconnectTimerRef.current = setTimeout(connect, delay)
     }
@@ -185,7 +202,11 @@ export function useChatSocket(options: UseChatSocketOptions) {
 
   useEffect(() => {
     if (options.enabled) {
+      reconnectAttemptRef.current = 0
       connect()
+    } else {
+      setStatus('idle')
+      setConnected(false)
     }
 
     return () => {
@@ -196,6 +217,15 @@ export function useChatSocket(options: UseChatSocketOptions) {
     }
   }, [options.enabled, connect, cleanup])
 
+  const retry = useCallback(() => {
+    cleanup()
+    wsRef.current?.close()
+    wsRef.current = null
+    reconnectAttemptRef.current = 0
+    setStatus('connecting')
+    connect()
+  }, [cleanup, connect])
+
   const send = useCallback((envelope: ClientEnvelope): boolean => {
     if (envelope.type === 'auth') return false
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -205,5 +235,5 @@ export function useChatSocket(options: UseChatSocketOptions) {
     return false // 调用方根据返回值决定要不要把这条消息标记成"发送失败"
   }, [])
 
-  return { connected, send }
+  return { connected, status, retry, send }
 }

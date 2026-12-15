@@ -25,31 +25,7 @@ export const COLLECT_TYPE = {
 
 export const REPORT_TYPE = {
   PRODUCT: 'product',
-  LIVE: 'live',
   CHAT: 'chat',
-}
-
-export const SHIPPING_TYPE = {
-  DELIVERY: 'delivery',
-  PICKUP: 'pickup',
-}
-
-export const WEIGHT_UNIT_TYPE = {
-  G: 'g',
-  KG: 'kg',
-  OZ: 'oz',
-  LB: 'lb',
-  MG: 'mg',
-  T: 't',
-  CT: 'ct',
-  GR: 'gr',
-  ST: 'st',
-  TROY: 'troy_oz',
-  SHORT: 'short_ton',
-  LONG: 'long_ton',
-  DAN: 'dan',
-  JIN: 'jin',
-  LIANG: 'liang',
 }
 
 export interface TAB_DATA {
@@ -144,12 +120,18 @@ export const MANAGE_TAB_DATAS: TAB_DATA[] = [
   },
   {
     id: 5,
+    title: 'Promote',
+    tabId: 'promote',
+    description: 'Credits and Explore boosts',
+  },
+  {
+    id: 6,
     title: 'Rates',
     tabId: 'rates',
     description: 'Fiat and crypto exchange rates',
   },
   {
-    id: 6,
+    id: 7,
     title: 'Settings',
     tabId: 'settings',
     description: 'Profile and preferences',

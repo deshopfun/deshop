@@ -8,12 +8,13 @@ import { Label } from '@/components/ui/label'
 import {
   useDisableAuthenticator,
   useEnableAuthenticator,
+  useRegenerateAuthenticatorRecovery,
   useSetupAuthenticator,
 } from '@/hooks/queries/useAuthenticator'
 import { getErrorMessage } from '@/utils/http/toUserMessage'
 import { useSnackPresistStore } from '@/lib'
 import { useShallow } from 'zustand/react/shallow'
-import { KeyRound, Loader2, ShieldCheck, ShieldOff } from 'lucide-react'
+import { KeyRound, Loader2, RefreshCw, ShieldCheck, ShieldOff } from 'lucide-react'
 
 type Props = {
   enabled?: boolean
@@ -23,12 +24,15 @@ const AuthenticatorCard = ({ enabled }: Props) => {
   const [setupSecret, setSetupSecret] = useState('')
   const [otpauthUrl, setOtpauthUrl] = useState('')
   const [code, setCode] = useState('')
-  const [mode, setMode] = useState<'idle' | 'setup' | 'disable'>('idle')
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
+  const [mode, setMode] = useState<'idle' | 'setup' | 'disable' | 'recovery' | 'regen'>('idle')
 
   const setup = useSetupAuthenticator()
   const enable = useEnableAuthenticator()
   const disable = useDisableAuthenticator()
-  const busy = setup.isPending || enable.isPending || disable.isPending
+  const regenerate = useRegenerateAuthenticatorRecovery()
+  const busy =
+    setup.isPending || enable.isPending || disable.isPending || regenerate.isPending
 
   const { setSnackSeverity, setSnackMessage, setSnackOpen } = useSnackPresistStore(
     useShallow((s) => ({
@@ -59,12 +63,13 @@ const AuthenticatorCard = ({ enabled }: Props) => {
   const onEnable = async () => {
     if (!code.trim()) return toast('error', 'Enter the 6-digit code from your app')
     try {
-      await enable.mutateAsync(code.trim())
-      setMode('idle')
+      const data = await enable.mutateAsync(code.trim())
       setSetupSecret('')
       setOtpauthUrl('')
       setCode('')
-      toast('success', 'Authenticator enabled')
+      setRecoveryCodes(data.recovery_codes || [])
+      setMode('recovery')
+      toast('success', 'Authenticator enabled — save your recovery codes')
     } catch (e) {
       toast('error', getErrorMessage(e, 'Invalid authenticator code'))
     }
@@ -77,6 +82,19 @@ const AuthenticatorCard = ({ enabled }: Props) => {
       setMode('idle')
       setCode('')
       toast('success', 'Authenticator disabled')
+    } catch (e) {
+      toast('error', getErrorMessage(e, 'Invalid authenticator code'))
+    }
+  }
+
+  const onRegenerate = async () => {
+    if (!code.trim()) return toast('error', 'Enter the 6-digit code from your app')
+    try {
+      const data = await regenerate.mutateAsync(code.trim())
+      setCode('')
+      setRecoveryCodes(data.recovery_codes || [])
+      setMode('recovery')
+      toast('success', 'New recovery codes generated — save them now')
     } catch (e) {
       toast('error', getErrorMessage(e, 'Invalid authenticator code'))
     }
@@ -122,18 +140,32 @@ const AuthenticatorCard = ({ enabled }: Props) => {
         )}
 
         {mode === 'idle' && enabled && (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 w-full gap-2 rounded-xl sm:w-auto"
-            onClick={() => {
-              setCode('')
-              setMode('disable')
-            }}
-          >
-            <ShieldOff className="h-4 w-4" />
-            Disable authenticator
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full gap-2 rounded-xl sm:w-auto"
+              onClick={() => {
+                setCode('')
+                setMode('regen')
+              }}
+            >
+              <RefreshCw className="h-4 w-4" />
+              New recovery codes
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full gap-2 rounded-xl sm:w-auto"
+              onClick={() => {
+                setCode('')
+                setMode('disable')
+              }}
+            >
+              <ShieldOff className="h-4 w-4" />
+              Disable authenticator
+            </Button>
+          </div>
         )}
 
         {mode === 'setup' && (
@@ -180,6 +212,98 @@ const AuthenticatorCard = ({ enabled }: Props) => {
                   setMode('idle')
                   setSetupSecret('')
                   setOtpauthUrl('')
+                  setCode('')
+                }}
+                disabled={busy}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {mode === 'recovery' && (
+          <div className="flex flex-col gap-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+            <p className="text-sm font-medium text-foreground">
+              Save these recovery codes now — they are shown only once.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Each code can be used once to sign in if you lose your authenticator app.
+            </p>
+            <ul className="grid grid-cols-1 gap-1.5 font-mono text-sm sm:grid-cols-2">
+              {recoveryCodes.map((c) => (
+                <li
+                  key={c}
+                  className="rounded-lg border border-border bg-card px-3 py-2 tracking-wider"
+                >
+                  {c}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                type="button"
+                className="h-11 flex-1 rounded-xl"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(recoveryCodes.join('\n'))
+                    toast('success', 'Recovery codes copied')
+                  } catch {
+                    toast('error', 'Copy failed — write them down manually')
+                  }
+                }}
+              >
+                Copy codes
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 rounded-xl"
+                onClick={() => {
+                  setRecoveryCodes([])
+                  setMode('idle')
+                }}
+              >
+                I saved them
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {mode === 'regen' && (
+          <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/40 p-4">
+            <p className="text-sm text-muted-foreground">
+              Enter a current authenticator code to invalidate old recovery codes and issue a new
+              set.
+            </p>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="totp-regen">Verification code</Label>
+              <Input
+                id="totp-regen"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                className="h-11 font-mono tracking-widest"
+              />
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                type="button"
+                className="h-11 flex-1 gap-2 rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-600"
+                onClick={() => void onRegenerate()}
+                disabled={busy}
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Generate new codes'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 rounded-xl"
+                onClick={() => {
+                  setMode('idle')
                   setCode('')
                 }}
                 disabled={busy}

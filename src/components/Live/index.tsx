@@ -1,44 +1,41 @@
-import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Video, Play } from 'lucide-react'
+import Link from 'next/link'
+import { Activity, ArrowRight } from 'lucide-react'
+import RecentOrders from '@/components/Home/RecentOrders'
+import { Button } from '@/components/ui/button'
 
+/**
+ * Marketplace activity feed (not creator livestreams).
+ * Kept at /live for existing links; copy matches real behaviour.
+ */
 const Live = () => {
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-red-500/10 rounded-full flex items-center justify-center">
-            <Video className="w-6 h-6 text-red-500" />
+    <div className="mx-auto max-w-7xl px-4 py-8">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-600 dark:text-emerald-400">
+            <Activity className="h-3.5 w-3.5" />
+            Marketplace activity
           </div>
-          <h1 className="text-3xl font-bold tracking-tight">Live Streams</h1>
-          <Badge variant="secondary">Coming soon</Badge>
+          <h1 className="text-3xl font-bold tracking-tight">Live activity</h1>
+          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
+            Recent wallet-to-wallet checkouts across Deshop. Creator livestream commerce is not
+            available — this page is the public activity feed.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" className="rounded-xl">
+            <Link href="/blockchain">
+              Blockchain explorer
+              <ArrowRight className="ml-1.5 h-4 w-4" />
+            </Link>
+          </Button>
+          <Button asChild className="rounded-xl">
+            <Link href="/explore">Explore products</Link>
+          </Button>
         </div>
       </div>
 
-      <Card className="min-h-[70vh] flex flex-col">
-        <CardContent className="flex-1 flex items-center justify-center p-12">
-          <div className="text-center max-w-md">
-            <div className="mx-auto mb-8 flex justify-center">
-              <div className="relative">
-                <div className="w-28 h-28 bg-muted rounded-full flex items-center justify-center">
-                  <Play className="w-14 h-14 text-muted-foreground" />
-                </div>
-                <Badge className="absolute -top-1 -right-1 bg-amber-500 hover:bg-amber-500 text-white px-3 py-1 text-xs font-medium">
-                  SOON
-                </Badge>
-              </div>
-            </div>
-
-            <h3 className="text-2xl font-semibold mb-3">Live streaming is coming soon</h3>
-            <p className="text-muted-foreground mb-2">
-              This page is a placeholder. Creator live commerce is not available yet.
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Check back later, or explore products on the home and explore pages.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <RecentOrders />
     </div>
   )
 }

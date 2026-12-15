@@ -25,7 +25,7 @@
 
 - 🔗 **多链钱包接入**：通过 [Reown AppKit](https://reown.com/appkit)（原 WalletConnect）+ [wagmi](https://wagmi.sh/) / [viem](https://viem.sh/) 一键连接 EVM 系钱包（MetaMask、OKX Wallet 等）
 - 🌐 **多链支付与浏览器链接**：结账/订单支持 EVM、Solana、TON、Bitcoin、Tron、XRP 等地址与二维码；EVM 转账通过 AppKit + wagmi
-- 📡 **实时行情/推送**：内置 WebSocket 连接，实时同步行情与订单状态
+- 📡 **订单与聊天更新**：支付页轮询订单状态；聊天使用 WebSocket。币价通过 HTTP 刷新（非行情 WebSocket）
 - 🎨 **现代化 UI**：Tailwind CSS 4 + shadcn/ui + Radix UI，配合 `lucide-react` 图标库与 `swiper` 轮播组件
 - 🗂️ **轻量状态管理**：使用 [Zustand](https://zustand-demo.pmnd.rs/) 管理全局状态，[TanStack Query](https://tanstack.com/query) 处理异步数据请求与缓存
 - 🌍 **国际化友好**：内置 `country-flag-icons`，便于多地区/多语言场景扩展

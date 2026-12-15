@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { AccountBadge } from '@/components/AccountBadge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -145,9 +146,10 @@ export default function ChatThread({
           <button
             type="button"
             onClick={() => onOpenProfile(selected.peer_username)}
-            className="text-sm font-medium hover:underline"
+            className="inline-flex max-w-full items-center gap-1.5 text-sm font-medium hover:underline"
           >
-            {selected.peer_username}
+            <span className="truncate">{selected.peer_username}</span>
+            <AccountBadge type={selected.peer_account_type} compact />
           </button>
           <p className="text-xs text-muted-foreground">
             {peerTyping ? 'Typing…' : online ? 'Online' : 'Offline'}
