@@ -139,6 +139,16 @@ const Support = () => {
             </h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
               Browse FAQs, check docs, or open a support ticket — we typically reply within 24 hours.
+              Community chat is on{' '}
+              <a
+                href="https://discord.gg/RAqyy7wf2d"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-sky-600 underline-offset-2 hover:underline"
+              >
+                Discord
+              </a>
+              .
             </p>
           </div>
         </div>

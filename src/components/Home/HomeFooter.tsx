@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, ChevronDown, ChevronUp, Mail, Send } from 'lucide-react'
 import LanguageSwitcher from '../Language/LanguageSwitcher'
 import { PRODUCT_TYPE } from '@/packages/constants'
-import { SiGithub, SiX } from '@icons-pack/react-simple-icons'
+import { SiDiscord, SiGithub, SiX } from '@icons-pack/react-simple-icons'
 import { DeshopMark } from '@/components/Logo/DeshopMark'
 import { cn } from '@/lib/utils'
 
 const SOCIAL_LINKS = [
+  { href: 'https://discord.gg/RAqyy7wf2d', label: 'Discord', icon: SiDiscord },
   { href: 'https://t.me/deshop_tech_updates', label: 'Telegram', icon: Send },
   { href: 'https://x.com/deshop_space', label: 'X (Twitter)', icon: SiX },
   { href: 'https://github.com/deshopfun', label: 'GitHub', icon: SiGithub },

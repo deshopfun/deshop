@@ -129,6 +129,7 @@ Personal data is handled as described in our [Privacy Notice](/docs/privacy-poli
 
 - Support: [support@deshop.space](mailto:support@deshop.space)
 - Telegram: [https://t.me/deshopfunsupport](https://t.me/deshopfunsupport)
+- Discord: [https://discord.gg/RAqyy7wf2d](https://discord.gg/RAqyy7wf2d)
 - Help Center: [/support](/support)
 
 ## 17. General

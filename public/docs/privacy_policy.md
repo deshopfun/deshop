@@ -111,6 +111,7 @@ Some requests may be limited where we must keep data for legal, security, or con
 
 - Email: [support@deshop.space](mailto:support@deshop.space)
 - Telegram: [https://t.me/deshopfunsupport](https://t.me/deshopfunsupport)
+- Discord: [https://discord.gg/RAqyy7wf2d](https://discord.gg/RAqyy7wf2d)
 - Help Center: [/support](/support)
 
 ## 11. International transfers
