@@ -110,7 +110,7 @@ Some requests may be limited where we must keep data for legal, security, or con
 ## 10. Contact
 
 - Email: [support@deshop.space](mailto:support@deshop.space)
-- Telegram: [https://t.me/deshopfunsupport](https://t.me/deshopfunsupport)
+- Telegram: [https://t.me/deshop_support](https://t.me/deshop_support)
 - Discord: [https://discord.gg/RAqyy7wf2d](https://discord.gg/RAqyy7wf2d)
 - Help Center: [/support](/support)
 

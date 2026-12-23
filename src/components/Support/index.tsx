@@ -147,6 +147,15 @@ const Support = () => {
                 className="font-medium text-sky-600 underline-offset-2 hover:underline"
               >
                 Discord
+              </a>{' '}
+              or{' '}
+              <a
+                href="https://t.me/deshop_support"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-sky-600 underline-offset-2 hover:underline"
+              >
+                Telegram
               </a>
               .
             </p>

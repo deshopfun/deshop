@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 
 const SOCIAL_LINKS = [
   { href: 'https://discord.gg/RAqyy7wf2d', label: 'Discord', icon: SiDiscord },
-  { href: 'https://t.me/deshop_tech_updates', label: 'Telegram', icon: Send },
+  { href: 'https://t.me/deshop_support', label: 'Telegram', icon: Send },
   { href: 'https://x.com/deshop_space', label: 'X (Twitter)', icon: SiX },
   { href: 'https://github.com/deshopfun', label: 'GitHub', icon: SiGithub },
 ]
@@ -18,6 +18,7 @@ const SOCIAL_LINKS = [
 const SUPPORT_LINKS = [
   { href: '/support', label: 'Help Center' },
   { href: 'mailto:support@deshop.space', label: 'Contact us', external: true },
+  { href: 'https://t.me/deshop_support', label: 'Telegram Support', external: true },
   { href: '/docs/fees', label: 'Fees' },
   { href: '/docs/referral', label: 'Referral' },
   { href: 'https://deshop.instatus.com', label: 'Status', external: true },
